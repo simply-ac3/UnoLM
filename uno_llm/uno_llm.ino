@@ -1171,10 +1171,10 @@ static bool deduce_unknown_scenario(uint8_t qlen) {
     finish_ctx(qlen);
     return true;
   }
-  if (slot_tok != SLOT_NONE && slot_buf[0] &&
-      scan_list(qbuf, qlen, PSTR("open\0start\0run\0"))) {
+  if (scan_list(qbuf, qlen, PSTR("open\0launch\0start\0"))) {
     uart_puts_P(PSTR("[pc_task: open "));
-    uart_write(slot_buf, (uint8_t)strlen(slot_buf));
+    if (slot_buf[0]) uart_write(slot_buf, (uint8_t)strlen(slot_buf));
+    else uart_puts_P(PSTR("<word>"));
     uart_puts_P(PSTR("]\n"));
     finish_ctx(qlen);
     return true;
@@ -1310,6 +1310,7 @@ static void handle_question(uint8_t qlen) {
     }
     clear_slots();
     capture_unknown_word(qbuf, qlen);
+    if (deduce_unknown_scenario(qlen)) return;
     if (slot_buf[0]) {
       uint8_t wl = (uint8_t)strlen(slot_buf);
       if (wl > 3 && slot_buf[wl - 1] == 's' && slot_buf[wl - 2] != 'i') slot_buf[--wl] = 0;
