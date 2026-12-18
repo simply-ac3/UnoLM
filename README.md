@@ -4,7 +4,7 @@
 
 Every token is predicted directly on the 8-bit microcontroller using fixed-point integer arithmetic, nibble-packed 4-bit weights and embeddings in `PROGMEM`, and a shared K/V cache inside 2 KB of SRAM.
 
-> **Important note:** This is an experimental proof-of-concept, and not everything will work 100% of the time. Fitting a working transformer into an ATmega328P with 32 KB of flash and 2 KB of SRAM is an extremely tight squeeze — honestly, it's a bit of a miracle that this model works at all. Expect rough edges, occasional weird answers, and features that depend on specific hardware, Linux tools, or live web access to fail or degrade gracefully.
+> **Heads up:** This is an experiment, so not everything works 100% of the time. Squeezing a transformer into 32 KB of flash and 2 KB of SRAM is rough, and honestly it's a miracle it runs at all. Expect weird answers, rough edges, and some tethered features failing if the right tool or web access isn't there.
 
 ---
 
