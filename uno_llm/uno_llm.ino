@@ -541,7 +541,7 @@ static uint16_t predict_next(bool allow_sample, uint8_t gen) {
   if (!allow_sample || b0 == EOS_ID || (b0 >= 8 && b0 <= 12) || (b0 >= 18 && b0 <= 27)) {
     return b0;
   }
-  int16_t thresh = 50 + (int16_t)mood_energy * 2;
+  int16_t thresh = 35 + (int16_t)mood_energy;
   int16_t margin = top_s[0] - top_s[1];
   gen_margin_sum += margin;
   if (margin >= thresh) return b0;
@@ -1232,8 +1232,6 @@ static bool recall_eeprom_fact(const char *q, uint8_t qlen) {
     while (lw > 0 && key[lw - 1] != ' ') lw--;
     uint8_t kw = (uint8_t)(kl - lw);
     bool m = has_word_ram(q, qlen, key, kl) || has_word_ram(q, qlen, key + lw, kw);
-    if (!m && kw == 8 && key[lw] == 'b' && key[lw + 1] == 'i')
-      m = scan_list(q, qlen, PSTR("born\0"));
     if (!m && kw == 4 && key[lw] == 'n' && key[lw + 1] == 'a')
       m = scan_list(q, qlen, PSTR("am i\0"));
     if (!m) continue;

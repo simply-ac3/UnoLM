@@ -1293,9 +1293,6 @@ def build_eeprom_records(mem: dict):
         seen.add(k)
         records.append((k, v))
 
-    birth = _format_birthdate_mem(mem.get("birthdate", DEFAULT_BIRTHDATE))
-    if birth.startswith("born "):
-        add("my birthday", birth[5:])
     facts = mem.get("facts") or {}
     for k, v in facts.items():
         add(str(k), str(v))
@@ -3020,8 +3017,11 @@ class UnoBridge:
                 #    live PC vitals / clock / Uno age.
                 pre_ctx = recall_fact_ctx(question, self.memory)
                 if pre_ctx is None and re.search(r"\bhow old are you\b", qlow):
-                    pre_ctx = build_time_age_ctx(
-                        self.memory.get("birthdate", DEFAULT_BIRTHDATE), include_date=False)
+                    days = _uno_age_days(self.memory.get("birthdate", DEFAULT_BIRTHDATE), datetime.datetime.now())
+                    pre_ctx = f"web age : i am {days} days old" 
+                if pre_ctx is None and re.search(r"\bwhen were you born\b", qlow):
+                    bstr = _format_birthdate_mem(self.memory.get("birthdate", DEFAULT_BIRTHDATE))
+                    pre_ctx = f"web birthday : {bstr[5:] if bstr.startswith('born ') else bstr}" 
                 if pre_ctx is not None and display:
                     self._debug(f"[pc] context tuple sent: {pre_ctx}")
 
