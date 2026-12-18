@@ -1,24 +1,48 @@
-# UnoLM v3.0 — 33.2K-Parameter 4-Bit Transformer on an Arduino Uno R3
+# UnoLM — 33.2K-Parameter 4-Bit Transformer on an Arduino Uno R3
 
-**UnoLM v3.0** is a bare-metal, 4-bit quantized, 2-layer Transformer language model running **100% on-chip** on an **Arduino Uno Rev 3 (ATmega328P — 16 MHz, 32 KB Flash, 2 KB SRAM)** with zero external inference offload.
+**UnoLM** is a bare-metal, 4-bit quantized, 2-layer Transformer language model running **100% on-chip** on an **Arduino Uno Rev 3 (ATmega328P — 16 MHz, 32 KB Flash, 2 KB SRAM)** with zero external inference offload.
+
+Every token is predicted directly on the 8-bit microcontroller using fixed-point integer arithmetic, nibble-packed 4-bit weights and embeddings in `PROGMEM`, and a shared K/V cache inside 2 KB of SRAM.
+
+---
+
+## What UnoLM Can Do
+
+### Standalone On-Chip Capabilities (No PC Required)
+- **Offline Factual & Science Q&A:** Answers core math, physics, astronomy, and general knowledge questions directly from its 4-bit on-chip weights.
+- **Context-Clue Unknown-Word Deduction:** Detects out-of-vocabulary words on-chip, infers their category from surrounding sentence clues, and reuses them dynamically in replies.
+- **Persistent Internal EEPROM Memory:** Stores and recalls user facts and mood state directly inside the ATmega328P's non-volatile EEPROM.
+- **4-Axis On-Chip Emotion Engine:** Tracks and updates mood states across conversational turns.
+- **Conversational Replies & Jokes:** Handles everyday greetings, follow-ups, creative sentence generation, and jokes natively on-chip.
+- **Offline Tool Awareness:** Recognizes when a request requires live web access and reports when it is untethered.
+
+### Chip-Initiated Live Knowledge & Disambiguated Search
+- **Autonomous Tool Routing:** Decides on-chip when to emit search or definition tool requests and synthesizes the final response from returned context tuples.
+- **Disambiguated City/State & International Town Lookups:** Resolves same-name cities and towns across both city-region and region-city query formats.
+- **Live Local Weather:** Retrieves real-time temperature and weather conditions for specific cities, states, and countries.
+- **On-Demand Web Lookup & Topic Sentences:** Searches arbitrary user-requested topics and composes factual sentences from live summaries.
+- **Live Date, Year & Exact Day-Age Calculation:** Tracks the current date, year, and exact elapsed days since the model's creation date.
+
+### Screen Vision, OS Automation & Two-Layer Safety
+- **Screen Window & Color Recognition:** Inspects the active screen to identify open windows and dominant or accent colors.
+- **Detached Desktop App Launching & System Tasks:** Launches GUI applications as independent background processes and runs allowlisted system diagnostics and screenshots.
+- **Two-Layer Safety Architecture:** Combines on-chip trained refusal weights and `PROGMEM` safety gating with a host-side NFKC/leetspeak filter, strict SafeSearch enforcement, and command allowlists.
+
+---
 
 ## Hardware & Model Specifications
 
-| Metric | Value | Budget / Limit |
+| Metric | Value | Hardware Limit |
 | :--- | :--- | :--- |
 | **Microcontroller** | ATmega328P (8-bit AVR, 16 MHz) | Arduino Uno Rev 3 |
 | **Compiled Flash** | **32,200 bytes** (99%) | 32,256 bytes max |
 | **Compiled SRAM** | **1,523 bytes** (74%) | 2,048 bytes max |
-| **Parameters** | **33,232 parameters** (`w48_l2_d32_ff128`) | 4-bit weights, embeddings & scales |
+| **Parameters** | **33,232 parameters** (`w48_l2_d32_ff128`) | 4-bit weights, embeddings & row scales |
 | **Architecture** | 2 layers, `D_MODEL=32`, 8 heads (`hd=4`), `FF=128`, `SEQ_LEN=48` | Shared K/V cache, folded RMSNorm |
 | **Vocabulary** | **320 tokens** (`uint16_t` IDs + 88-byte dynamic slots `<word>`, `<name>`, `<value>`) | `PROGMEM` lookup table |
 | **QAT Accuracy** | **97.6% exact match** (848/869) | PyTorch Quantization-Aware Training |
 
-## Key Capabilities
-
-- **On-Chip Cognitive Autonomy:** Speech canonicalization, unknown-word detection (`capture_unknown_word`), context-clue deduction, semantic anchor reasoning, internal EEPROM fact recall, and 4-axis emotion state tracking execute directly on the ATmega328P—even when untethered from a PC.
-- **2-Step Tool & OS Execution Loop:** Chip-initiated `[define:]`, `[search:]`, `[pc_task:]`, `[see_screen]`, and `[hid:]` calls with on-chip safety gating before execution.
-- **Two-Layer Safety Architecture:** Layer 1 trained refusal weights on-chip + Layer 2 NFKC/leetspeak filter, SafeSearch enforcement, and command allowlist on the PC bridge.
+---
 
 ## Quickstart
 
