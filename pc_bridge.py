@@ -1,3 +1,5 @@
+import warnings
+warnings.filterwarnings('ignore', category=RuntimeWarning)
 #!/usr/bin/env python3
 """
 pc_bridge.py -- PC terminal bridge for UNO-LLM.
@@ -564,10 +566,7 @@ def first_sentence(text: str, max_len: int = MAX_CTX_CHARS) -> str:
 def ddg_search_lib(query: str, max_results: int = 5):
     if not query.strip():
         return []
-    import warnings
-with warnings.catch_warnings():
-    warnings.simplefilter('ignore', RuntimeWarning)
-    from duckduckgo_search import DDGS
+            from duckduckgo_search import DDGS
     # DDGS.__init__ calls warnings.simplefilter("always") before emitting its
     # rename notice, which overrides the module-wide ignore filter.  Silence
     # only that one RuntimeWarning while constructing the client.
