@@ -6,7 +6,7 @@ Every token is predicted directly on the 8-bit microcontroller using fixed-point
 
 > **Heads up:** This is an experiment, so not everything works 100% of the time. The Uno is just a 16 MHz 8-bit chip with 32 KB of flash and 2 KB of SRAM, so squeezing a transformer onto it is rough, and honestly it's a miracle it runs at all. Expect weird answers, rough edges, and some tethered features failing if the right tool or web access isn't there.
 
-> **About the LED:** The onboard LED on pin 13 is supposed to blink continuously. It's a heartbeat tied to the emotion engine's energy level, not an error. Faster blinking means higher energy, slower blinking means it's getting sleepy.
+> **About the LED:** The onboard LED on pin 13 is meant to blink. It's just a heartbeat tied to the emotion engine's energy level, not an error. It blinks faster when energy is high and slows down as it gets sleepy.
 
 ---
 
