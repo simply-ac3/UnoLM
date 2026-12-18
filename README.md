@@ -4,7 +4,7 @@
 
 Every token is predicted directly on the 8-bit microcontroller using fixed-point integer arithmetic, nibble-packed 4-bit weights and embeddings in `PROGMEM`, and a shared K/V cache inside 2 KB of SRAM.
 
-> **Heads up:** This is an experiment, so not everything works 100% of the time. Squeezing a transformer into 32 KB of flash and 2 KB of SRAM is rough, and honestly it's a miracle it runs at all. Expect weird answers, rough edges, and some tethered features failing if the right tool or web access isn't there.
+> **Heads up:** This is an experiment, so not everything works 100% of the time. The Uno is just a 16 MHz 8-bit chip with 32 KB of flash and 2 KB of SRAM, so squeezing a transformer onto it is rough, and honestly it's a miracle it runs at all. Expect weird answers, rough edges, and some tethered features failing if the right tool or web access isn't there.
 
 ---
 
