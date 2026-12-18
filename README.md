@@ -1,4 +1,4 @@
-# UnoLM — 33.2K-Parameter 4-Bit Transformer on an Arduino Uno R3
+# UnoLM — 31.1K-Parameter 4-Bit Transformer on an Arduino Uno R3
 
 **UnoLM** is a bare-metal, 4-bit quantized, 2-layer Transformer language model running **100% on-chip** on an **Arduino Uno Rev 3 (ATmega328P — 16 MHz, 32 KB Flash, 2 KB SRAM)** with zero external inference offload.
 
@@ -18,11 +18,11 @@ Every token is predicted directly on the 8-bit microcontroller using fixed-point
 
 ### Standalone On-Chip Capabilities (No PC Required)
 - **Offline Factual & Science Q&A:** Answers core math, physics, astronomy, and general knowledge questions directly from its 4-bit on-chip weights.
-- **Context-Clue Unknown-Word Deduction:** Detects out-of-vocabulary words on-chip, infers their category from surrounding sentence clues, and reuses them dynamically in replies.
-- **Persistent Internal EEPROM Memory:** Stores and recalls user facts and mood state directly inside the ATmega328P's non-volatile EEPROM. *(Saving new facts conversationally is tethered only: the PC bridge captures them and syncs them to EEPROM via `MEM:`.)*
-- **4-Axis On-Chip Emotion Engine:** Tracks and updates mood states across conversational turns. *(Idle decay and mood boosts from user text work untethered; the automatic positive `MOOD:+` boost after each answered question is tethered only.)*
+- **Context-Clue Unknown-Word Deduction & Learned-Word Recall:** Detects out-of-vocabulary words on-chip, infers their category from surrounding sentence clues, remembers learned word meanings in EEPROM (`@word` records), and reuses them dynamically in replies.
+- **Persistent Internal EEPROM Memory:** Stores and recalls fixed-slot `key:value` records directly inside the ATmega328P's non-volatile EEPROM. Untethered conversation facts such as "my favorite color is green", "remember that ...", and "i like ..." are captured and recalled entirely on-chip. The optional PC bridge can also upsert synced facts and learned words via `MEM:<key>:<value>` without wiping untethered facts.
+- **4-Axis On-Chip Emotion Engine:** Tracks and updates mood states across conversational turns, including idle decay and local mood boosts from user text and answered questions. *(The optional PC bridge can send extra `MOOD:+` boosts while tethered.)*
 - **Conversational Replies & Jokes:** Handles everyday greetings, follow-ups, creative sentence generation, and jokes natively on-chip.
-- **Two-Layer Safety — Layer 1:** On-chip trained refusal weights and `PROGMEM` safety gating work both tethered and untethered.
+- **Two-Layer Safety — Layer 1:** On-chip trained refusal weights, `PROGMEM` gating, and a compact leetspeak/deobfuscation scanner run both tethered and untethered.
 - **Offline Tool Awareness:** Recognizes when a request requires live web access and reports that it is offline/untethered when no PC bridge supplies context.
 
 ### Chip-Initiated Live Knowledge & Disambiguated Search (Tethered)
@@ -31,6 +31,7 @@ Every token is predicted directly on the 8-bit microcontroller using fixed-point
 - **Disambiguated City/State & International Town Lookups:** Resolves same-name cities and towns across both city-region and region-city query formats.
 - **Live Local Weather:** Retrieves real-time temperature and weather conditions for specific cities, states, and countries.
 - **On-Demand Web Lookup & Topic Sentences:** Searches arbitrary user-requested topics and composes factual sentences from live summaries.
+- **Unknown-Word Definitions:** Looks up unfamiliar words online, distills them into vocabulary keywords, caches them in `uno_memory.json`, and syncs them to the Uno EEPROM for on-chip recall.
 - **Live Date, Year & Exact Day-Age Calculation:** Tracks the current date, year, and exact elapsed days since the model's creation date. *(The Uno has no RTC; the bridge supplies clock/age context from the PC clock.)*
 
 **Internet needed for:** search and definition lookups, disambiguated city/state and town lookups, live weather, and web lookup. Live date/year/age only needs the PC clock, so it works without internet.
@@ -42,7 +43,7 @@ Every token is predicted directly on the 8-bit microcontroller using fixed-point
 - **HID / Keyboard & Mouse Control:** Chip-issued `[hid:]` actions are executed by the PC bridge through `xdotool` or `ydotool`.
 
 ### Two-Layer Safety Architecture
-- **Layer 1 (On-Chip, Tethered & Untethered):** Trained refusal weights and `PROGMEM` safety gating run directly on the ATmega328P.
+- **Layer 1 (On-Chip, Tethered & Untethered):** Trained refusal weights, `PROGMEM` safety gating, and the compact on-chip leetspeak scanner run directly on the ATmega328P.
 - **Layer 2 (Tethered):** Host-side NFKC/leetspeak deobfuscation filter on prompts, generated queries, and web snippets; strict SafeSearch enforcement for web searches (needs internet); and command allowlists for PC tasks (local). *(Without the bridge, no web searches or PC tasks are executed by the host.)*
 
 ---

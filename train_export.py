@@ -173,6 +173,7 @@ CONFIGS = {
     "w56_l2_ff112_kv4": Config(name="w56_l2_ff112_kv4", d_model=28, n_layers=2, n_heads=7, head_dim=4, kv_dim=4, d_ff=112, seq_len=56),
     "w48_l2_d30_ff120": Config(name="w48_l2_d30_ff120", d_model=30, n_layers=2, n_heads=15, head_dim=2, kv_dim=2, d_ff=120, seq_len=48),
     "w48_l2_d32_ff128": Config(name="w48_l2_d32_ff128", d_model=32, n_layers=2, n_heads=8, head_dim=4, kv_dim=4, d_ff=128, seq_len=48),
+    "w48_l2_d32_ff112": Config(name="w48_l2_d32_ff112", d_model=32, n_layers=2, n_heads=8, head_dim=4, kv_dim=4, d_ff=112, seq_len=48),
     "w48_l2_d34_ff136": Config(name="w48_l2_d34_ff136", d_model=34, n_layers=2, n_heads=17, head_dim=2, kv_dim=2, d_ff=136, seq_len=48),
     "w48_l2_d36_ff144": Config(name="w48_l2_d36_ff144", d_model=36, n_layers=2, n_heads=9, head_dim=4, kv_dim=4, d_ff=144, seq_len=48),
 }

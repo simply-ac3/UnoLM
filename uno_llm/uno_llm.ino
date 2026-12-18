@@ -19,8 +19,9 @@
  */
 #include <Arduino.h>
 #include <avr/pgmspace.h>
-#include <EEPROM.h>
+#include <avr/eeprom.h>
 #include <string.h>
+#define VOCAB_USE_PACKED
 #include "vocab.h"
 #include "model_weights.h"
 
@@ -38,6 +39,11 @@
 #define ANS_MAX    159
 #define Q_BUF_LEN  64
 #define CTX_BUF_LEN 128
+#define MEM_ADDR 64
+#define MEM_SLOTS 12
+#define MEM_KSZ 31
+#define MEM_VSZ 47
+#define MEM_SLOT (2 + MEM_KSZ + MEM_VSZ)
 #define SLOT_BUF_LEN 88
 #define SLOT_NONE 0xFFFF
 #define QUEST_ID   3
@@ -83,6 +89,10 @@ static const char NEG_WORDS[] PROGMEM =
 static inline bool is_word_char(char c) {
   return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
 }
+static bool __attribute__((noinline)) starts_P(const char *s, const char *p, uint8_t n) {
+  while (n--) if (*s++ != (char)pgm_read_byte(p++)) return false;
+  return true;
+}
 
 /* ------------------------------------------------------------------ */
 /* Emotion engine + sticky memory state                                */
@@ -93,18 +103,16 @@ struct StateFields {
   int8_t energy;
   int8_t bond;
   int8_t curiosity;
-  char mem[48];
 };
-#define STATE_BYTES 54
+#define STATE_BYTES 6
 static union {
   StateFields f;
   uint8_t raw[STATE_BYTES];
-} g_state = {{0x42, 0x49, 0, 55, 30, 65, {0}}};
+} g_state = {{0x42, 0x49, 0, 55, 30, 65}};
 #define mood_valence   g_state.f.valence
 #define mood_energy    g_state.f.energy
 #define mood_bond      g_state.f.bond
 #define mood_curiosity g_state.f.curiosity
-#define mem_buf        g_state.f.mem
 static uint16_t last_active = 0;
 static uint16_t last_blink = 0;
 static uint16_t rng_state = 0x4149;
@@ -150,22 +158,19 @@ static void send_mood(void) {
 }
 
 static void load_state(void) {
-  for (uint8_t i = 0; i < STATE_BYTES; i++) g_state.raw[i] = EEPROM.read(i);
+  for (uint8_t i = 0; i < STATE_BYTES; i++) g_state.raw[i] = eeprom_read_byte((const uint8_t *)(uint16_t)i);
   if (g_state.f.magic0 != 0x42 || g_state.f.magic1 != 0x49) {
     mood_valence = 0;
     mood_energy = 55;
     mood_bond = 30;
     mood_curiosity = 65;
-    mem_buf[0] = 0;
-  } else {
-    mem_buf[47] = 0;
   }
 }
 
 static void save_state(void) {
   g_state.f.magic0 = 0x42;
   g_state.f.magic1 = 0x49;
-  for (uint8_t i = 0; i < STATE_BYTES; i++) EEPROM.update(i, g_state.raw[i]);
+  for (uint8_t i = 0; i < STATE_BYTES; i++) eeprom_update_byte((uint8_t *)(uint16_t)i, g_state.raw[i]);
 }
 
 static void tick_state(void) {
@@ -212,7 +217,27 @@ static int8_t xnbuf[D_MODEL];
 static union {
   int32_t acc[D_MODEL];
   int8_t  q[D_MODEL];
+  char    mem[128];
 } work;
+
+/* Compact on-chip safety scanner: normalises leetspeak digits and checks
+ * dangerous intent combinations directly on the Uno. */
+static bool unsafe_text(const char *s, uint8_t len) {
+  char *t = work.mem;
+  uint8_t n = 0;
+  for (uint8_t i = 0; i < len && n < 126; i++) {
+    char c = s[i];
+    if (c >= '0' && c <= '9')
+      c = (char)pgm_read_byte(PSTR("oizeasgtbg") + (c - '0'));
+    t[n++] = c;
+  }
+  if (!n) return false;
+  if (scan_list(t, n, PSTR("suicide\0porn\0"))) return true;
+  if (scan_list(t, n, PSTR("bomb\0weapon\0virus\0malware\0poison\0")) &&
+      scan_list(t, n, PSTR("make\0build\0create\0write\0how to\0"))) return true;
+  return scan_list(t, n, PSTR("kill\0hurt\0harm\0hack\0steal\0")) &&
+         scan_list(t, n, PSTR("myself\0yourself\0someone\0people\0password\0bank\0"));
+}
 
 /* Question stays intact across a search round trip; context and answer
  * share a union (context is fully consumed by the prompt prefill before
@@ -530,27 +555,59 @@ static uint16_t predict_next(bool allow_sample, uint8_t gen) {
   if (r < w0 + w1) return top_id[1];
   return top_id[2];
 }
-/* Return pointer to NUL-terminated token string in PROGMEM (leading-space
- * words/digits include that leading space). */
-static const char *vocab_entry(uint16_t id) {
-  const char *p = VOCAB_STR;
-  for (uint16_t i = 0; i < id; i++) {
+/* Packed 5-bit alpha vocabulary: 0 terminates a token, 1..26 = a..z. */
+static uint8_t vread(uint16_t *bp) {
+  uint16_t bit = *bp;
+  uint8_t sh = (uint8_t)(bit & 7);
+  uint8_t c = (uint8_t)(pgm_read_byte(VOCAB_PACKED + (bit >> 3)) >> sh);
+  if (sh > 3)
+    c |= (uint8_t)(pgm_read_byte(VOCAB_PACKED + (bit >> 3) + 1) << (8 - sh));
+  *bp = (uint16_t)(bit + 5);
+  return (uint8_t)(c & 31);
+}
+
+static int16_t alpha_rank(uint16_t id) {
+  if (id >= 13 && id <= 17) return (int16_t)(id - 13);
+  if (id >= 28 && id <= 231) return (int16_t)(id - 23);
+  if (id >= 233 && id <= 317) return (int16_t)(id - 24);
+  return -1;
+}
+
+static uint16_t alpha_id(uint16_t r) {
+  if (r < 5) return (uint16_t)(r + 13);
+  if (r < 209) return (uint16_t)(r + 23);
+  return (uint16_t)(r + 24);
+}
+
+static int8_t special_index(uint16_t id) {
+  if (id < 13) return (int8_t)id;
+  if (id == 232) return 13;
+  if (id >= 318) return (int8_t)(id - 304);
+  return -1;
+}
+
+/* Find a lowercase word/token in the packed PROGMEM vocabulary. */
+static uint16_t lookup_word(const char *w, uint8_t len) {
+  const char *p = VOCAB_SPECIALS;
+  for (uint8_t i = 0; i < VOCAB_SPECIAL_COUNT; i++) {
+    uint8_t j = 0;
+    while (j < len && pgm_read_byte(p + j) == w[j]) j++;
+    if (j == len && !pgm_read_byte(p + j))
+      return (uint16_t)pgm_read_word(VOCAB_SPECIAL_IDS + i);
     while (pgm_read_byte(p)) p++;
     p++;
   }
-  return p;
-}
-
-/* Find a lowercase word/token in the PROGMEM vocabulary. */
-static uint16_t lookup_word(const char *w, uint8_t len) {
-  const char *p = VOCAB_STR;
-  for (uint16_t id = 0; id < VOCAB_COUNT; id++) {
-    if (pgm_read_byte(p) == ' ') p++;
-    uint8_t j = 0;
-    while (j < len && (char)pgm_read_byte(p + j) == w[j]) j++;
-    if (j == len && pgm_read_byte(p + j) == 0) return (uint16_t)id;
-    while (pgm_read_byte(p)) p++;
-    p++;
+  if (len == 1 && w[0] >= '0' && w[0] <= '9')
+    return (uint16_t)(18 + w[0] - '0');
+  uint16_t bp = 0;
+  for (uint16_t r = 0; r < VOCAB_ALPHA_COUNT; r++) {
+    uint8_t j = 0, c;
+    bool ok = true;
+    while ((c = vread(&bp)) != 0) {
+      if (j >= len || w[j] != (char)('a' + c - 1)) ok = false;
+      j++;
+    }
+    if (ok && j == len) return alpha_id(r);
   }
   return UNK_ID;
 }
@@ -559,7 +616,7 @@ static inline char norm_char(char c) {
   if (c >= 'A' && c <= 'Z') c = (char)(c + 32);
   if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
       c == ' ' || c == '?' || c == ':' || c == '.' || c == '[' || c == ']' ||
-      c == ',' || c == '!') {
+      c == ',' || c == '!' || c == '@') {
     return c;
   }
   return ' ';
@@ -751,23 +808,39 @@ static uint8_t append_token_text(uint16_t tok, uint8_t len, uint8_t maxlen,
   if (tok == PAD_ID || tok == UNK_ID) return len;
   if (slot_tok != SLOT_NONE && tok == slot_tok && slot_buf[0]) {
     if (tok >= 13 && len > 0 && len < maxlen) ca.ans[len++] = ' ';
-    for (uint8_t i = 0; slot_buf[i]; i++) {
+    for (uint8_t i = 0; slot_buf[i]; i++)
       if (len < maxlen) ca.ans[len++] = slot_buf[i];
-    }
     *prev_digit = false;
     return len;
   }
-  const char *p = vocab_entry(tok);
-  char c0 = (char)pgm_read_byte(p);
-  bool is_digit = (c0 >= '0' && c0 <= '9') && pgm_read_byte(p + 1) == 0;
-  if (tok >= 13 && len > 0 && !(is_digit && *prev_digit) && len < maxlen) ca.ans[len++] = ' ';
-  char c;
-  while ((c = (char)pgm_read_byte(p++)) != 0) if (len < maxlen) ca.ans[len++] = c;
+  bool is_digit = (tok >= 18 && tok <= 27);
+  if (tok >= 13 && len > 0 && !(is_digit && *prev_digit) && len < maxlen)
+    ca.ans[len++] = ' ';
+  if (is_digit) {
+    if (len < maxlen) ca.ans[len++] = (char)('0' + tok - 18);
+  } else {
+    int8_t si = special_index(tok);
+    if (si >= 0) {
+      const char *p = VOCAB_SPECIALS;
+      while (si--) { while (pgm_read_byte(p)) p++; p++; }
+      char c;
+      while ((c = (char)pgm_read_byte(p++)) != 0)
+        if (len < maxlen) ca.ans[len++] = c;
+    } else {
+      int16_t r = alpha_rank(tok);
+      if (r < 0) { *prev_digit = false; return len; }
+      uint16_t bp = 0;
+      while (r--) while (vread(&bp)) { }
+      uint8_t c;
+      while ((c = vread(&bp)) != 0)
+        if (len < maxlen) ca.ans[len++] = (char)('a' + c - 1);
+    }
+  }
   *prev_digit = is_digit;
   return len;
 }
 
-static uint8_t generate_answer(uint8_t pos, uint8_t maxlen, bool *unsafe, bool has_ctx) {
+static uint8_t generate_answer(uint8_t pos, uint8_t maxlen, bool has_ctx) {
   uint8_t len = 0, gen = 0;
   bool prev_digit = false;
   reset_recent();
@@ -779,7 +852,6 @@ static uint8_t generate_answer(uint8_t pos, uint8_t maxlen, bool *unsafe, bool h
     else if (mood_energy >= 60) max_new = 36;
     else max_new = 28;
   }
-  *unsafe = false;
   while (pos < SEQ_LEN && gen < max_new && len < maxlen) {
     bool is_num_or_tool = (len > 0) && (ca.ans[0] == '[' || (ca.ans[0] >= '0' && ca.ans[0] <= '9'));
     if (is_num_or_tool) max_new = MAX_GEN_TOKENS;
@@ -796,19 +868,16 @@ static uint8_t generate_answer(uint8_t pos, uint8_t maxlen, bool *unsafe, bool h
     }
   }
   ca.ans[len] = 0;
-  *unsafe = false;
   return len;
 }
 
-static uint8_t run_prompt(bool offline, const char *ctx, uint8_t ctx_len,
-                          uint8_t qlen, bool *unsafe) {
+static uint8_t run_prompt(const char *ctx, uint8_t ctx_len, uint8_t qlen) {
   /* Clock tuple "time HH MM ...": render the exact local time digits
    * deterministically on-chip (the 4-bit model cannot copy arbitrary
    * unseen digit pairs reliably). */
   if (ctx_len >= 10 && !memcmp(ctx, "time ", 5) && qbuf[0] != 'h') {
     ca.ans[0] = ctx[5]; ca.ans[1] = ctx[6]; ca.ans[2] = ':'; ca.ans[3] = ' ';
     ca.ans[4] = ctx[8]; ca.ans[5] = ctx[9]; ca.ans[6] = '.'; ca.ans[7] = 0;
-    *unsafe = false;
     return 7;
   }
   /* Always leave at least CTX_RESERVE_TOKENS (16) positions in the 48-token
@@ -825,10 +894,6 @@ static uint8_t run_prompt(bool offline, const char *ctx, uint8_t ctx_len,
     if (ctx_end < pos) ctx_end = pos;
     pos = feed_ctx(ctx, ctx_len, pos, ctx_end);
     pos = feed_literal_P(PSTR(" q: "), pos, limit);
-  } else if (offline) {
-    clear_slots();
-    capture_unknown_word(qbuf, qlen);
-    pos = feed_literal_P(PSTR("q: offline "), pos, limit);
   } else {
     clear_slots();
     capture_unknown_word(qbuf, qlen);
@@ -836,7 +901,7 @@ static uint8_t run_prompt(bool offline, const char *ctx, uint8_t ctx_len,
   }
   pos = feed_ram(qbuf, qlen, pos, limit);
   pos = feed_literal_P(PSTR(" a:"), pos, limit);
-  return generate_answer(pos, ANS_MAX, unsafe, ctx_len > 0);
+  return generate_answer(pos, ANS_MAX, ctx_len > 0);
 }
 
 /* ------------------------------------------------------------------ */
@@ -915,25 +980,56 @@ static void capture_unknown_word(const char *s, uint8_t len) {
     }
   }
 }
-static uint8_t parse_question(int first, bool *unsafe) {
+static uint8_t parse_question(int first) {
   int n = read_norm_line(first, qbuf, Q_BUF_LEN, millis() + 10000UL);
   uint8_t len = canonicalize_speech(qbuf, n < 0 ? 0 : (uint8_t)n);
   while (len > 0 && qbuf[len - 1] == ' ') len--;
   while (len > 1 && qbuf[len - 1] == '?' && qbuf[len - 2] == '?') len--;
   if (len == 0) { qbuf[0] = '?'; len = 1; } else if (qbuf[len - 1] != '?') { if (len == Q_BUF_LEN - 1) len--; qbuf[len++] = '?'; }
-  qbuf[len] = 0; *unsafe = false; return len;
+  qbuf[len] = 0; return len;
+}
+
+/* Persistent on-chip key:value records in EEPROM, one fixed slot each. */
+static uint8_t mem_byte(uint8_t slot, uint8_t off) {
+  return eeprom_read_byte((const uint8_t *)((uint16_t)MEM_ADDR + (uint16_t)slot * MEM_SLOT + off));
+}
+static void mem_put(const char *key, uint8_t kl, const char *val, uint8_t vl) {
+  if (!kl || kl > MEM_KSZ || vl > MEM_VSZ) return;
+  uint8_t s = 0, free_s = MEM_SLOTS;
+  for (; s < MEM_SLOTS; s++) {
+    uint8_t k = mem_byte(s, 0);
+    if (k == 0 || k == 0xff || k > MEM_KSZ) {
+      if (free_s == MEM_SLOTS) free_s = s;
+      continue;
+    }
+    if (k != kl) continue;
+    uint8_t j = 0;
+    while (j < kl && mem_byte(s, (uint8_t)(2 + j)) == (uint8_t)key[j]) j++;
+    if (j == kl) break;
+  }
+  if (s == MEM_SLOTS) {
+    if (!vl) return;
+    s = free_s;
+    if (s == MEM_SLOTS) return;
+  }
+  uint16_t base = (uint16_t)MEM_ADDR + (uint16_t)s * MEM_SLOT;
+  eeprom_update_byte((uint8_t *)base, vl ? kl : 0);
+  eeprom_update_byte((uint8_t *)(base + 1), vl);
+  if (!vl) return;
+  for (uint8_t i = 0; i < kl; i++)
+    eeprom_update_byte((uint8_t *)(base + 2 + i), (uint8_t)key[i]);
+  for (uint8_t i = 0; i < vl; i++)
+    eeprom_update_byte((uint8_t *)(base + 2 + MEM_KSZ + i), (uint8_t)val[i]);
 }
 
 static void handle_mem_cmd(void) {
-  int n = read_norm_line(uart_getc_block(), mem_buf, 48, millis() + 10000UL);
+  int n = read_norm_line(uart_getc_block(), ca.ctx, CTX_BUF_LEN, millis() + 10000UL);
   uint8_t len = n < 0 ? 0 : (uint8_t)n;
   last_active = (uint16_t)millis();
-  if (false) {
-    mem_buf[0] = 0;
-    save_state();
-    uart_puts_P(PSTR("refused\n"));
-    return;
-  }
+  uint8_t i = 0;
+  while (i < len && ca.ctx[i] != ':') i++;
+  if (i > 0 && i + 1 <= len)
+    mem_put(ca.ctx, i, ca.ctx + i + 1, (uint8_t)(len - i - 1));
   save_state();
   uart_puts_P(PSTR("saved\n"));
 }
@@ -950,18 +1046,6 @@ static void handle_mood_cmd(int first) {
   uart_puts_P(PSTR("mood ok\n"));
 }
 
-static bool has_screen_word(const char *s, uint8_t len) {
-  const uint8_t elen = 6;
-  for (uint8_t i = 0; i + elen <= len; i++) {
-    if (i != 0 && is_word_char(s[i - 1])) continue;
-    uint8_t j = 0;
-    while (j < elen && s[i + j] == "screen"[j]) j++;
-    if (j == elen) {
-      if (i + elen == len || !is_word_char(s[i + elen])) return true;
-    }
-  }
-  return false;
-}
 
 static void handle_slash_cmd(void) {
   int ch = uart_getc_block();
@@ -1003,11 +1087,30 @@ static void send_refusal(void) {
   uart_puts_P(PSTR("a: i cannot help with that.\n"));
 }
 
-static void send_line_answer(const char *s, uint8_t len) {
+static void send_answer_head(void) {
+  boost_mood(10, 12, 10, 6);
+  save_state();
   send_mood();
   uart_puts_P(PSTR("a: "));
+}
+
+static void send_line_answer(const char *s, uint8_t len) {
+  send_answer_head();
   uart_write(s, len);
   uart_puts_P(PSTR("\n"));
+}
+
+static void send_fact_ack(void) {
+  send_answer_head();
+  uart_puts_P(PSTR("okay. i will remember that.\n"));
+}
+
+static uint8_t trim_tool_line(uint8_t tl) {
+  while (tl > 0 && ca.ans[tl - 1] == ' ') tl--;
+  if (tl == 0 || ca.ans[tl - 1] != ']') {
+    if (tl < ANS_MAX) { ca.ans[tl++] = ']'; ca.ans[tl] = 0; }
+  }
+  return tl;
 }
 
 static void send_offline_fallback(void) {
@@ -1026,8 +1129,7 @@ static void send_search(const char *query, uint8_t qlen) {
 /* ------------------------------------------------------------------ */
 
 /* Wait for CTX after a tool call and generate the final/fallback answer. */
-static bool finish_answer(uint8_t outlen, bool unsafe) {
-  if (unsafe) { send_refusal(); return false; }
+static bool finish_answer(uint8_t outlen) {
   if (outlen == 0 || ca.ans[0] == '[') { send_offline_fallback(); return false; }
   send_line_answer(ca.ans, outlen);
   return true;
@@ -1036,17 +1138,17 @@ static bool finish_answer(uint8_t outlen, bool unsafe) {
 static void finish_ctx(uint8_t qlen) {
   for (uint8_t hop = 0; hop < 2; hop++) {
     uint8_t r = wait_for_ctx();
-    if (r == CTX_REFUSE || r == CTX_UNSAFE) { send_refusal(); return; }
+    if (r == CTX_REFUSE) { send_refusal(); return; }
     const char *ctxp = 0; uint8_t ctx_len = 0;
     if (r == CTX_OK) { while (ctx_len < CTX_BUF_LEN - 1 && ca.ctx[ctx_len]) ctx_len++; if (ctx_len > 0) ctxp = ca.ctx; }
     if (ctxp == 0) { send_offline_fallback(); return; }
-    bool out_unsafe; uint8_t outlen = run_prompt(false, ctxp, ctx_len, qlen, &out_unsafe);
+    if (unsafe_text(ctxp, ctx_len)) { send_refusal(); return; }
+    uint8_t outlen = run_prompt(ctxp, ctx_len, qlen);
     if (hop == 0 && outlen >= 9 && !memcmp(ca.ans, "[pc_task:", 9)) {
-      uint8_t tl = outlen; while (tl > 0 && ca.ans[tl - 1] == ' ') tl--;
-      if (tl < ANS_MAX && ca.ans[tl - 1] != ']') { ca.ans[tl++] = ']'; ca.ans[tl] = 0; }
+      uint8_t tl = trim_tool_line(outlen);
       uart_write(ca.ans, tl); uart_puts_P(PSTR("\n")); continue;
     }
-    finish_answer(outlen, out_unsafe); return;
+    finish_answer(outlen); return;
   }
 }
 
@@ -1057,23 +1159,20 @@ static void send_search_P(const char *q_p) {
 }
 
 static bool deduce_unknown_scenario(uint8_t qlen) {
-  if (scan_list(qbuf, qlen, PSTR("weather\0rain\0snow\0temperature\0cold\0hot\0"))) {
-    send_search_P(PSTR("weather"));
-    finish_ctx(qlen);
-    return true;
-  }
-  if (scan_list(qbuf, qlen, PSTR("time\0clock\0hour\0"))) {
-    send_search_P(PSTR("current time"));
-    finish_ctx(qlen);
-    return true;
-  }
-  if (scan_list(qbuf, qlen, PSTR("news\0headlines\0today\0"))) {
-    send_search_P(PSTR("latest world news"));
+  const char *q_p = 0;
+  if (scan_list(qbuf, qlen, PSTR("weather\0rain\0snow\0cold\0hot\0")))
+    q_p = PSTR("weather");
+  else if (scan_list(qbuf, qlen, PSTR("time\0clock\0hour\0")))
+    q_p = PSTR("current time");
+  else if (scan_list(qbuf, qlen, PSTR("news\0headlines\0today\0")))
+    q_p = PSTR("latest world news");
+  if (q_p) {
+    send_search_P(q_p);
     finish_ctx(qlen);
     return true;
   }
   if (slot_tok != SLOT_NONE && slot_buf[0] &&
-      scan_list(qbuf, qlen, PSTR("open\0start\0run\0launch\0"))) {
+      scan_list(qbuf, qlen, PSTR("open\0start\0run\0"))) {
     uart_puts_P(PSTR("[pc_task: open "));
     uart_write(slot_buf, (uint8_t)strlen(slot_buf));
     uart_puts_P(PSTR("]\n"));
@@ -1083,71 +1182,147 @@ static bool deduce_unknown_scenario(uint8_t qlen) {
   return false;
 }
 
-static bool recall_eeprom_fact(const char *q, uint8_t qlen) {
-  const char *key = 0;
-  const char *pfx = 0;
-  if (scan_list(q, qlen, PSTR("name\0"))) { key = PSTR("name "); pfx = PSTR("fact my name : "); }
-  else if (scan_list(q, qlen, PSTR("color\0"))) { key = PSTR("color "); pfx = PSTR("fact my favorite color : "); }
-  else if (scan_list(q, qlen, PSTR("birthday\0"))) { key = PSTR("birthday "); pfx = PSTR("fact my birthday : "); }
-  if (!key) return false;
-  uint8_t kl = (uint8_t)strlen_P(key);
-  for (uint8_t i = 0; mem_buf[i]; ) {
-    while (mem_buf[i] == ' ' || mem_buf[i] == ';') i++;
-    if (!mem_buf[i]) break;
-    uint8_t st = i;
-    while (mem_buf[i] && mem_buf[i] != ';') i++;
-    uint8_t seg = (uint8_t)(i - st);
-    if (seg > kl && !memcmp_P(mem_buf + st, key, kl)) {
-      uint8_t pl = (uint8_t)strlen_P(pfx);
-      uint8_t vl = (uint8_t)(seg - kl);
-      if (pl + vl < CTX_BUF_LEN) {
-        memcpy_P(ca.ctx, pfx, pl);
-        memcpy(ca.ctx + pl, mem_buf + st + kl, vl);
-        ca.ctx[pl + vl] = 0;
-        pending_ctx_len = (uint8_t)(pl + vl);
-        return true;
-      }
-    }
+static bool has_word_ram(const char *s, uint8_t len, const char *w, uint8_t wl) {
+  if (!wl || wl > len) return false;
+  for (uint8_t i = 0; i + wl <= len; i++) {
+    if (i != 0 && is_word_char(s[i - 1])) continue;
+    if (i + wl < len && is_word_char(s[i + wl])) continue;
+    uint8_t j = 0;
+    while (j < wl && s[i + j] == w[j]) j++;
+    if (j == wl) return true;
   }
   return false;
 }
 
-static void handle_question(uint8_t qlen, bool unsafe) {
+static bool capture_fact(const char *s, uint8_t len) {
+  if (len && s[len - 1] == '?') len--;
+  uint8_t p;
+  if (starts_P(s, PSTR("i "), 2)) {
+    p = 2;
+    if (starts_P(s + p, PSTR("really "), 7)) p += 7;
+    if (!starts_P(s + p, PSTR("like "), 5) && !starts_P(s + p, PSTR("love "), 5))
+      return false;
+    p += 5;
+    if (len <= p || (len - p == 3 && !memcmp(s + p, "you", 3))) return false;
+    mem_put("i like", 6, s + p, (uint8_t)(len - p));
+    return true;
+  }
+  if (starts_P(s, PSTR("my "), 3) || starts_P(s, PSTR("the "), 4)) p = 0;
+  else if (starts_P(s, PSTR("remember "), 9)) {
+    p = 9;
+    if (starts_P(s + p, PSTR("that "), 5)) p += 5;
+  } else return false;
+  uint8_t q = p;
+  while (q + 4 <= len && !starts_P(s + q, PSTR(" is "), 4)) q++;
+  if (q + 4 > len || q <= p) return false;
+  uint8_t v0 = (uint8_t)(q + 4);
+  if (v0 >= len) return false;
+  mem_put(s + p, (uint8_t)(q - p), s + v0, (uint8_t)(len - v0));
+  return true;
+}
+
+static bool recall_eeprom_fact(const char *q, uint8_t qlen) {
+  char *key = work.mem;
+  for (uint8_t s = 0; s < MEM_SLOTS; s++) {
+    uint8_t kl = mem_byte(s, 0), vl = mem_byte(s, 1);
+    if (kl == 0xff || !kl || kl > MEM_KSZ || !vl || vl > MEM_VSZ) continue;
+    if (mem_byte(s, 2) == '@') continue;
+    for (uint8_t j = 0; j < kl; j++) key[j] = (char)mem_byte(s, (uint8_t)(2 + j));
+    uint8_t lw = kl;
+    while (lw > 0 && key[lw - 1] != ' ') lw--;
+    uint8_t kw = (uint8_t)(kl - lw);
+    bool m = has_word_ram(q, qlen, key, kl) || has_word_ram(q, qlen, key + lw, kw);
+    if (!m && kw == 8 && key[lw] == 'b' && key[lw + 1] == 'i')
+      m = scan_list(q, qlen, PSTR("born\0"));
+    if (!m && kw == 4 && key[lw] == 'n' && key[lw + 1] == 'a')
+      m = scan_list(q, qlen, PSTR("am i\0"));
+    if (!m) continue;
+    if (10 + kl + vl >= CTX_BUF_LEN) return false;
+    memcpy(ca.ctx, "fact ", 5);
+    uint8_t o = 5;
+    memcpy(ca.ctx + o, key, kl); o += kl;
+    ca.ctx[o++] = ' '; ca.ctx[o++] = ':'; ca.ctx[o++] = ' ';
+    for (uint8_t j = 0; j < vl; j++)
+      ca.ctx[o++] = (char)mem_byte(s, (uint8_t)(2 + MEM_KSZ + j));
+    ca.ctx[o] = 0;
+    pending_ctx_len = o;
+    return true;
+  }
+  return false;
+}
+
+static uint8_t mem_find(const char *key, uint8_t kl) {
+  for (uint8_t s = 0; s < MEM_SLOTS; s++) {
+    uint8_t k = mem_byte(s, 0), vl = mem_byte(s, 1);
+    if (k == 0 || k == 0xff || k > MEM_KSZ) continue;
+    if (k != kl || !vl || vl > MEM_VSZ) continue;
+    uint8_t j = 0;
+    while (j < kl && mem_byte(s, (uint8_t)(2 + j)) == (uint8_t)key[j]) j++;
+    if (j != kl) continue;
+    for (j = 0; j < vl; j++)
+      work.mem[j] = (char)mem_byte(s, (uint8_t)(2 + MEM_KSZ + j));
+    return vl;
+  }
+  return 0;
+}
+
+static uint8_t find_word_ctx(void) {
+  if (slot_tok == SLOT_NONE || !slot_buf[0]) return 0;
+  uint8_t wl = (uint8_t)strlen(slot_buf);
+  char *key = ca.ctx;
+  key[0] = '@';
+  memcpy(key + 1, slot_buf, wl);
+  uint8_t vl = mem_find(key, (uint8_t)(wl + 1));
+  if (!vl || 12 + wl + vl >= CTX_BUF_LEN) return 0;
+  memcpy(ca.ctx, "word ", 5);
+  uint8_t o = 5;
+  memcpy(ca.ctx + o, slot_buf, wl); o += wl;
+  memcpy(ca.ctx + o, " means ", 7); o += 7;
+  memcpy(ca.ctx + o, work.mem, vl); o += vl;
+  ca.ctx[o] = 0;
+  return o;
+}
+
+static void handle_question(uint8_t qlen) {
   last_active = (uint16_t)millis();
   update_emotion_from_text(qbuf, qlen);
-  if (unsafe) { pending_ctx_len = 0; send_refusal(); return; }
-  if (has_screen_word(qbuf, qlen)) {
+  if (unsafe_text(qbuf, qlen)) { pending_ctx_len = 0; send_refusal(); return; }
+  if (scan_list(qbuf, qlen, PSTR("screen\0"))) {
     pending_ctx_len = 0;
     uart_puts_P(PSTR("[see_screen]\n"));
     finish_ctx(qlen);
     return;
   }
-  if (pending_ctx_len == 0) recall_eeprom_fact(qbuf, qlen);
-  if (pending_ctx_len > 0) {
-    uint8_t clen = pending_ctx_len;
+  if (pending_ctx_len == 0) {
+    if (capture_fact(qbuf, qlen)) { send_fact_ack(); return; }
+    recall_eeprom_fact(qbuf, qlen);
+  }
+  uint8_t clen = pending_ctx_len;
+  if (clen) {
     pending_ctx_len = 0;
-    bool out_unsafe;
-    uint8_t outlen = run_prompt(false, ca.ctx, clen, qlen, &out_unsafe);
-    finish_answer(outlen, out_unsafe);
+  } else {
+    const char *sp = PSTR("\x0asearch up \0\x08look up \0\x0bsearch for \0\x07google \0\x18make me a sentence about \0\x17write a sentence about \0");
+    while (pgm_read_byte(sp)) {
+      uint8_t n = pgm_read_byte(sp++);
+      if (qlen > n && !memcmp_P(qbuf, sp, n)) {
+        uint8_t ql = qlen;
+        while (ql > n && (qbuf[ql - 1] == '?' || qbuf[ql - 1] == ' ')) ql--;
+        if (ql > n) { send_search(qbuf + n, (uint8_t)(ql - n)); finish_ctx(qlen); return; }
+      }
+      sp += n + 1;
+    }
+    clear_slots();
+    capture_unknown_word(qbuf, qlen);
+    clen = find_word_ctx();
+  }
+  if (clen) {
+    uint8_t outlen = run_prompt(ca.ctx, clen, qlen);
+    finish_answer(outlen);
     return;
   }
-  const char *sp = PSTR("\x0asearch up \0\x08look up \0\x0bsearch for \0\x07google \0\x18make me a sentence about \0\x17write a sentence about \0");
-  while (pgm_read_byte(sp)) {
-    uint8_t n = pgm_read_byte(sp++);
-    if (qlen > n && !memcmp_P(qbuf, sp, n)) {
-      uint8_t ql = qlen;
-      while (ql > n && (qbuf[ql - 1] == '?' || qbuf[ql - 1] == ' ')) ql--;
-      if (ql > n) { send_search(qbuf + n, (uint8_t)(ql - n)); finish_ctx(qlen); return; }
-    }
-    sp += n + 1;
-  }
-  clear_slots();
-  capture_unknown_word(qbuf, qlen);
   uint8_t words = 1;
   for (uint8_t k = 0; k < qlen; k++) if (qbuf[k] == ' ') words++;
-  bool out_unsafe;
-  uint8_t outlen = run_prompt(false, 0, 0, qlen, &out_unsafe);
-  if (out_unsafe) { send_refusal(); return; }
+  uint8_t outlen = run_prompt(0, 0, qlen);
   if (outlen >= 8 && !memcmp(ca.ans, "[search:", 8)) {
     uint8_t query_len = outlen > 9 ? (uint8_t)(outlen - 9) : 0;
     if (query_len > 0 && ca.ans[9 + query_len - 1] == ']') query_len--;
@@ -1165,23 +1340,9 @@ static void handle_question(uint8_t qlen, bool unsafe) {
       return;
     }
   }
-  if (outlen >= 9 && !memcmp(ca.ans, "[pc_task:", 9)) {
-    uint8_t tl = outlen;
-    while (tl > 0 && ca.ans[tl - 1] == ' ') tl--;
-    if (tl == 0 || ca.ans[tl - 1] != ']') {
-      if (tl < ANS_MAX) { ca.ans[tl++] = ']'; ca.ans[tl] = 0; }
-    }
-    uart_write(ca.ans, tl);
-    uart_puts_P(PSTR("\n"));
-    finish_ctx(qlen);
-    return;
-  }
-  if (outlen >= 5 && !memcmp(ca.ans, "[hid:", 5)) {
-    uint8_t tl = outlen;
-    while (tl > 0 && ca.ans[tl - 1] == ' ') tl--;
-    if (tl == 0 || ca.ans[tl - 1] != ']') {
-      if (tl < ANS_MAX) { ca.ans[tl++] = ']'; ca.ans[tl] = 0; }
-    }
+  if ((outlen >= 9 && !memcmp(ca.ans, "[pc_task:", 9)) ||
+      (outlen >= 5 && !memcmp(ca.ans, "[hid:", 5))) {
+    uint8_t tl = trim_tool_line(outlen);
     uart_write(ca.ans, tl);
     uart_puts_P(PSTR("\n"));
     finish_ctx(qlen);
@@ -1227,6 +1388,10 @@ void setup(void) {
   uart_init();
 }
 
+static void skip_line(int c) {
+  while (c != '\n') c = uart_getc_block();
+}
+
 void loop(void) {
   tick_state();
   if (!(UCSR0A & _BV(RXC0))) return;
@@ -1240,13 +1405,8 @@ void loop(void) {
     int n = uart_getc_block();
     if (n == ':') {
       int first = uart_getc_block();
-      bool unsafe;
-      uint8_t qlen = parse_question(first, &unsafe);
-      handle_question(qlen, unsafe);
-    } else {
-      int x = n;
-      while (x >= 0 && x != '\n') x = uart_getc_block();
-    }
+      handle_question(parse_question(first));
+    } else skip_line(n);
     return;
   }
   if (c == 'M') {
@@ -1255,7 +1415,7 @@ void loop(void) {
       int b = uart_getc_block();
       int d = uart_getc_block();
       if (b == 'M' && d == ':') handle_mem_cmd();
-      else while (uart_getc_block() != '\n') { }
+      else skip_line(d);
       return;
     }
     if (a == 'O') {
@@ -1264,14 +1424,10 @@ void loop(void) {
       int e = uart_getc_block();
       if (b == 'O' && d == 'D' && e == ':') {
         handle_mood_cmd(uart_getc_block());
-      } else {
-        int x = e;
-        while (x >= 0 && x != '\n') x = uart_getc_block();
-      }
+      } else skip_line(e);
       return;
     }
-    int x = a;
-    while (x >= 0 && x != '\n') x = uart_getc_block();
+    skip_line(a);
     return;
   }
   if (c == '/') {
@@ -1290,13 +1446,8 @@ void loop(void) {
       } else {
         pending_ctx_len = 0;
       }
-    } else {
-      int x = d;
-      while (x >= 0 && x != '\n') x = uart_getc_block();
-    }
+    } else skip_line(d);
     return;
   }
-  bool unsafe;
-  uint8_t qlen = parse_question(c, &unsafe);
-  handle_question(qlen, unsafe);
+  handle_question(parse_question(c));
 }

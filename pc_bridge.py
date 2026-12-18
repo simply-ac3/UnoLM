@@ -1237,25 +1237,81 @@ def _format_birthdate_mem(birthdate_str: str) -> str:
         return "born 12 15 2026"
 
 
-def build_eeprom_summary(mem: dict, max_len: int = 47) -> str:
-    """Build <=47 char vocab-safe summary: 'born 12 15 2026' + recent facts."""
-    base = _format_birthdate_mem(mem.get("birthdate", DEFAULT_BIRTHDATE))
+UNO_MEM_SLOTS = 12
+UNO_MEM_KSZ = 31
+UNO_MEM_VSZ = 47
+
+
+def _norm_mem_field(text, max_len: int, allow_colon: bool = True) -> str:
+    """Normalise one EEPROM key/value to the Uno's serial character set."""
+    s = unicodedata.normalize("NFKC", str(text or "")).lower()
+    allowed_punct = " ?:,!.@[]" if allow_colon else " ?,.!@[]"
+    out = "".join(ch if ch.isascii() and (ch.isalnum() or ch in allowed_punct) else " "
+                  for ch in s)
+    out = re.sub(r" +", " ", out).strip()
+    if len(out) <= max_len:
+        return out
+    cut = out[:max_len]
+    if max_len < len(out) and out[max_len] != " " and " " in cut:
+        cut = cut.rsplit(" ", 1)[0]
+    return cut.rstrip(" :,.!?").strip()
+
+
+def _fit_mem_words(text: str, max_len: int) -> str:
+    s = _norm_mem_field(text, max_len * 2)
+    if len(s) <= max_len:
+        return s
+    parts = []
+    for w in s.split():
+        cand = " ".join(parts + [w])
+        if len(cand) > max_len:
+            break
+        parts.append(w)
+    return " ".join(parts) or s[:max_len].strip()
+
+
+def build_eeprom_records(mem: dict):
+    """Return (key, value) upserts for the Uno's fixed EEPROM key:value slots.
+
+    The firmware applies each record with mem_put(): existing keys are updated
+    and free slots filled, while unrelated untethered on-chip facts are kept.
+    """
+    records = []
+    seen = set()
+
+    def add(k, v, is_word=False):
+        if len(records) >= UNO_MEM_SLOTS:
+            return
+        k = _norm_mem_field(k, UNO_MEM_KSZ, allow_colon=False)
+        if is_word:
+            k = "@" + _norm_mem_field(k, UNO_MEM_KSZ - 1, allow_colon=False)
+            v = _fit_mem_words(v, UNO_MEM_VSZ)
+        else:
+            v = _norm_mem_field(v, UNO_MEM_VSZ, allow_colon=True)
+        if not k or not v or k in seen:
+            return
+        seen.add(k)
+        records.append((k, v))
+
+    birth = _format_birthdate_mem(mem.get("birthdate", DEFAULT_BIRTHDATE))
+    if birth.startswith("born "):
+        add("my birthday", birth[5:])
     facts = mem.get("facts") or {}
-    parts = [base]
-    for k, v in list(facts.items())[-4:]:
-        k2 = to_256_vocab_sentence(str(k), max_chars=24, max_words=4, allow_synonyms=False).rstrip(".?! ")
-        v2 = to_256_vocab_sentence(str(v), max_chars=24, max_words=4, allow_synonyms=False).rstrip(".?! ")
-        k_short = " ".join(w for w in k2.split() if w not in ("my", "the", "i", "is"))
-        snippet = (k_short + " " + v2).strip()
-        if not snippet:
-            continue
-        cand = " ".join(parts + [snippet])
-        if len(cand) <= max_len:
-            parts.append(snippet)
-    summary = " ".join(parts)[:max_len].strip()
-    if check_safety(summary)[0]:
-        return base[:max_len]
-    return summary
+    for k, v in facts.items():
+        add(str(k), str(v))
+    learned = mem.get("learned_words") or {}
+    for k, v in learned.items():
+        add(str(k), str(v), is_word=True)
+    return records
+
+
+def build_eeprom_summary(mem: dict, max_len: int = 47) -> str:
+    """Human-readable summary of synced EEPROM records (not sent as MEM:)."""
+    recs = build_eeprom_records(mem)
+    text = "; ".join(k + "=" + v for k, v in recs)
+    if check_safety(text)[0]:
+        return "memory cleared"
+    return text[:max_len].strip()
 
 
 def _uno_age_days(birthdate_str: str, now: datetime.datetime) -> int:
@@ -2567,16 +2623,28 @@ class UnoBridge:
         except Exception:
             pass
 
+    def _send_mem_record(self, key, value, timeout=1.0):
+        self._write_line("MEM:" + key + ":" + value)
+        end = time.time() + timeout
+        while time.time() < end:
+            line = self._read_line_raw(end)
+            if line is None:
+                break
+            if line.strip() == "saved":
+                return True
+        return False
+
     def sync_eeprom_memory(self, save=True, display=False):
-        summary = build_eeprom_summary(self.memory, max_len=47)
-        self.mem_summary = summary
-        self._write_line("MEM:" + summary)
-        self._drain_status(0.4)
+        records = build_eeprom_records(self.memory)
+        for key, value in records:
+            self._send_mem_record(key, value)
         if save:
             self._write_line("/save")
             self._drain_status(0.4)
+        summary = build_eeprom_summary(self.memory, max_len=47)
+        self.mem_summary = summary
         if display:
-            self._debug("[pc] EEPROM synced: " + summary)
+            self._debug("[pc] EEPROM synced %d records: %s" % (len(records), summary))
         return summary
 
     def send_mood_boost(self):
@@ -2714,16 +2782,15 @@ class UnoBridge:
         return seen
 
     def send_memory(self, text=None, display=False):
-        """Send MEM:<summary> (<=47 lowercase ASCII 256-vocab chars) to EEPROM."""
+        """Sync EEPROM key:value records, or store a compacted text note."""
         if text is None:
-            summary = build_eeprom_summary(self.memory, max_len=47)
+            summary = self.sync_eeprom_memory(save=True, display=False)
         else:
-            summary = compact_summary(text)
-        self.mem_summary = summary
-        self._write_line("MEM:" + summary)
+            summary = _norm_mem_field(compact_summary(text), UNO_MEM_VSZ)
+            self._send_mem_record("note", summary)
+            self.mem_summary = summary
         if display:
             self._debug("[pc] sticky memory sent: " + summary)
-        self._drain_status(0.5)
         return summary
 
     def compact(self, display=False):
@@ -2838,6 +2905,14 @@ class UnoBridge:
                     learned.pop(k, None)
                     removed.append("word:" + k)
             save_memory_file(self.memory, self.memory_path)
+            for item in removed:
+                kind, oldkey = item.split(":", 1)
+                if kind == "word":
+                    mem_key = "@" + _norm_mem_field(oldkey, UNO_MEM_KSZ - 1, allow_colon=False)
+                else:
+                    mem_key = _norm_mem_field(oldkey, UNO_MEM_KSZ, allow_colon=False)
+                if mem_key:
+                    self._send_mem_record(mem_key, "")
             self.sync_eeprom_memory(save=True, display=display)
             ans = ("forgot " + ", ".join(removed)) if removed else ("not found: " + key)
             if display:
