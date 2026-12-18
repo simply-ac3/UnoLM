@@ -566,7 +566,7 @@ def first_sentence(text: str, max_len: int = MAX_CTX_CHARS) -> str:
 def ddg_search_lib(query: str, max_results: int = 5):
     if not query.strip():
         return []
-        from duckduckgo_search import DDGS
+    from duckduckgo_search import DDGS
     # DDGS.__init__ calls warnings.simplefilter("always") before emitting its
     # rename notice, which overrides the module-wide ignore filter.  Silence
     # only that one RuntimeWarning while constructing the client.
