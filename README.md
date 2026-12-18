@@ -8,25 +8,36 @@ Every token is predicted directly on the 8-bit microcontroller using fixed-point
 
 ## What UnoLM Can Do
 
+**Legend:**
+- **Untethered:** Runs entirely on the Uno with only power + serial I/O; no PC bridge required.
+- **Tethered only:** Requires the Uno connected to a PC running `pc_bridge.py` (and an internet connection where noted).
+
 ### Standalone On-Chip Capabilities (No PC Required)
 - **Offline Factual & Science Q&A:** Answers core math, physics, astronomy, and general knowledge questions directly from its 4-bit on-chip weights.
 - **Context-Clue Unknown-Word Deduction:** Detects out-of-vocabulary words on-chip, infers their category from surrounding sentence clues, and reuses them dynamically in replies.
-- **Persistent Internal EEPROM Memory:** Stores and recalls user facts and mood state directly inside the ATmega328P's non-volatile EEPROM.
-- **4-Axis On-Chip Emotion Engine:** Tracks and updates mood states across conversational turns.
+- **Persistent Internal EEPROM Memory:** Stores and recalls user facts and mood state directly inside the ATmega328P's non-volatile EEPROM. *(Saving new facts conversationally is tethered only: the PC bridge captures them and syncs them to EEPROM via `MEM:`.)*
+- **4-Axis On-Chip Emotion Engine:** Tracks and updates mood states across conversational turns. *(Idle decay and mood boosts from user text work untethered; the automatic positive `MOOD:+` boost after each answered question is tethered only.)*
 - **Conversational Replies & Jokes:** Handles everyday greetings, follow-ups, creative sentence generation, and jokes natively on-chip.
-- **Offline Tool Awareness:** Recognizes when a request requires live web access and reports when it is untethered.
+- **Two-Layer Safety — Layer 1:** On-chip trained refusal weights and `PROGMEM` safety gating work both tethered and untethered.
+- **Offline Tool Awareness:** Recognizes when a request requires live web access and reports that it is offline/untethered when no PC bridge supplies context.
 
-### Chip-Initiated Live Knowledge & Disambiguated Search
-- **Autonomous Tool Routing:** Decides on-chip when to emit search or definition tool requests and synthesizes the final response from returned context tuples.
+### Chip-Initiated Live Knowledge & Disambiguated Search (Tethered Only)
+*The Uno decides on-chip when to issue a tool request; the PC bridge executes it and returns a context tuple. These features require `pc_bridge.py` and internet access.*
+- **Autonomous Tool Routing:** Decides on-chip when to emit search or definition tool requests; the PC bridge performs the lookup and the Uno synthesizes the final response from returned context tuples.
 - **Disambiguated City/State & International Town Lookups:** Resolves same-name cities and towns across both city-region and region-city query formats.
 - **Live Local Weather:** Retrieves real-time temperature and weather conditions for specific cities, states, and countries.
 - **On-Demand Web Lookup & Topic Sentences:** Searches arbitrary user-requested topics and composes factual sentences from live summaries.
-- **Live Date, Year & Exact Day-Age Calculation:** Tracks the current date, year, and exact elapsed days since the model's creation date.
+- **Live Date, Year & Exact Day-Age Calculation:** Tracks the current date, year, and exact elapsed days since the model's creation date. *(The Uno has no RTC; the bridge supplies clock/age context.)*
 
-### Screen Vision, OS Automation & Two-Layer Safety
+### Screen Vision & OS Automation (Tethered Only)
+*Requires `pc_bridge.py` plus optional Linux desktop tools (`scrot`/`grim`/`spectacle`, `tesseract`, `Pillow`, `xprop`/`xdotool`/`ydotool`, `notify-send`).*
 - **Screen Window & Color Recognition:** Inspects the active screen to identify open windows and dominant or accent colors.
 - **Detached Desktop App Launching & System Tasks:** Launches GUI applications as independent background processes and runs allowlisted system diagnostics and screenshots.
-- **Two-Layer Safety Architecture:** Combines on-chip trained refusal weights and `PROGMEM` safety gating with a host-side NFKC/leetspeak filter, strict SafeSearch enforcement, and command allowlists.
+- **HID / Keyboard & Mouse Control:** Chip-issued `[hid:]` actions are executed by the PC bridge through `xdotool` or `ydotool`.
+
+### Two-Layer Safety Architecture
+- **Layer 1 (On-Chip, Tethered & Untethered):** Trained refusal weights and `PROGMEM` safety gating run directly on the ATmega328P.
+- **Layer 2 (Tethered Only):** Host-side NFKC/leetspeak deobfuscation filter on prompts, generated queries, and web snippets; strict SafeSearch enforcement; and command allowlists for PC tasks. *(Without the bridge, no web searches or PC tasks are executed by the host.)*
 
 ---
 
