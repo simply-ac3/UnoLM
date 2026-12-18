@@ -31,7 +31,7 @@ Every token is predicted directly on the 8-bit microcontroller using fixed-point
 - **Disambiguated City/State & International Town Lookups:** Resolves same-name cities and towns across both city-region and region-city query formats.
 - **Live Local Weather:** Retrieves real-time temperature and weather conditions for specific cities, states, and countries.
 - **On-Demand Web Lookup & Topic Sentences:** Searches arbitrary user-requested topics and composes factual sentences from live summaries.
-- **Chip-Initiated Unknown-Word Definitions:** Responds to chip-issued `[define: <word>]` requests by fetching a simplified definition via DuckDuckGo AI (with dictionary/search fallback), caching it in `uno_memory.json`, and syncing it to the Uno EEPROM for on-chip recall.
+- **Chip-Initiated Unknown-Word Definitions:** Responds to chip-issued `[define: <word>]` requests by fetching a concise definition from DuckDuckGo search (with dictionary fallback), caching it in `uno_memory.json`, and syncing it to the Uno EEPROM for on-chip recall.
 - **Live Date, Year & Exact Day-Age Calculation:** Tracks the current date, year, and exact elapsed days since the model's creation date. *(The Uno has no RTC; the bridge supplies clock/age context from the PC clock.)*
 
 **Internet needed for:** search and definition lookups, disambiguated city/state and town lookups, live weather, and web lookup. Live date/year/age only needs the PC clock, so it works without internet.
