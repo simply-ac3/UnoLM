@@ -564,7 +564,10 @@ def first_sentence(text: str, max_len: int = MAX_CTX_CHARS) -> str:
 def ddg_search_lib(query: str, max_results: int = 5):
     if not query.strip():
         return []
-    from duckduckgo_search import DDGS
+    import warnings
+                        with warnings.catch_warnings():
+                            warnings.simplefilter('ignore', RuntimeWarning)
+                            from duckduckgo_search import DDGS
     # DDGS.__init__ calls warnings.simplefilter("always") before emitting its
     # rename notice, which overrides the module-wide ignore filter.  Silence
     # only that one RuntimeWarning while constructing the client.
@@ -1285,7 +1288,7 @@ def build_eeprom_records(mem: dict):
         k = _norm_mem_field(k, UNO_MEM_KSZ, allow_colon=False)
         if is_word:
             k = "@" + _norm_mem_field(k, UNO_MEM_KSZ - 1, allow_colon=False)
-            v = _fit_mem_words(v, UNO_MEM_VSZ)
+            v = _norm_mem_field(v, UNO_MEM_VSZ, allow_colon=False)
         else:
             v = _norm_mem_field(v, UNO_MEM_VSZ, allow_colon=True)
         if not k or not v or k in seen:
@@ -3025,21 +3028,6 @@ class UnoBridge:
                 if pre_ctx is not None and display:
                     self._debug(f"[pc] context tuple sent: {pre_ctx}")
 
-                # 3. Unknown content word -> define <word> meaning -> word tuple
-                if pre_ctx is None and captured is None:
-                    unk_words = find_unknown_content_words(question)
-                    m_def = re.search(r"\bwhat is (?:a |an )?([a-z][a-z0-9]+)\b", qlow)
-                    if m_def:
-                        w = m_def.group(1)
-                        if (w not in VOCAB_WORDS and w not in _NON_CONTENT_WORDS
-                                and w not in unk_words):
-                            unk_words.insert(0, w)
-                    for uw in unk_words:
-                        kw = self.learn_unknown_word(uw, display=display)
-                        if kw and pre_ctx is None:
-                            pre_ctx = f"word {uw} means {kw}"
-                            if display:
-                                self._debug(f"[pc] word ctx: {pre_ctx}")
 
         if pre_ctx:
             if check_safety(pre_ctx)[0]:
@@ -3070,16 +3058,42 @@ class UnoBridge:
                 continue
             if line.startswith("[define:") and line.endswith("]"):
                 word = _clean(line.split(":", 1)[1][:-1].strip(), max_tokens=1, max_chars=24)
-                kw = self.learn_unknown_word(word, display=display) if word else None
-                if kw:
-                    ctx = f"word {word} means {kw}"
-                else:
-                    res = search_with_timeout(f"{word} definition", timeout=SEARCH_TIMEOUT, search_fn=self.search_fn) if word else []
-                    safe_r = _safe_results(res)
-                    snip = _clean_web_sentence((safe_r[0].get('body') or safe_r[0].get('title') or '') if safe_r else '')
-                    m_rel = re.search(r"\b(?:is|are|means|refers to|process by which)\s+([^.;]{6,92})", snip, re.I)
-                    picked = _clean(m_rel.group(1) if m_rel else snip, max_tokens=14, max_chars=82)
-                    ctx = f"web what is {word} : {picked}" if (word and picked) else "no data."
+                learned = self.memory.setdefault("learned_words", {})
+                picked = learned.get(word, "") if word else ""
+                if not picked and word:
+                    try:
+                        from duckduckgo_search import DDGS
+                        ans = DDGS(timeout=SEARCH_TIMEOUT).chat(
+                            f"Define '{word}' in 5 to 7 very simple words, no extra description."
+                        )
+                        cand = _norm_mem_field(ans, UNO_MEM_VSZ, allow_colon=False)
+                        if len(cand.split()) >= 2 and word not in cand.split():
+                            picked = cand
+                    except Exception:
+                        pass
+                if not picked and word:
+                    res = search_with_timeout(f"define {word} meaning", timeout=SEARCH_TIMEOUT, search_fn=self.search_fn)
+                    for r in _safe_results(res):
+                        for raw_s in re.split(r"(?<=[.!?])\s+", f"{r.get('body') or ''} . {r.get('title') or ''}"):
+                            snip = _clean_web_sentence(raw_s)
+                            if not snip or ".." in snip:
+                                continue
+                            m = re.search(r"\b" + re.escape(word) + r"s?\s+(?:is|are|means|refers to)\s+((?:an?\s+|the\s+)?[^.;,]{5,80})", snip, re.I)
+                            if not m:
+                                continue
+                            cand = re.split(r"\b(?:consisting of|composed of|by which|in which|which|that|where|when)\b", m.group(1), maxsplit=1, flags=re.I)[0].strip()
+                            cand = re.sub(r"\b(?:by|of|to|with|for|in|on|at|from|and|or)$", "", cand, flags=re.I).strip()
+                            cand = _norm_mem_field(cand, UNO_MEM_VSZ, allow_colon=False)
+                            if len(cand.split()) >= 2 and word not in cand.split():
+                                picked = cand
+                                break
+                        if picked:
+                            break
+                    if picked:
+                        learned[word] = picked
+                        save_memory_file(self.memory, self.memory_path)
+                        result["_sync_after"] = True
+                ctx = f"web what is {word} : {picked}" if (word and picked) else "no data."
                 if check_safety(ctx)[0]:
                     ctx = "no data."
                 self._write_line("CTX:" + ctx)
@@ -3203,6 +3217,8 @@ class UnoBridge:
                 result["ctx"].append(ctx)
                 continue
             if line.startswith("a: "):
+                if result.pop("_sync_after", False):
+                    self.sync_eeprom_memory(save=True, display=display)
                 answer = line[3:].strip()
                 result["raw_answers"].append(line)
                 result["answer"] = answer

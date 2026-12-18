@@ -1267,15 +1267,14 @@ static uint8_t mem_find(const char *key, uint8_t kl) {
 static uint8_t find_word_ctx(void) {
   if (slot_tok == SLOT_NONE || !slot_buf[0]) return 0;
   uint8_t wl = (uint8_t)strlen(slot_buf);
-  char *key = ca.ctx;
-  key[0] = '@';
-  memcpy(key + 1, slot_buf, wl);
-  uint8_t vl = mem_find(key, (uint8_t)(wl + 1));
-  if (!vl || 12 + wl + vl >= CTX_BUF_LEN) return 0;
-  memcpy(ca.ctx, "word ", 5);
-  uint8_t o = 5;
+  ca.ctx[0] = '@';
+  memcpy(ca.ctx + 1, slot_buf, wl);
+  uint8_t vl = mem_find(ca.ctx, (uint8_t)(wl + 1));
+  if (!vl || 16 + wl + vl >= CTX_BUF_LEN) return 0;
+  memcpy(ca.ctx, "web what is ", 12);
+  uint8_t o = 12;
   memcpy(ca.ctx + o, slot_buf, wl); o += wl;
-  memcpy(ca.ctx + o, " means ", 7); o += 7;
+  ca.ctx[o++] = ' '; ca.ctx[o++] = ':'; ca.ctx[o++] = ' ';
   memcpy(ca.ctx + o, work.mem, vl); o += vl;
   ca.ctx[o] = 0;
   return o;
@@ -1311,15 +1310,31 @@ static void handle_question(uint8_t qlen) {
     }
     clear_slots();
     capture_unknown_word(qbuf, qlen);
+    if (slot_buf[0]) {
+      uint8_t wl = (uint8_t)strlen(slot_buf);
+      if (wl > 3 && slot_buf[wl - 1] == 's' && slot_buf[wl - 2] != 'i') slot_buf[--wl] = 0;
+      if (!starts_P(qbuf, PSTR("what is "), 8)) {
+        memcpy(qbuf, "what is a ", 10);
+        memcpy(qbuf + 10, slot_buf, wl);
+        qbuf[10 + wl] = '?';
+        qlen = (uint8_t)(11 + wl);
+      }
+    }
     clen = find_word_ctx();
+    if (!clen && slot_buf[0]) {
+      uart_puts_P(PSTR("[define: "));
+      uart_write(slot_buf, (uint8_t)strlen(slot_buf));
+      uart_puts_P(PSTR("]\n"));
+      finish_ctx(qlen);
+      return;
+    }
   }
   if (clen) {
     uint8_t outlen = run_prompt(ca.ctx, clen, qlen);
     finish_answer(outlen);
     return;
   }
-  uint8_t words = 1;
-  for (uint8_t k = 0; k < qlen; k++) if (qbuf[k] == ' ') words++;
+  slot_tok = SLOT_NONE;
   uint8_t outlen = run_prompt(0, 0, qlen);
   if (outlen >= 8 && !memcmp(ca.ans, "[search:", 8)) {
     uint8_t query_len = outlen > 9 ? (uint8_t)(outlen - 9) : 0;
@@ -1350,22 +1365,6 @@ static void handle_question(uint8_t qlen) {
     uart_puts_P(PSTR("[see_screen]\n"));
     finish_ctx(qlen);
     return;
-  }
-  if (words <= 4 && ((qlen >= 8 && !memcmp(qbuf, "what is ", 8)) ||
-                      (qlen >= 7 && !memcmp(qbuf, "define ", 7)) ||
-                      (qlen >= 8 && !memcmp(qbuf, "explain ", 8))) &&
-      (outlen == 0 || (outlen >= 13 && !memcmp(ca.ans, "i do not know", 13)))) {
-    uint8_t st = qlen;
-    while (st > 0 && (qbuf[st - 1] == '?' || qbuf[st - 1] == ' ')) st--;
-    uint8_t end = st;
-    while (st > 0 && qbuf[st - 1] != ' ') st--;
-    if (end > st) {
-      uart_puts_P(PSTR("[define: "));
-      uart_write(qbuf + st, (uint8_t)(end - st));
-      uart_puts_P(PSTR("]\n"));
-      finish_ctx(qlen);
-      return;
-    }
   }
   if (outlen == 0 || ca.ans[0] == '[') {
     if (deduce_unknown_scenario(qlen)) return;
