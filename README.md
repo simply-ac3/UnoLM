@@ -32,3 +32,4 @@ cp uno_memory.example.json uno_memory.json
 .venv/bin/python test_e2e.py --port /dev/ttyACM0 --no-reset-delay
 .venv/bin/python pc_bridge.py --port /dev/ttyACM0
 ```
+(note: torch is only required for training the model)
