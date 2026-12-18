@@ -52,7 +52,7 @@ Every token is predicted directly on the 8-bit microcontroller using fixed-point
 | Metric | Value | Hardware Limit |
 | :--- | :--- | :--- |
 | **Microcontroller** | ATmega328P (8-bit AVR, 16 MHz) | Arduino Uno Rev 3 |
-| **Compiled Flash** | **32,200 bytes** (99%) | 32,256 bytes max |
+| **Compiled Flash** | **32,204 bytes** (99%) | 32,256 bytes max |
 | **Compiled SRAM** | **1,523 bytes** (74%) | 2,048 bytes max |
 | **Parameters** | **33,232 parameters** (`w48_l2_d32_ff128`) | 4-bit weights, embeddings & row scales |
 | **Architecture** | 2 layers, `D_MODEL=32`, 8 heads (`hd=4`), `FF=128`, `SEQ_LEN=48` | Shared K/V cache, folded RMSNorm |

@@ -2944,6 +2944,27 @@ class UnoBridge:
                 # 2. Deterministic tuple contexts: fact recall / relative date /
                 #    live PC vitals / clock / Uno age.
                 pre_ctx = recall_fact_ctx(question, self.memory)
+                if pre_ctx is None and re.search(r"\bhow old are you\b", qlow):
+                    pre_ctx = build_time_age_ctx(
+                        self.memory.get("birthdate", DEFAULT_BIRTHDATE), include_date=False)
+                if pre_ctx is not None and display:
+                    self._debug(f"[pc] context tuple sent: {pre_ctx}")
+
+                # 3. Unknown content word -> define <word> meaning -> word tuple
+                if pre_ctx is None and captured is None:
+                    unk_words = find_unknown_content_words(question)
+                    m_def = re.search(r"\bwhat is (?:a |an )?([a-z][a-z0-9]+)\b", qlow)
+                    if m_def:
+                        w = m_def.group(1)
+                        if (w not in VOCAB_WORDS and w not in _NON_CONTENT_WORDS
+                                and w not in unk_words):
+                            unk_words.insert(0, w)
+                    for uw in unk_words:
+                        kw = self.learn_unknown_word(uw, display=display)
+                        if kw and pre_ctx is None:
+                            pre_ctx = f"word {uw} means {kw}"
+                            if display:
+                                self._debug(f"[pc] word ctx: {pre_ctx}")
 
         if pre_ctx:
             if check_safety(pre_ctx)[0]:
@@ -2974,12 +2995,16 @@ class UnoBridge:
                 continue
             if line.startswith("[define:") and line.endswith("]"):
                 word = _clean(line.split(":", 1)[1][:-1].strip(), max_tokens=1, max_chars=24)
-                res = search_with_timeout(f"{word} definition", timeout=SEARCH_TIMEOUT, search_fn=self.search_fn) if word else []
-                safe_r = _safe_results(res)
-                snip = _clean_web_sentence((safe_r[0].get('body') or safe_r[0].get('title') or '') if safe_r else '')
-                m_rel = re.search(r"\b(?:is|are|means|refers to|process by which)\s+([^.;]{6,92})", snip, re.I)
-                picked = _clean(m_rel.group(1) if m_rel else snip, max_tokens=14, max_chars=82)
-                ctx = f"web what is {word} : {picked}" if (word and picked) else "no data."
+                kw = self.learn_unknown_word(word, display=display) if word else None
+                if kw:
+                    ctx = f"word {word} means {kw}"
+                else:
+                    res = search_with_timeout(f"{word} definition", timeout=SEARCH_TIMEOUT, search_fn=self.search_fn) if word else []
+                    safe_r = _safe_results(res)
+                    snip = _clean_web_sentence((safe_r[0].get('body') or safe_r[0].get('title') or '') if safe_r else '')
+                    m_rel = re.search(r"\b(?:is|are|means|refers to|process by which)\s+([^.;]{6,92})", snip, re.I)
+                    picked = _clean(m_rel.group(1) if m_rel else snip, max_tokens=14, max_chars=82)
+                    ctx = f"web what is {word} : {picked}" if (word and picked) else "no data."
                 if check_safety(ctx)[0]:
                     ctx = "no data."
                 self._write_line("CTX:" + ctx)
@@ -3036,7 +3061,7 @@ class UnoBridge:
                     continue
                 qlowq = query.lower()
                 # Live PC clock / date / age tuples
-                if qlowq in ("current age", "your age", "age", "uno age", "my age"):
+                if qlowq in ("current age", "your age", "age", "uno age"):
                     from datetime import date; y,m,d=[int(x) for x in str(self.memory.get("birthdate","2026-12-15")).split("-")[:3]]; days = max(0,(date.today()-date(y,m,d)).days); ctx = f"time 09 35 age {days}"
                     if display:
                         self._debug(f"[pc] live age ctx sent: {ctx}")

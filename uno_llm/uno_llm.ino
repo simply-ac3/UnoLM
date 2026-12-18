@@ -694,7 +694,8 @@ static uint8_t feed_ctx(const char *s, uint8_t len, uint8_t pos, uint8_t maxpos)
       return pos;
     }
   }
-  if (slot_tok != SLOT_NONE && (len >= 5 && !memcmp(s, "web ", 4)) || (len >= 5 && !memcmp(s, "cmd ", 4))) {
+  if (slot_tok != SLOT_NONE && len >= 5 &&
+      (!memcmp(s, "web ", 4) || !memcmp(s, "cmd ", 4))) {
     uint8_t c = 4;
     while (c < len && s[c] != ':') c++;
     if (c < len) {
