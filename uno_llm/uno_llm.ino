@@ -541,7 +541,7 @@ static uint16_t predict_next(bool allow_sample, uint8_t gen) {
   if (!allow_sample || b0 == EOS_ID || (b0 >= 8 && b0 <= 12) || (b0 >= 18 && b0 <= 27)) {
     return b0;
   }
-  int16_t thresh = 35 + (int16_t)mood_energy;
+  int16_t thresh = 15 + ((int16_t)mood_energy >> 1);
   int16_t margin = top_s[0] - top_s[1];
   gen_margin_sum += margin;
   if (margin >= thresh) return b0;
