@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.py[cod]
+checkpoints/
+.backup_*/
+uno_memory.json
+.DS_Store

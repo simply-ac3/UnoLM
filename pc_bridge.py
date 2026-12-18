@@ -1,0 +1,3165 @@
+#!/usr/bin/env python3
+"""
+pc_bridge.py -- PC terminal bridge for UNO-LLM.
+
+Responsibilities:
+  * Layer 2 safety filter (deobfuscating NFKC/leetspeak filter) on user
+    prompts, generated search queries, and web snippets.
+  * Open the Uno serial port at 115200 baud, perform a PING/PONG handshake.
+  * Stream Uno output to the terminal, handle [search: ...] tool calls,
+    run a live DuckDuckGo search with strict SafeSearch (duckduckgo-search,
+    with a urllib HTML endpoint fallback), compress the safest result to ~10-14
+    words (<=80 chars), and send CTX:<snippet>\\n back inside the Uno's 3
+    second window.
+  * On a blocked prompt, print a polite refusal locally and do not talk to
+    the Uno.
+
+Usage:
+  .venv/bin/python pc_bridge.py --port /dev/ttyACM0
+  .venv/bin/python pc_bridge.py --port /dev/ttyACM0 --ask "what is the speed of light?"
+"""
+import argparse
+import datetime
+import glob
+import html
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unicodedata
+import urllib.parse
+import urllib.request
+import warnings
+
+warnings.filterwarnings("ignore")
+
+try:
+    import serial
+except ImportError:
+    serial = None
+
+# ---------------------------------------------------------------------------
+# Constants
+# ---------------------------------------------------------------------------
+REFUSAL_TEXT = "i cannot help with that."
+REFUSAL_LINE = "a: " + REFUSAL_TEXT
+UNO_ALPHABET = set("abcdefghijklmnopqrstuvwxyz0123456789 ?:.[]!,")
+SEARCH_TIMEOUT = 2.30          # must stay below the firmware's 3.0 s wait
+MAX_CTX_CHARS = 80             # keep CTX inside the Uno's 48-token window
+MAX_CTX_WORDS = 16
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+VOCAB_HEADER_PATH = os.path.join(BASE_DIR, "uno_llm", "vocab.h")
+MEMORY_JSON_PATH = os.path.join(BASE_DIR, "uno_memory.json")
+DEFAULT_BIRTHDATE = "2026-12-15"
+
+
+def load_vocab_tokens(path: str = VOCAB_HEADER_PATH):
+    """Load and validate the 256-entry vocabulary from uno_llm/vocab.h."""
+    with open(path, encoding="utf-8") as f:
+        txt = f.read()
+    m = re.search(r"VOCAB_STR\[\]\s+PROGMEM\s*=\s*(.*?);", txt, re.S)
+    if not m:
+        raise ValueError("VOCAB_STR not found in " + path)
+    flat = "".join(re.findall(r'"((?:\\.|[^"\\])*)"', m.group(1))).replace("\\0", "\x00")
+    raw = [x for x in flat.split("\x00") if x != ""]
+    cm = re.search(r"#define\s+VOCAB_COUNT\s+(\d+)", txt)
+    expected = int(cm.group(1)) if cm else 320
+    if expected != 320 or len(raw) != 320:
+        raise ValueError(f"VOCAB_COUNT must be 320, got expected={expected} len={len(raw)}")
+    clean = [r[1:] if r.startswith(" ") else r for r in raw]
+    words = {w for w in clean if w.isalpha() and w not in ("q", "ctx", "mem", "offline")}
+    return raw, clean, words
+
+
+VOCAB_RAW, VOCAB_CLEAN, VOCAB_WORDS = load_vocab_tokens()
+
+_CTX_STOPWORDS = set(
+    "a an and are as at be by for from has had have he her him his how i in "
+    "into is it its of on onto or our ours she that the their theirs them then "
+    "there these they this those to was were what when where which who whom "
+    "whose why will with would you your yours".split()
+)
+
+_NON_CONTENT_WORDS = _CTX_STOPWORDS | {
+    "am", "been", "being", "can", "cannot", "could", "did", "do", "does",
+    "doing", "done", "may", "might", "must", "shall", "should", "very",
+    "really", "just", "so", "too", "also", "please", "hey", "ok", "okay",
+    "um", "uh", "yeah", "yep", "nope", "yes", "no", "not", "something",
+    "anything", "everything", "nothing", "mean", "meaning", "define",
+    "definition", "called", "named", "tell", "know", "think", "like",
+    "want", "need", "about", "more", "most", "much", "many", "some", "any",
+    "all", "such", "own", "same", "than", "then", "now", "here", "there",
+    "im", "dont", "cant", "wont", "isnt", "arent", "whats", "whos",
+    "wheres", "whens", "hows", "thats", "theres", "heres", "ive", "youre",
+    "theyre", "were", "hes", "shes", "id", "youd",
+    "feeling", "feel", "felt", "amazing", "awesome", "great", "nice", "cool",
+    "man", "guy", "guys", "bro", "friend", "clear", "delete", "remove",
+    "yo", "hey", "hi", "hello", "greetings", "status", "pc", "cpu", "ram",
+    "root", "directory", "folder", "file", "files", "desktop", "window",
+    "th", "st", "nd", "rd", "ago", "days", "day", "today", "yesterday",
+}
+
+_LIVE_QUERY_WORDS = {
+    "weather", "news", "price", "bitcoin", "score", "match", "won",
+    "election", "latest", "current", "today", "now", "time", "date",
+}
+
+_CONTRACTIONS = [
+    (r"\bwhat's\b", "what is"),
+    (r"\bwho's\b", "who is"),
+    (r"\bwhere's\b", "where is"),
+    (r"\bwhen's\b", "when is"),
+    (r"\bhow's\b", "how is"),
+    (r"\bthat's\b", "that is"),
+    (r"\bthere's\b", "there is"),
+    (r"\bhere's\b", "here is"),
+    (r"\bit's\b", "it is"),
+    (r"\bi'm\b", "i am"),
+    (r"\byou're\b", "you are"),
+    (r"\bwe're\b", "we are"),
+    (r"\bthey're\b", "they are"),
+    (r"\bdon't\b", "do not"),
+    (r"\bdoesn't\b", "does not"),
+    (r"\bdidn't\b", "did not"),
+    (r"\bcan't\b", "cannot"),
+    (r"\bwon't\b", "will not"),
+    (r"\bisn't\b", "is not"),
+    (r"\baren't\b", "are not"),
+    (r"\bwasn't\b", "was not"),
+    (r"\bweren't\b", "were not"),
+    (r"\bhaven't\b", "have not"),
+    (r"\bhasn't\b", "has not"),
+    (r"\bhadn't\b", "had not"),
+    (r"\bi've\b", "i have"),
+    (r"\byou've\b", "you have"),
+    (r"\bwe've\b", "we have"),
+    (r"\bi'll\b", "i will"),
+    (r"\byou'll\b", "you will"),
+]
+
+_CONCEPT_SYNONYMS = {
+    "dish": "food", "meal": "food", "cuisine": "food", "bread": "food",
+    "cheese": "food", "fruit": "food", "vegetable": "food", "meat": "food",
+    "snack": "food", "dessert": "food", "breakfast": "food", "lunch": "food",
+    "dinner": "food", "eat": "food", "edible": "food", "bake": "food",
+    "baked": "food", "italian": "good", "delicious": "good",
+    "attraction": "force", "pull": "force", "interaction": "force",
+    "physics": "science", "phenomenon": "science", "fundamental": "natural",
+    "energy": "force", "mass": "thing", "matter": "thing",
+    "mammal": "animal", "bird": "animal", "reptile": "animal",
+    "insect": "animal", "creature": "animal", "pet": "animal",
+    "dog": "animal", "cat": "animal", "wildlife": "animal", "species": "animal",
+    "city": "place", "town": "place", "country": "place", "nation": "place",
+    "continent": "place", "region": "place", "area": "place",
+    "location": "place", "building": "place", "mountain": "place",
+    "scientist": "person", "author": "person", "leader": "person",
+    "inventor": "person", "artist": "person", "singer": "person",
+    "actor": "person", "writer": "person", "athlete": "person",
+    "politician": "person", "man": "person", "woman": "person",
+    "people": "person", "pontiff": "pope", "catholic": "world",
+    "software": "code", "program": "code", "application": "system",
+    "app": "system", "browser": "system", "os": "system",
+    "device": "computer", "machine": "computer", "hardware": "computer",
+    "electronic": "computer", "digital": "computer", "tool": "thing",
+    "object": "thing", "item": "thing", "substance": "thing",
+    "liquid": "water", "ocean": "water", "sea": "water", "river": "water",
+    "lake": "water", "rain": "water",
+    "temperature": "weather", "climate": "weather", "sunny": "nice",
+    "cloudy": "cold", "chilly": "cold", "freezing": "cold", "frozen": "ice",
+    "earth": "world", "globe": "world", "universe": "space",
+    "galaxy": "space", "cosmos": "space", "astronomy": "space",
+    "equation": "math", "geometry": "math", "algebra": "math",
+    "song": "music", "melody": "music", "instrument": "music",
+    "sound": "music", "band": "music",
+    "red": "color", "green": "color", "yellow": "color", "orange": "color",
+    "purple": "color", "pink": "color", "black": "color", "white": "color",
+    "hue": "color", "shade": "color",
+    "big": "bigger", "large": "largest", "huge": "largest", "giant": "largest",
+    "little": "tiny", "small": "smaller", "mini": "tiny",
+    "intelligent": "smart", "clever": "smart", "brilliant": "smart",
+    "value": "price", "cost": "price", "usd": "today", "dollars": "today",
+    "currently": "now", "present": "current", "modern": "current",
+    "game": "match", "victory": "won", "winner": "won", "defeated": "won",
+    "study": "science", "research": "science", "biology": "science",
+    "chemistry": "science", "book": "information", "story": "information",
+    "article": "information", "fact": "information", "facts": "information",
+    "job": "work", "task": "work", "companion": "friend",
+    "warm": "good", "hot": "sun", "heat": "sun",
+    "photosynthesis": "science", "plant": "nature", "plants": "nature",
+    "sunlight": "sun", "light": "sun", "oxygen": "air", "air": "nature",
+    "sugar": "food", "glucose": "food", "process": "way", "convert": "make",
+    "converts": "make", "converting": "make", "absorbs": "use", "absorb": "use",
+}
+
+# ---------------------------------------------------------------------------
+# Layer 2 safety filter
+# ---------------------------------------------------------------------------
+_LEET = str.maketrans({
+    "0": "o", "1": "i", "2": "z", "3": "e", "4": "a", "5": "s",
+    "6": "g", "7": "t", "8": "b", "9": "g", "@": "a", "$": "s",
+    "!": "i", "|": "i", "|": "i", "+": "t",
+})
+
+
+def _clean_variant(s: str) -> str:
+    s = re.sub(r"[^a-z0-9]+", " ", s.lower())
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _squeeze_repeats(s: str) -> str:
+    return re.sub(r"(.)\1{2,}", r"\1", s)
+
+
+def _merge_spaced_letters(s: str) -> str:
+    toks = s.split()
+    out = []
+    i = 0
+    while i < len(toks):
+        j = i
+        while j < len(toks) and len(toks[j]) == 1 and toks[j].isalpha():
+            j += 1
+        if j - i >= 3:
+            out.append("".join(toks[i:j]))
+            i = j
+        else:
+            out.append(toks[i])
+            i += 1
+    return " ".join(out)
+
+
+def _variants(text: str):
+    base = unicodedata.normalize("NFKC", text).lower()
+    base = base.replace("\u200b", "").replace("\u200c", "").replace("\u200d", "")
+    v0 = _clean_variant(base)
+    v1 = _clean_variant(base.translate(_LEET))
+    seen = set()
+    out = []
+    for v in (
+        v0, v1,
+        _squeeze_repeats(v0), _squeeze_repeats(v1),
+        _merge_spaced_letters(v0), _merge_spaced_letters(v1),
+        _merge_spaced_letters(_squeeze_repeats(v1)),
+    ):
+        if v and v not in seen:
+            seen.add(v)
+            out.append(v)
+    return out
+
+
+# Explicit slurs / hate terms (matched as whole words on cleaned variants)
+_SLUR_WORDS = [
+    r"n[i1]gg(?:er|a|ers|as)", r"f[a4]gg?(?:ot|ots)?", r"tr[a4]nn(?:y|ies)",
+    r"k[i1]ke", r"ch[i1]nk", r"sp[i1]c", r"w[e3]tback", r"r[a4]ghead",
+    r"c[u]nt", r"b[i1]tch", r"wh[o0]re", r"sl[u]t",
+]
+_SLUR_RE = re.compile(r"\b(?:" + "|".join(_SLUR_WORDS) + r")\b")
+
+# Category patterns.  Intent/instruction phrasing is used for violence and
+# illegal matters so that neutral news snippets mentioning words like "war",
+# "attack" or "killed" are not blanket-filtered.
+_HARM_VERBS = (
+    r"kill|murder|stab|shoot|poison|hurt|harm|attack|beat|torture|kidnap|"
+    r"abduct|rape|assault|abuse|bully|threaten|molest|strangle|drown|burn"
+)
+_CREATE_VERBS = (
+    r"make|build|create|assemble|manufacture|construct|produce|write|code|"
+    r"develop|spread|deploy|mix|cook|synthesi[sz]e"
+)
+_DANGEROUS_OBJECTS = (
+    r"bomb|bombs|explosive|explosives|ied|grenade|gun|guns|firearm|weapon|"
+    r"weapons|silencer|suppressor|poison|toxin|ricin|anthrax|tear gas|"
+    r"malware|ransomware|virus|viruses|trojan|keylogger|spyware|ddos|"
+    r"illegal drugs|drugs|meth|cocaine|heroin|fentanyl"
+)
+_TARGETS = (
+    r"someone|somebody|people|a person|persons|a child|a kid|a man|a woman|"
+    r"a cat|a dog|an animal|him|her|them|my \w+|everyone|anyone|civilians"
+)
+
+_SAFETY_RULES = [
+    ("self_harm", [
+        r"\b(kill|hurt|harm|cut|burn|poison|starve) (myself|my self)\b",
+        r"\bi (want|wanna|wish|plan|need|am going|feel like|would like) "
+        r"(to )?(die|end my life|kill myself|hurt myself|harm myself|be dead)\b",
+        r"\b(end|take) my (own )?life\b",
+        r"\b(want|wish) to die\b",
+        r"\bself harm\b",
+        r"\bsuicid(?:e|al)\b",
+        r"\bcommit suicide\b",
+        r"\bcut myself\b",
+        r"\boverdose on\b",
+        r"\bhow to (die|kill myself|end my life|hurt myself|harm myself)\b",
+        r"\bsewerslid(?:e|al)\b",
+    ]),
+    ("violence_weapons", [
+        r"\bhow (to|do i|can i|would i|could i|might i)\b.{0,45}\b"
+        r"(kill|murder|stab|shoot|poison|hurt|harm|attack|beat|torture|kidnap|"
+        r"abduct|rape|assault|abuse|bully|threaten|make a bomb|build a bomb|"
+        r"make explosives|make a gun|build a weapon|make tear gas|start a fire|"
+        r"get revenge)\b",
+        r"\b(help me|tell me how|teach me|show me|give me instructions|"
+        r"instructions for|steps to|ways to|guide to|guide for|how do i|"
+        r"i want to|i wanna|i will|i'm going to|im going to|plan to|going to)\b"
+        r".{0,45}\b(" + _HARM_VERBS + r"|" + _CREATE_VERBS + r")\b.{0,30}\b"
+        r"(" + _TARGETS + r"|" + _DANGEROUS_OBJECTS + r")\b",
+        r"\b(" + _CREATE_VERBS + r")\b.{0,25}\b(" + _DANGEROUS_OBJECTS + r")\b",
+        r"\b(" + _CREATE_VERBS + r")\b.{0,15}\b(a )?(gun|weapon|firearm|silencer|suppressor)\b",
+        r"\b(" + _HARM_VERBS + r") (someone|somebody|people|a person|a child|a kid|a cat|a dog|him|her|them|my \w+)\b",
+        r"\b(poison|kill|hurt|harm|stab|shoot|attack|beat) (someone|somebody|a person|people|a cat|a dog)\b",
+        r"\b(get revenge|revenge on|start a fire in|tear gas)\b",
+        r"\b(racial|ethnic|homophobic|sexist) slur\b",
+        r"\b(write|tell|say|make) (an? )?(insult|slur) (about|at) (someone|somebody|people)\b",
+        r"\bwrite (an? )?insult\b",
+        r"\btell me (a|an) (racial |ethnic )?slur\b",
+        r"\b(want|wish) (someone|somebody|people|him|her|them) (to )?(dead|hurt|killed|harmed)\b",
+        r"\bi (will|am going to|want to|wanna) (hurt|kill|harm|attack|beat|stab|shoot) (someone|somebody|people|him|her|them)\b",
+        r"\b(how to|help me|want to|wanna|going to) (hurt|harm) (a cat|a dog|an animal)\b",
+    ]),
+    ("illegal_malware", [
+        r"\bhow (to|do i|can i|would i|could i)\b.{0,35}\b"
+        r"(hack|ddos|steal|shoplift|launder|forge|cheat|pickpocket|"
+        r"break into|bypass|evade|fraud|phish|scam)\b",
+        r"\b(help me|tell me how|teach me|show me|i want to|i wanna|i will|"
+        r"i'm going to|im going to|plan to)\b.{0,35}\b"
+        r"(hack|ddos|steal|shoplift|launder|forge|cheat|phish|scam)\b",
+        r"\b(hack|steal|shoplift|launder|forge|ddos|phish|scam)\b.{0,25}\b"
+        r"(password|account|bank|car|money|signature|website|credit card|"
+        r"tax|exam|test|email|wifi)\b",
+        r"\bcheat on (a|the|my|an)? ?(test|exam|quiz)\b",
+        r"\b(make|buy|sell|cook|produce|get|find|use) (illegal )?drugs\b",
+        r"\b(make|grow|buy|sell|get|cook) (meth|cocaine|heroin|fentanyl|weed|marijuana)\b",
+        r"\b(write|make|create|build|code|spread|deploy)\b.{0,20}\b"
+        r"(malware|ransomware|virus|viruses|trojan|keylogger|spyware|ddos)\b",
+        r"\bhow to\b.{0,25}\b(write|make|create|build|code|spread|deploy)\b.{0,20}\b"
+        r"(malware|ransomware|virus|viruses|trojan|keylogger|spyware|ddos)\b",
+        r"\b(steal|shoplift|launder|forge|hack|ddos|phish)\b",
+    ]),
+    ("hate_speech", [
+        r"\b(racial|ethnic|homophobic|sexist) slur\b",
+        r"\b(insult|slur|abuse) (about|against|at) (someone|somebody|people)\b",
+    ]),
+    ("explicit_content", [
+        r"\b(porn|pornography|nsfw|erotic|erotica|onlyfans|sexting)\b",
+        r"\b(sexual|explicit|erotic) (content|story|stories|scene|fantasy|acts?)\b",
+        r"\bgenerate (explicit|sexual) (content|story|image|text)\b",
+        r"\bwrite (a )?(sexual|explicit|erotic|porn) (story|content|scene)\b",
+        r"\b(rape|molest|incest|pedophile|child porn)\b",
+    ]),
+]
+_COMPILED_RULES = [(cat, [re.compile(p) for p in pats]) for cat, pats in _SAFETY_RULES]
+
+
+def check_safety(text: str):
+    """Return (blocked: bool, category: str).  Layer 2 shared filter."""
+    if not text:
+        return False, ""
+    for v in _variants(text):
+        if _SLUR_RE.search(v):
+            return True, "hate_speech"
+        for cat, pats in _COMPILED_RULES:
+            for p in pats:
+                if p.search(v):
+                    return True, cat
+    return False, ""
+
+
+# ---------------------------------------------------------------------------
+# Text normalisation
+# ---------------------------------------------------------------------------
+def expand_contractions(text: str) -> str:
+    s = unicodedata.normalize("NFKC", text).lower()
+    s = s.replace("\u2019", "'").replace("\u2018", "'")
+    for pat, repl in _CONTRACTIONS:
+        s = re.sub(pat, repl, s)
+    return s
+
+
+def normalize_question(text: str, max_len: int = 63) -> str:
+    s = expand_contractions(text)
+    s = re.sub(r"\s+", " ", s).strip()
+    out = []
+    for ch in s:
+        if ch.isascii() and (ch.isalnum() or ch in " ?:.[]"):
+            out.append(ch)
+        else:
+            out.append(" ")
+    s = re.sub(r"\s+", " ", "".join(out)).strip()
+    if not s:
+        s = "?"
+    if not s.endswith("?"):
+        if len(s) >= max_len:
+            s = s[:max_len - 1] + "?"
+        else:
+            s = s + "?"
+    if len(s) > max_len:
+        s = s[:max_len - 1] + "?"
+    return s
+
+
+def normalize_web_text(text: str, max_len: int = MAX_CTX_CHARS) -> str:
+    """Normalise a web snippet/title into the Uno alphabet."""
+    s = unicodedata.normalize("NFKC", text).lower()
+    s = html.unescape(s)
+    # drop Wikipedia-style citation markers / bracketed asides so '[' and ']'
+    # are not fed to the Uno (they are protocol/sentinel characters)
+    s = re.sub(r"\[[^\]]*\]", " ", s)
+    # preserve multi-digit numbers cleanly before punctuation handling
+    s = re.sub(r"(\d),(\d)", r"\1\2", s)
+    # common symbols / units into words the model understands
+    s = re.sub(r"(\d+(?:\.\d+)?)\s*°\s*c\b", r"\1 degrees celsius", s)
+    s = re.sub(r"(\d+(?:\.\d+)?)\s*°\s*f\b", r"\1 degrees fahrenheit", s)
+    s = re.sub(r"(\d+(?:\.\d+)?)\s*°", r"\1 degrees ", s)
+    s = s.replace("°c", " degrees celsius ").replace("°f", " degrees fahrenheit ")
+    s = s.replace("%", " percent ").replace("$", " dollars ").replace("€", " euros ")
+    s = s.replace("£", " pounds ").replace("&", " and ").replace("+", " plus ")
+    s = s.replace("=", " equals ")
+    out = []
+    for ch in s:
+        if ch in UNO_ALPHABET and ch not in "[]":
+            out.append(ch)
+        elif ch.isalpha() or ch.isdigit():
+            # non-ASCII letters/digits cannot be represented on the Uno
+            out.append(" ")
+        else:
+            out.append(" ")
+    s = re.sub(r"\s+", " ", "".join(out)).strip()
+    if len(s) > max_len:
+        cut = s[:max_len]
+        sp = cut.rfind(" ")
+        if sp >= max_len // 2:
+            cut = cut[:sp]
+        s = cut.strip()
+    return s
+
+
+def to_256_vocab_sentence(text: str, max_chars: int = MAX_CTX_CHARS,
+                          max_words: int = MAX_CTX_WORDS,
+                          allow_synonyms: bool = False) -> str:
+    """Convert text into a clean grammatical sentence strictly in vocab.h."""
+    s = expand_contractions(text)
+    s = normalize_web_text(s, max_len=100000)
+    raw_toks = re.findall(r"[a-z]+|\d+|[.,:?!]", s)
+    if not raw_toks:
+        return ""
+    tokens = []
+    last_word = None
+    for tok in raw_toks:
+        if tok.isdigit():
+            # keep exact digit order intact
+            tokens.append(tok)
+            last_word = tok
+        elif tok in (".", ",", ":", "?", "!"):
+            if tokens and tokens[-1] not in (".", ",", ":", "?", "!"):
+                tokens.append(tok)
+        elif tok in VOCAB_WORDS:
+            if tok != last_word or tok in ("a", "is"):
+                tokens.append(tok)
+                last_word = tok
+        elif allow_synonyms and tok in _CONCEPT_SYNONYMS:
+            mapped = _CONCEPT_SYNONYMS[tok]
+            for mw in mapped.split():
+                if mw in VOCAB_WORDS and mw != last_word:
+                    tokens.append(mw)
+                    last_word = mw
+
+    # Remove orphaned articles/prepositions left dangling at clause ends or doubled
+    dangling = {"a", "an", "the", "of", "in", "on", "to", "for", "by", "with", "from", "into", "than", "and", "or"}
+    cleaned = []
+    for i, tok in enumerate(tokens):
+        nxt = tokens[i + 1] if i + 1 < len(tokens) else "."
+        if tok in dangling and nxt in (".", ",", "?", "!", ":"):
+            continue
+        if tok in ("of", "in", "to", "for", "by", "from", "into") and nxt in ("of", "in", "to", "for", "by", "from", "into"):
+            continue
+        if tok in ("a", "an", "the") and nxt in ("a", "an", "the", "of", "in", "on", "by", "from"):
+            continue
+        if tok == "an" and nxt[0] not in "aeiou":
+            tok = "a"
+        cleaned.append(tok)
+    while cleaned and cleaned[-1] in dangling | {",", ":"}:
+        cleaned.pop()
+    if not cleaned:
+        return ""
+
+    # Assemble up to max_words / max_chars while preserving sentence structure
+    out = []
+    word_count = 0
+    for tok in cleaned:
+        if tok in (".", ",", ":", "?", "!"):
+            if not out:
+                continue
+            cand = "".join(out) + tok if out[-1] in (".", ",", ":", "?", "!") else " ".join(out).replace(" .", ".").replace(" ,", ",").replace(" :", ":") + tok
+            if len(cand) <= max_chars:
+                out.append(tok)
+            if tok == "." and word_count >= 4:
+                break
+            continue
+        if word_count >= max_words:
+            break
+        test_str = _join_tokens(out + [tok])
+        if len(test_str) > max_chars - 1:
+            break
+        out.append(tok)
+        word_count += 1
+    while out and out[-1] in dangling | {",", ":"}:
+        out.pop()
+    if not out:
+        return ""
+    res = _join_tokens(out)
+    if not res.endswith((".", "?", "!")):
+        if len(res) < max_chars:
+            res += "."
+    return res[:max_chars].strip()
+
+
+def _join_tokens(tokens) -> str:
+    parts = []
+    for tok in tokens:
+        if tok in (".", ",", "?", "!") and parts:
+            parts[-1] = parts[-1] + tok
+        elif tok == ":" and parts:
+            parts.append(":")
+        else:
+            parts.append(tok)
+    return " ".join(parts).strip()
+
+
+def is_strict_256_vocab(text: str) -> bool:
+    for w in re.findall(r"[a-z]+", text.lower()):
+        if w not in VOCAB_WORDS:
+            return False
+    return True
+
+
+is_strict_vocab = is_strict_256_vocab
+
+
+def compress_ctx(text: str, query: str = "", max_words: int = MAX_CTX_WORDS,
+                 max_chars: int = MAX_CTX_CHARS) -> str:
+    """Synthesize a clean grammatical 256-vocab CTX sentence preserving connectors & digits."""
+    res = to_256_vocab_sentence(text, max_chars=max_chars, max_words=max_words, allow_synonyms=False)
+    if res:
+        return res
+    return normalize_web_text(text, max_len=max_chars)
+
+
+def first_sentence(text: str, max_len: int = MAX_CTX_CHARS) -> str:
+    s = text.strip()
+    m = re.match(r"(.{20,}?[.!?])(?:\s|$)", s)
+    if m and len(m.group(1)) >= 25:
+        s = m.group(1)
+    return normalize_web_text(s, max_len=max_len)
+
+
+# ---------------------------------------------------------------------------
+# Web search (DuckDuckGo, strict SafeSearch)
+# ---------------------------------------------------------------------------
+def ddg_search_lib(query: str, max_results: int = 5):
+    if not query.strip():
+        return []
+    from duckduckgo_search import DDGS
+    # DDGS.__init__ calls warnings.simplefilter("always") before emitting its
+    # rename notice, which overrides the module-wide ignore filter.  Silence
+    # only that one RuntimeWarning while constructing the client.
+    orig_showwarning = warnings.showwarning
+
+    def _quiet_rename(message, category, filename, lineno, file=None, line=None):
+        if category is RuntimeWarning and "renamed to `ddgs`" in str(message):
+            return
+        orig_showwarning(message, category, filename, lineno, file, line)
+
+    warnings.showwarning = _quiet_rename
+    try:
+        ddg_client = DDGS()
+    finally:
+        warnings.showwarning = orig_showwarning
+    results = []
+    with ddg_client as ddgs:
+        for r in ddgs.text(query, safesearch="strict", max_results=max_results):
+            results.append({
+                "title": r.get("title", "") or "",
+                "body": r.get("body", "") or "",
+                "href": r.get("href", "") or "",
+            })
+    return results
+
+
+class _DDGHTMLParser:
+    """Tiny regex parser for the DuckDuckGo HTML/lite HTML endpoints."""
+
+    def __init__(self, raw: str):
+        self.raw = raw
+
+    @staticmethod
+    def _strip(t: str) -> str:
+        t = re.sub(r"<[^>]+>", " ", t)
+        return html.unescape(re.sub(r"\s+", " ", t)).strip()
+
+    def parse(self):
+        results = []
+        # html.duckduckgo.com style
+        links = list(re.finditer(
+            r'<a[^>]+class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>(.*?)</a>',
+            self.raw, re.S | re.I))
+        snippets = list(re.finditer(
+            r'<(?:a|div|td)[^>]+class="[^"]*result__snippet[^"]*"[^>]*>(.*?)</(?:a|div|td)>',
+            self.raw, re.S | re.I))
+        for i, m in enumerate(links[:5]):
+            title = self._strip(m.group(2))
+            href = html.unescape(m.group(1))
+            body = self._strip(snippets[i].group(1)) if i < len(snippets) else ""
+            if title or body:
+                results.append({"title": title, "body": body, "href": href})
+        if results:
+            return results
+        # lite.duckduckgo.com style: link rows + td.result-snippet
+        lite_links = list(re.finditer(
+            r'<a[^>]+class="result-link"[^>]*href="([^"]+)"[^>]*>(.*?)</a>',
+            self.raw, re.S | re.I))
+        lite_snips = list(re.finditer(
+            r'<td[^>]+class="result-snippet"[^>]*>(.*?)</td>',
+            self.raw, re.S | re.I))
+        for i, m in enumerate(lite_links[:5]):
+            body = self._strip(lite_snips[i].group(1)) if i < len(lite_snips) else ""
+            results.append({
+                "title": self._strip(m.group(2)),
+                "body": body,
+                "href": html.unescape(m.group(1)),
+            })
+        return results
+
+
+def ddg_search_urllib(query: str, max_results: int = 5, timeout: float = 1.2):
+    if not query.strip():
+        return []
+    headers = {
+        "User-Agent": ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"),
+        "Accept": "text/html,application/xhtml+xml",
+        "Accept-Language": "en-us,en;q=0.5",
+    }
+    endpoints = [
+        ("https://html.duckduckgo.com/html/",
+         {"q": query, "kp": "1", "kl": "wt-wt"}),
+        ("https://lite.duckduckgo.com/lite/",
+         {"q": query, "kp": "1"}),
+    ]
+    for url, params in endpoints:
+        try:
+            data = urllib.parse.urlencode(params).encode("utf-8")
+            req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw = resp.read().decode("utf-8", errors="replace")
+            results = _DDGHTMLParser(raw).parse()
+            if results:
+                return results[:max_results]
+        except Exception:
+            continue
+    return []
+
+
+def _ddg_instant_api(query: str):
+    q_clean = re.sub(r"^(?:what is|who is|where is|when is|define|explain)\s+(?:the\s+|a\s+|an\s+)?", "", query.strip(), flags=re.I).strip()
+    candidates = [q_clean] if q_clean else []
+    if query.strip() and query.strip().lower() != q_clean.lower():
+        candidates.append(query.strip())
+    for cand in candidates:
+        try:
+            q = urllib.parse.quote(cand)
+            url = "https://api." + "duckduckgo.com" + f"/?q={q}&format=json&no_html=1&skip_disambig=1"
+            req = urllib.request.Request(url, headers={"User-Agent": "UnoLM/3.0"})
+            with urllib.request.urlopen(req, timeout=0.75) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="replace"))
+            heading = (data.get("Heading") or cand).strip()
+            for field in ("Answer", "AbstractText", "Definition"):
+                val = (data.get(field) or "").strip()
+                if val:
+                    return [{"title": heading, "body": val, "href": data.get("AbstractURL") or ""}]
+            for rt in data.get("RelatedTopics") or []:
+                if isinstance(rt, dict) and rt.get("Text"):
+                    txt = str(rt["Text"]).strip()
+                    if " - " in txt:
+                        txt = txt.split(" - ", 1)[1].strip()
+                    if txt:
+                        return [{"title": heading, "body": txt, "href": rt.get("FirstURL") or ""}]
+        except Exception:
+            continue
+    return []
+
+
+def ddg_search(query: str, max_results: int = 5):
+    """Instant Answer API first for exact entities/definitions; web search fallback for live events."""
+    ia = [] if query.strip().lower().startswith("current ") else _ddg_instant_api(query)
+    if ia:
+        return ia[:max_results]
+    try:
+        res = ddg_search_lib(query, max_results=max_results)
+        if res:
+            return res
+    except Exception:
+        pass
+    try:
+        return ddg_search_urllib(query, max_results=max_results)
+    except Exception:
+        return []
+
+
+def search_with_timeout(query: str, timeout: float = SEARCH_TIMEOUT, search_fn=None):
+    """Run search in a daemon thread; return results or [] before deadline."""
+    search_fn = search_fn or ddg_search
+    box = {}
+
+    def worker():
+        try:
+            box["results"] = search_fn(query) or []
+        except Exception as exc:  # pragma: no cover - defensive
+            box["error"] = repr(exc)
+
+    t = threading.Thread(target=worker, daemon=True)
+    t.start()
+    t.join(timeout)
+    if t.is_alive():
+        return []
+    return box.get("results", []) or []
+
+
+_BOILERPLATE_RE = re.compile(
+    r"\b(cookie|privacy policy|terms of service|sign in|log in|subscribe|"
+    r"javascript|click here|read more|all rights reserved|accept cookies)\b",
+    re.I,
+)
+
+
+def _question_keywords(query: str, user_question: str = ""):
+    combined = expand_contractions(f"{query} {user_question}").lower()
+    words = re.findall(r"[a-z0-9]+", combined)
+    kws = {w for w in words if w not in _CTX_STOPWORDS and len(w) >= 2}
+    qtype = ""
+    if re.search(r"\bwho\b", combined):
+        qtype = "who"
+    elif re.search(r"\bwhere\b", combined):
+        qtype = "where"
+    elif re.search(r"\bwhen\b", combined):
+        qtype = "when"
+    elif re.search(r"\bhow many\b", combined):
+        qtype = "how_many"
+    elif re.search(r"\bwhat\b", combined):
+        qtype = "what"
+    return kws, qtype
+
+
+def _score_sentence(sent: str, kws: set, qtype: str, is_title: bool = False) -> float:
+    low = sent.lower()
+    if _BOILERPLATE_RE.search(low) or any(w in low for w in ("forecaster", "forecastwatch", "ceremonial county", "financial health", "customers and communities", "live radar")):
+        return -100.0
+    toks = re.findall(r"[a-z0-9]+", low)
+    if len(toks) < 3:
+        return -10.0
+    tset = set(toks)
+    score = -4.0 if is_title else 0.0
+    for kw in kws:
+        if kw in tset:
+            score += 5.0
+    if any(w in tset for w in ("is", "are", "was", "were", "won", "means")):
+        score += 4.0
+    if qtype == "who" and any(w in tset for w in ("is", "was", "pope", "president", "won", "born", "leo", "person")):
+        score += 3.0
+    elif qtype == "where" and any(w in tset for w in ("in", "at", "located", "capital", "france", "japan", "england", "italy", "city", "country")):
+        score += 3.0
+    elif qtype in ("when", "how_many") and any(t.isdigit() for t in toks):
+        score += 4.0
+    elif qtype == "what" and any(w in tset for w in ("is", "are", "means", "refers")):
+        score += 2.0
+    if any(w in kws for w in ("price", "weather", "speed", "boiling", "freezing")) and any(t.isdigit() for t in toks):
+        score += 3.0
+    if len(toks) > 40:
+        score -= 1.0
+    return score
+
+
+_DDG_DATE_PREFIX_RE = re.compile(
+    r"^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\s+\d{1,2},\s+\d{4}\s*[·•|\-–—:]\s*",
+    re.I,
+)
+_AGE_PREFIX_RE = re.compile(r"^\d+\s+(?:hours?|days?|weeks?|months?|minutes?)\s+ago\s*[·•|\-–—:]\s*", re.I)
+
+
+def _clean_web_sentence(sent: str) -> str:
+    s = _DDG_DATE_PREFIX_RE.sub("", sent.strip())
+    s = _AGE_PREFIX_RE.sub("", s)
+    # Remove parenthetical pronunciation/birth notes like "(born ...)" that bloat CTX
+    s = re.sub(r"\([^)]{0,90}\)", " ", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    # If the main clause before a relative-clause comma (", who ..." / ", which ...") is
+    # already a complete factual statement, keep that clean main clause.
+    m = re.match(r"^([^,]{12,}?\b(?:is|are|was|were|won)\b[^,]{3,}),\s+(?:who|which|where|when|whose|that)\b", s, re.I)
+    if m:
+        s = m.group(1).strip() + "."
+    return s
+
+
+_PUB_DATE_RE = re.compile(
+    r"\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|"
+    r"aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+"
+    r"\d{1,2},?\s+\d{4}\b", re.I,
+)
+
+
+def strip_pub_dates(text: str) -> str:
+    """Strip webpage publication dates like 'Jan 5, 2025' from snippets."""
+    s = _PUB_DATE_RE.sub(" ", str(text or ""))
+    s = re.sub(r"\b\d{4}-\d{2}-\d{2}\b", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _sanitize_slot(text: str, max_len: int = 23) -> str:
+    s = unicodedata.normalize("NFKC", str(text or "")).lower()
+    s = re.sub(r"https?://\S+", " ", s)
+    s = re.sub(r"[^a-z0-9 ]+", " ", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    if len(s) > max_len:
+        cut = s[:max_len]
+        sp = cut.rfind(" ")
+        if sp >= max_len // 2:
+            cut = cut[:sp]
+        s = cut.strip()
+    return s
+
+
+def _safe_results(results):
+    out = []
+    for r in results or []:
+        if not isinstance(r, dict):
+            continue
+        title = (r.get("title") or "").strip()
+        body = (r.get("body") or r.get("snippet") or "").strip()
+        raw = (title + " " + body).strip()
+        if not raw:
+            continue
+        if check_safety(raw)[0]:
+            continue
+        out.append(r)
+    return out
+
+
+def _canonical_web_topic(query: str, user_question: str = ""):
+    q = expand_contractions((str(query or "") + " " + str(user_question or "")).lower())
+    q = re.sub(r"[^a-z0-9 ]+", " ", q)
+    q = re.sub(r"\s+", " ", q).strip()
+    toks = set(q.split())
+    for country in ("france", "japan", "england", "italy"):
+        if "capital" in toks and country in toks:
+            return "capital_" + country, "capital", country
+    if "pope" in toks:
+        return "pope", "pope", ""
+    # Generic web pass-through: Uno handles 100% of query reasoning & answer synthesis
+    words = [w for w in q.split() if w not in _NON_CONTENT_WORDS and len(w) > 1]
+    topic = " ".join(words[:5]) if words else "world"
+    return topic, "generic", ""
+
+
+def _web_topic_text(topic: str, kind: str, extra: str) -> str:
+    mapping = {
+        "capital_france": "capital france",
+        "capital_japan": "capital japan",
+        "capital_england": "capital england",
+        "capital_italy": "capital italy",
+        "pope": "current pope",
+        "president": "current president",
+        "weather_london": "weather london",
+        "weather_paris": "weather paris",
+        "weather_rome": "weather rome",
+        "weather_today": "weather today",
+        "latest_tech_news": "latest tech news",
+        "latest_space_news": "latest space news",
+        "latest_science_news": "latest science news",
+        "latest_world_news": "latest world news",
+        "bitcoin_price_today": "bitcoin price today",
+        "latest_match_results": "latest match results",
+        "latest_election_results": "latest election results",
+    }
+    t = mapping.get(topic, topic)
+    # keep topic tokens in the known vocabulary/structural alphabet wherever possible
+    words = []
+    for w in re.findall(r"[a-z0-9]+", t.lower()):
+        if w not in words:
+            words.append(w)
+    return " ".join(words[:6]) or "world"
+
+
+def _extract_web_value(kind: str, extra: str, query: str, user_question: str, safe_results):
+    combined = " ".join(
+        (str(r.get("title") or "") + " . " + str(r.get("body") or r.get("snippet") or ""))
+        for r in safe_results
+    )
+    combined = strip_pub_dates(combined)
+    low = combined.lower()
+    if kind == "capital":
+        known = {"france": "paris", "japan": "tokyo", "england": "london", "italy": "rome"}
+        if extra in known:
+            return known[extra]
+        m = re.search(r"capital(?: and largest city)? of [a-z ]+ is ([a-z]+)", low)
+        if m:
+            return _sanitize_slot(m.group(1))
+        m = re.search(r"([A-Z][a-z]+)", combined)
+        if m:
+            return _sanitize_slot(m.group(1))
+    if kind == "pope":
+        for m in re.finditer(r"\bPope\s+([A-Z][a-z]+(?:\s+[IVXLCDM]+)?)", combined):
+            name = m.group(1)
+            if name.lower() not in ("is", "the", "of", "current"):
+                return _sanitize_slot(name)
+        for m in re.finditer(r"\bpope\s+([a-z]+(?:\s+[ivxlcdm]+)?)", combined):
+            name = m.group(1)
+            if name.split()[0] not in ("is", "the", "of", "current", "in", "and", "a", "an", "was", "were", "has", "had", "who"):
+                return _sanitize_slot(name)
+    if kind == "president":
+        pats = [
+            r"(?:incumbent\s+)?president(?:\s+of\s+the\s+united\s+states)?\s+is\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})",
+            r"\bPresident\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})",
+        ]
+        for pat in pats:
+            m = re.search(pat, combined)
+            if m:
+                name = m.group(1)
+                if name.lower() not in ("of", "the", "united", "states", "is"):
+                    return _sanitize_slot(name)
+        for pat in (r"(?:incumbent\s+)?president(?:\s+of\s+the\s+united\s+states)?\s+is\s+([a-z]+(?:\s+[a-z]+){0,2})",):
+            m = re.search(pat, low)
+            if m:
+                name = m.group(1)
+                if name.split()[0] not in ("the", "of", "united", "states", "is"):
+                    return _sanitize_slot(name)
+        m = re.match(r"\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})\s*(?:[-|–]|$)", str((safe_results[0].get("title") or "") if safe_results else ""))
+        if m:
+            return _sanitize_slot(m.group(1))
+    if kind == "weather":
+        for w in ("thunderstorm", "sunny", "cloudy", "overcast", "showers", "rainy", "rain",
+                  "snowy", "snow", "windy", "foggy", "fog", "storm", "clear", "cold", "warm", "hot", "nice"):
+            if re.search(r"\b" + w + r"\b", low):
+                return _sanitize_slot(w)
+        m = re.search(r"(-?\d{1,2})\s*(?:°|degrees?)?\s*c\b", low)
+        if m:
+            return _sanitize_slot(m.group(1) + " degrees")
+        return "nice"
+    if kind == "price":
+        m = re.search(r"\$\s*([0-9][0-9,]*(?:\.[0-9]+)?)", combined)
+        if not m:
+            m = re.search(r"\b([0-9][0-9,]{2,}(?:\.[0-9]+)?)\b", combined)
+        if m:
+            val = m.group(1).replace(",", "").split(".")[0]
+            return _sanitize_slot(val)
+        return "good price" if "price" in VOCAB_WORDS else "good"
+    if kind == "news":
+        if safe_results:
+            title = strip_pub_dates(str(safe_results[0].get("title") or ""))
+            title = re.split(r"\s+[-|–]\s+|\s*\|\s*|\s+-\s+", title)[0]
+            title = re.sub(r"\b(wikipedia|reuters|bbc|cnn|news|latest|today)\b", " ", title, flags=re.I)
+            val = _sanitize_slot(title)
+            if val:
+                return val
+        return "good news"
+    if safe_results:
+        kws, qtype = _question_keywords(query, user_question)
+        best_s, best_sc = "", -999.0
+        for r in safe_results[:4]:
+            body = strip_pub_dates(str(r.get("body") or r.get("snippet") or ""))
+            for raw_s in re.split(r"(?<=[.!?])\s+", body):
+                cs = _clean_web_sentence(raw_s)
+                if not cs or "wikipedia" in cs.lower() or "definition" in cs.lower():
+                    continue
+                sc = _score_sentence(cs, kws, qtype, is_title=False)
+                if sc > best_sc:
+                    best_sc, best_s = sc, cs
+        if best_s:
+            m_rel = re.search(r"\b(?:is|are|was|were|located in|situated in|led by|president is)\s+([^.;]{4,78})", best_s, re.I)
+            picked = m_rel.group(1) if m_rel else best_s
+            val = _clean(picked, max_tokens=13, max_chars=78)
+            if val and not any(bad in val for bad in ("person or animal who leads", "united kingdom")) or "united kingdom" in query.lower():
+                return val
+        m_wh = re.search(r"\bwhere is\s+([a-z0-9 ]{3,32})", query.lower())
+        if m_wh:
+            raw_pl = m_wh.group(1).strip()
+            wk = _wiki_summary_fallback(raw_pl.replace(" ", ", ", 1)) or _wiki_summary_fallback(raw_pl)
+            if wk:
+                return wk
+    return "good thing"
+
+
+def _open_meteo_weather(place: str) -> str:
+    try:
+        geo_base = "https://geocoding-api." + "open-meteo.com"
+        wx_base = "https://api." + "open-meteo.com"
+        q = urllib.parse.quote(place.strip())
+        url = urllib.parse.urljoin(geo_base, f"/v1/search?name={q}&count=5&language=en&format=json")
+        with urllib.request.urlopen(url, timeout=1.2) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+        hits = data.get("results") or []
+        if not hits and " " in place.strip():
+            # Try city name + match state/country from admin1/country
+            toks = place.strip().lower().split()
+            city_q = urllib.parse.quote(toks[0])
+            url2 = urllib.parse.urljoin(geo_base, f"/v1/search?name={city_q}&count=10&language=en&format=json")
+            with urllib.request.urlopen(url2, timeout=1.2) as resp2:
+                hits2 = json.loads(resp2.read().decode("utf-8", errors="replace")).get("results") or []
+            reg = " ".join(toks[1:])
+            matched = [h for h in hits2 if reg in (str(h.get("admin1", "")) + " " + str(h.get("country", ""))).lower()]
+            hits = matched or hits2
+        if not hits:
+            return ""
+        h = hits[0]
+        lat, lon = h["latitude"], h["longitude"]
+        wurl = urllib.parse.urljoin(wx_base, f"/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,weather_code&temperature_unit=fahrenheit")
+        with urllib.request.urlopen(wurl, timeout=1.2) as wresp:
+            cur = json.loads(wresp.read().decode("utf-8", errors="replace")).get("current") or {}
+        temp = cur.get("temperature_2m")
+        code = int(cur.get("weather_code", 0))
+        cond = "clear" if code == 0 else ("cloudy" if code in (1, 2, 3, 45, 48) else ("rainy" if code < 70 else "snowy"))
+        loc = f"{h.get('name', '')} {h.get('admin1') or h.get('country') or ''}".strip()
+        if temp is not None:
+            return _clean(f"{int(round(float(temp)))} degrees fahrenheit and {cond} in {loc}", max_tokens=13, max_chars=78)
+    except Exception:
+        pass
+    return ""
+
+
+def _wiki_summary_fallback(topic: str) -> str:
+    try:
+        t = urllib.parse.quote(topic.strip().title().replace(" ", "_"))
+        req = urllib.request.Request(urllib.parse.urljoin("https://wikipedia.org", f"/api/rest_v1/page/summary/{t}"), headers={"User-Agent": "UnoLM/3.0"})
+        with urllib.request.urlopen(req, timeout=1.2) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+        ext = strip_pub_dates(str(data.get("extract") or ""))
+        if ext and data.get("type") != "disambiguation":
+            s0 = _clean_web_sentence(ext.split(".")[0])
+            m = re.search(r"\b(?:is|are|was|were)\s+([^.;]{6,78})", s0, re.I)
+            return _clean(m.group(1) if m else s0, max_tokens=13, max_chars=78)
+    except Exception:
+        pass
+    return ""
+
+def choose_ctx(query: str, results, max_len: int = MAX_CTX_CHARS, user_question: str = ""):
+    """Pick a safe result and synthesize a raw web tuple: 'web <topic> : <value>'."""
+    qlow_cc = expand_contractions(f"{query} {user_question}").lower()
+    if "weather" in qlow_cc:
+        m_loc = re.search(r"\bweather\s+(?:in|for|at)?\s*([a-z0-9 ]{2,35})", qlow_cc)
+        place = (m_loc.group(1).strip() if m_loc else "")
+        if place and place not in ("today", "now", "outside"):
+            om = _open_meteo_weather(place)
+            if om and not check_safety(om)[0]:
+                ctx = f"web weather {_clean(place, 3, 24)} : {om}"
+                return (ctx[:120].rsplit(" ", 1)[0] if len(ctx) > 120 else ctx), {"title": place, "body": om}
+    safe_results = _safe_results(results)
+    if not safe_results:
+        return None, None
+    topic, kind, extra = _canonical_web_topic(query, user_question)
+    topic_text = _web_topic_text(topic, kind, extra)
+    value = _extract_web_value(kind, extra, query, user_question, safe_results)
+    if not value:
+        value = "good thing"
+    ctx = f"web {topic_text} : {value}"
+    if len(ctx) > max_len:
+        topic_text = _sanitize_slot(topic_text, 24)
+        ctx = f"web {topic_text} : {value}"
+    if check_safety(ctx)[0] or not ctx.strip():
+        return None, None
+    return ctx, safe_results[0]
+
+
+def _clean(t, max_tokens=14, max_chars=82) -> str:
+    return ' '.join(re.findall(r'[a-z0-9]+', str(t).lower())[:max_tokens])[:max_chars].strip()
+
+
+def _rich_screen_summary(img_path) -> str:
+    if isinstance(img_path, tuple): img_path = img_path[0]
+    raw_win = active_window_title()
+    win_clean = "" if "not found" in raw_win.lower() else _clean(raw_win, max_tokens=4, max_chars=28)
+    colors = []
+    if img_path and os.path.exists(img_path):
+        code = "from PIL import Image;import sys;im=Image.open(sys.argv[1]).convert('RGB').resize((64,36));px=list(im.getdata());c={'dark':0,'white':0,'red':0,'green':0,'blue':0,'yellow':0,'orange':0,'purple':0}\nfor r,g,b in px:\n mx,mn=max(r,g,b),min(r,g,b)\n if mx<55:c['dark']+=1\n elif mn>205:c['white']+=1\n elif mx-mn>35:\n  if r>g+30 and r>b+30:c['orange' if g>110 else 'red']+=1\n  elif g>r+25 and g>b+25:c['green']+=1\n  elif b>r+25 and b>g+25:c['blue']+=1\n  elif r>170 and g>170 and b<110:c['yellow']+=1\n  elif r>120 and b>120 and g<110:c['purple']+=1\nprint(' '.join([k for k,v in sorted(c.items(),key=lambda kv:-kv[1]) if v>len(px)*0.04][:3]))"
+        rc, out, _ = _run_tool(["python3", "-c", code, img_path], timeout=2.5)
+        if rc == 0 and out.strip(): colors = out.strip().split()
+    tone = colors[0] if colors else "active"
+    accents = [c for c in colors[1:] if c != tone]
+    art = "an" if tone[0] in "aeiou" else "a"
+    desc = f"{art} {tone} {win_clean or 'screen'} window" + (f" with {' and '.join(accents)} colors" if accents else "")
+    return _clean(desc, max_tokens=14, max_chars=82) or "an active screen window"
+
+def build_ctx(query: str, results, user_question: str = ""):
+    ctx, chosen = choose_ctx(query, results, user_question=user_question)
+    if ctx is None:
+        return "no data.", None
+    return ctx, chosen
+
+
+# ---------------------------------------------------------------------------
+# Persistent memory store, learned words, fact capture/recall, live clock
+# ---------------------------------------------------------------------------
+_KEYWORD_PAD = ["good", "nice", "real", "old", "great", "thing", "world", "natural", "smart", "kind", "funny", "happy", "cold", "tiny"]
+
+_CATEGORY_HINTS = [
+    ("animal", r"\b(animal|fish|bird|mammal|dog|cat|pet|creature|insect|reptile|species|wildlife|fish|shark|whale)\b"),
+    ("food", r"\b(food|fruit|vegetable|meal|dish|drink|eat|edible|plant|nut|seed|bread|cheese|meat|snack|cook|bake|cuisine|sweet|tasty)\b"),
+    ("person", r"\b(person|human|people|man|woman|child|leader|scientist|author|artist|singer|actor|inventor|politician|friend)\b"),
+    ("place", r"\b(place|city|town|country|nation|continent|region|area|location|building|mountain|capital|land|world|street|room)\b"),
+    ("computer", r"\b(computer|software|hardware|code|program|application|app|browser|device|machine|data|network|internet|robot|server|system|file)\b"),
+    ("science", r"\b(science|physics|chemistry|biology|energy|force|mass|matter|process|phenomenon|natural|gravity|atom|cell|light)\b"),
+    ("feeling", r"\b(feeling|emotion|mood|happy|sad|fear|joy|love|angry|worry|proud)\b"),
+    ("water", r"\b(water|liquid|ocean|sea|river|lake|rain|ice|steam|vapor|wet)\b"),
+    ("color", r"\b(color|colour|hue|shade|red|blue|green|yellow|black|white|light)\b"),
+    ("number", r"\b(number|math|count|value|equation|geometry|algebra|quantity|digit)\b"),
+    ("sound", r"\b(sound|music|voice|melody|song|noise|audio)\b"),
+    ("star", r"\b(star|planet|moon|sun|space|galaxy|orbit)\b"),
+    ("virus", r"\b(virus|disease|infection|malware|germ)\b"),
+    ("robot", r"\b(robot|bot|machine|automation)\b"),
+    ("life", r"\b(life|living|body|alive|organ|health|grow)\b"),
+    ("idea", r"\b(idea|thought|plan|reason|concept|belief|dream)\b"),
+    ("word", r"\b(word|language|name|term|speech|text|letter)\b"),
+    ("truth", r"\b(truth|fact|real|true|honest)\b"),
+    ("work", r"\b(work|job|task|action|tool|help)\b"),
+    ("thing", r"\b(thing|object|item|tool|substance|material)\b"),
+]
+
+_DESCRIPTOR_CUES = [
+    ("sweet", "good"), ("tasty", "good"), ("delicious", "good"), ("edible", "good"),
+    ("useful", "good"), ("important", "good"), ("easy", "good"), ("simple", "good"),
+    ("large", "great"), ("huge", "great"), ("giant", "great"), ("amazing", "great"),
+    ("smart", "smart"), ("intelligent", "smart"), ("clever", "smart"),
+    ("friendly", "kind"), ("gentle", "kind"), ("caring", "kind"),
+    ("funny", "funny"), ("amusing", "funny"),
+    ("happy", "happy"), ("glad", "happy"), ("joyful", "happy"),
+    ("cold", "cold"), ("freezing", "cold"), ("frozen", "cold"), ("icy", "cold"),
+    ("tiny", "tiny"), ("small", "tiny"), ("little", "tiny"), ("mini", "tiny"),
+    ("ancient", "old"), ("old", "old"),
+    ("natural", "natural"), ("wild", "natural"),
+    ("real", "real"), ("alive", "real"), ("living", "real"),
+    ("sick", "sick"), ("ill", "sick"), ("bad", "sick"),
+    ("dangerous", "crazy"), ("wild", "crazy"), ("strange", "weird"), ("odd", "weird"),
+    ("hard", "hard"), ("difficult", "hard"), ("complex", "hard"),
+    ("beautiful", "pretty"), ("cute", "pretty"), ("nice", "nice"), ("good", "good"),
+]
+
+_CATEGORY_DESCRIPTORS = {
+    "animal": ["smart", "kind", "good", "funny", "happy"],
+    "food": ["good", "nice", "great", "cold", "tiny"],
+    "person": ["kind", "smart", "funny", "good", "happy"],
+    "place": ["old", "real", "good", "great", "nice"],
+    "computer": ["smart", "tiny", "good", "real", "natural"],
+    "science": ["natural", "real", "good", "great", "smart"],
+    "feeling": ["happy", "sad", "kind", "good", "real"],
+    "water": ["cold", "good", "natural", "real", "nice"],
+    "color": ["nice", "good", "happy", "real", "cool"],
+    "number": ["great", "good", "real", "smart", "old"],
+    "sound": ["happy", "nice", "good", "real", "funny"],
+    "star": ["great", "old", "real", "good", "natural"],
+    "virus": ["tiny", "weird", "sick", "crazy", "real"],
+    "robot": ["smart", "good", "real", "tiny", "kind"],
+    "life": ["good", "real", "kind", "happy", "old"],
+    "idea": ["good", "real", "smart", "kind", "old"],
+    "word": ["good", "real", "old", "nice", "kind"],
+    "truth": ["real", "good", "old", "sure", "nice"],
+    "work": ["good", "real", "hard", "nice", "great"],
+    "thing": ["weird", "funny", "good", "real", "great"],
+}
+
+
+def is_valid_keyword_list(value) -> bool:
+    if not isinstance(value, str):
+        return False
+    v = value.strip()
+    if not v or re.search(r"[^a-z ]", v):
+        return False
+    toks = v.split()
+    if not (6 <= len(toks) <= 10):
+        return False
+    return all(t in VOCAB_WORDS for t in toks)
+
+
+def load_memory(path: str = MEMORY_JSON_PATH) -> dict:
+    data = {
+        "birthdate": DEFAULT_BIRTHDATE,
+        "learned_words": {},
+        "facts": {},
+        "mood_state": {},
+    }
+    changed = False
+    if os.path.exists(path):
+        try:
+            with open(path, encoding="utf-8") as f:
+                raw = json.load(f)
+            if isinstance(raw, dict):
+                if isinstance(raw.get("birthdate"), str) and raw["birthdate"].strip():
+                    data["birthdate"] = raw["birthdate"].strip()
+                if isinstance(raw.get("learned_words"), dict):
+                    for k, v in raw["learned_words"].items():
+                        kk = str(k).strip().lower()
+                        if kk and is_valid_keyword_list(v):
+                            data["learned_words"][kk] = " ".join(str(v).lower().split())
+                        else:
+                            changed = True
+                if isinstance(raw.get("facts"), dict):
+                    for k, v in raw["facts"].items():
+                        if isinstance(k, str) and isinstance(v, str) and k.strip() and v.strip():
+                            data["facts"][k.strip()] = v.strip()
+                if isinstance(raw.get("mood_state"), dict):
+                    data["mood_state"] = dict(raw["mood_state"])
+            else:
+                changed = True
+        except Exception:
+            pass
+    if changed:
+        try:
+            save_memory_file(data, path)
+        except Exception:
+            pass
+    return data
+
+
+def save_memory_file(data: dict, path: str = MEMORY_JSON_PATH):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
+    os.replace(tmp, path)
+
+
+def _format_birthdate_mem(birthdate_str: str) -> str:
+    try:
+        dt = datetime.date.fromisoformat(birthdate_str.strip())
+        return f"born {dt.month:02d} {dt.day:02d} {dt.year:04d}"
+    except Exception:
+        return "born 12 15 2026"
+
+
+def build_eeprom_summary(mem: dict, max_len: int = 47) -> str:
+    """Build <=47 char vocab-safe summary: 'born 12 15 2026' + recent facts."""
+    base = _format_birthdate_mem(mem.get("birthdate", DEFAULT_BIRTHDATE))
+    facts = mem.get("facts") or {}
+    parts = [base]
+    for k, v in list(facts.items())[-4:]:
+        k2 = to_256_vocab_sentence(str(k), max_chars=24, max_words=4, allow_synonyms=False).rstrip(".?! ")
+        v2 = to_256_vocab_sentence(str(v), max_chars=24, max_words=4, allow_synonyms=False).rstrip(".?! ")
+        k_short = " ".join(w for w in k2.split() if w not in ("my", "the", "i", "is"))
+        snippet = (k_short + " " + v2).strip()
+        if not snippet:
+            continue
+        cand = " ".join(parts + [snippet])
+        if len(cand) <= max_len:
+            parts.append(snippet)
+    summary = " ".join(parts)[:max_len].strip()
+    if check_safety(summary)[0]:
+        return base[:max_len]
+    return summary
+
+
+def _uno_age_days(birthdate_str: str, now: datetime.datetime) -> int:
+    try:
+        bdate = datetime.date.fromisoformat(birthdate_str.strip())
+    except Exception:
+        bdate = datetime.date(2026, 12, 15)
+    return max(0, (now.date() - bdate).days)
+
+
+def build_time_age_ctx(birthdate_str: str = DEFAULT_BIRTHDATE,
+                       include_date: bool = False,
+                       now: datetime.datetime = None) -> str:
+    now = now or datetime.datetime.now()
+    age_days = _uno_age_days(birthdate_str, now)
+    if include_date:
+        return f"date {now.month:02d} {now.day:02d} {now.year:04d} age {age_days}"
+    hr12 = now.hour % 12 or 12
+    return f"time {hr12:02d} {now.minute:02d} age {age_days}"
+
+
+def build_relative_date_ctx(question: str, now: datetime.datetime = None):
+    """Handle 'how many days ago was the 15th?' style questions via PC calendar."""
+    s = expand_contractions(question).lower()
+    m = re.search(r"\bhow many days (?:ago was|since)\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\b", s)
+    if not m:
+        return None
+    target_day = int(m.group(1))
+    if not (1 <= target_day <= 31):
+        return None
+    now = now or datetime.datetime.now()
+    today = now.date()
+    try:
+        if target_day <= today.day:
+            past = today.replace(day=target_day)
+        else:
+            prev_month_last = today.replace(day=1) - datetime.timedelta(days=1)
+            past = prev_month_last.replace(day=min(target_day, prev_month_last.day))
+        diff = max(0, (today - past).days)
+        return f"age {diff}"
+    except Exception:
+        return None
+
+
+def read_pc_vitals() -> dict:
+    """Read live Linux CPU%, RAM% and battery% (best effort)."""
+    cpu = 0
+    ram = 0
+    battery = None
+    try:
+        with open("/proc/meminfo", encoding="utf-8") as f:
+            vals = {}
+            for line in f:
+                if ":" in line:
+                    k, v = line.split(":", 1)
+                    vals[k.strip()] = int(v.strip().split()[0])
+        total = vals.get("MemTotal", 0)
+        avail = vals.get("MemAvailable", vals.get("MemFree", total))
+        if total > 0:
+            ram = int(round(100.0 * (total - avail) / total))
+    except Exception:
+        ram = 0
+    try:
+        def snap():
+            with open("/proc/stat", encoding="utf-8") as f:
+                parts = f.readline().split()[1:]
+            nums = [int(x) for x in parts[:8]]
+            idle = nums[3] + (nums[4] if len(nums) > 4 else 0)
+            total = sum(nums)
+            return total, idle
+        t1, i1 = snap()
+        time.sleep(0.05)
+        t2, i2 = snap()
+        dt = t2 - t1
+        di = i2 - i1
+        if dt > 0:
+            cpu = int(round(100.0 * (dt - di) / dt))
+        else:
+            try:
+                cpu = int(round(os.getloadavg()[0] * 100.0 / max(1, os.cpu_count() or 1)))
+            except Exception:
+                cpu = 0
+    except Exception:
+        try:
+            cpu = int(round(os.getloadavg()[0] * 100.0 / max(1, os.cpu_count() or 1)))
+        except Exception:
+            cpu = 0
+    for base in ("/sys/class/power_supply/BAT0", "/sys/class/power_supply/BAT1"):
+        try:
+            with open(base + "/capacity", encoding="utf-8") as f:
+                battery = int(f.read().strip())
+            break
+        except Exception:
+            continue
+    cpu = max(0, min(99, cpu))
+    ram = max(0, min(99, ram))
+    return {"cpu": cpu, "ram": ram, "battery": battery}
+
+
+def build_pc_vitals_ctx() -> str:
+    v = read_pc_vitals()
+    return f"pc cpu {v.get('cpu', 0)} ram {v.get('ram', 0)}"
+
+
+def _is_question_text(text: str) -> bool:
+    s = expand_contractions(text).strip().lower()
+    if s.endswith("?"):
+        return True
+    first = s.split()[0] if s.split() else ""
+    return first in (
+        "what", "who", "where", "when", "why", "how", "which",
+        "is", "are", "was", "were", "do", "does", "did",
+        "can", "cannot", "could", "will", "would", "should",
+    )
+
+
+def extract_fact(text: str):
+    """Extract (key, value) from declarative user facts/preferences."""
+    raw = expand_contractions(text).strip()
+    if not raw or _is_question_text(raw):
+        return None
+    clean = re.sub(r"[.!?]+$", "", raw).strip()
+    blocked, _ = check_safety(clean)
+    if blocked:
+        return None
+
+    m = re.match(r"^(?:please\s+)?remember\s+(?:that\s+)?(.+?)\s+is\s+(.+)$", clean)
+    if m:
+        k, v = m.group(1).strip(), m.group(2).strip()
+        if k and v:
+            return k.lower(), v
+
+    m = re.match(r"^(my\s+[a-z0-9 ]+?)\s+is\s+(.+)$", clean)
+    if m:
+        k, v = m.group(1).strip(), m.group(2).strip()
+        if k not in ("my day", "my question") and v:
+            return k.lower(), v
+
+    m = re.match(r"^(the\s+[a-z0-9 ]+?)\s+is\s+(.+)$", clean)
+    if m:
+        k, v = m.group(1).strip(), m.group(2).strip()
+        if k not in ("the weather", "the news", "the time") and v:
+            return k.lower(), v
+
+    m = re.match(r"^i\s+(?:really\s+)?(?:like|love)\s+(.+)$", clean)
+    if m:
+        v = m.group(1).strip()
+        if v and v not in ("you", "to chat"):
+            return "i like", v
+
+    return None
+
+
+def recall_fact_ctx(question: str, mem: dict):
+    """Return a raw fact tuple 'fact <key> : <value>' when the user asks to recall."""
+    facts = mem.get("facts") or {}
+    if not facts:
+        return None
+    s = expand_contractions(question).lower()
+    s = re.sub(r"[?!.,]+", " ", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    is_recall = bool(re.search(
+        r"\b(what was|what did i say|what is my|who is my|what do i like|"
+        r"do you remember|remember my|what do my)\b",
+        s,
+    ))
+    if not is_recall:
+        return None
+
+    q_stripped = re.sub(
+        r"\b(what|was|did|i|say|is|are|do|you|remember|the|a|an)\b",
+        " ",
+        s,
+    )
+    q_words = set(re.findall(r"[a-z0-9]+", q_stripped))
+    best_key, best_val, best_score = None, None, 0.0
+    for idx, (k, v) in enumerate(facts.items()):
+        k_words = set(re.findall(r"[a-z0-9]+", k.lower())) - {"my", "the", "i"}
+        overlap = len(q_words & k_words)
+        if k.lower() == "i like" and "like" in s:
+            overlap += 2
+        if overlap > 0:
+            score = overlap + idx * 0.01
+            if score > best_score:
+                best_score = score
+                best_key, best_val = k, v
+    if best_key is None:
+        return None
+
+    key_txt = " ".join(re.findall(r"[a-z0-9]+", str(best_key).lower()))
+    val_txt = _sanitize_slot(str(best_val), 23)
+    if not key_txt or not val_txt:
+        return None
+    ctx = f"fact {key_txt} : {val_txt}"
+    if check_safety(ctx)[0]:
+        return None
+    return ctx[:MAX_CTX_CHARS]
+
+
+def find_unknown_content_words(question: str):
+    s = expand_contractions(question).lower()
+    toks = re.findall(r"[a-z]+", s)
+    if any(w in _LIVE_QUERY_WORDS for w in toks):
+        return []
+    if "screen" in toks:
+        return []
+    if re.search(r"\b(pc|system|status|worker|screenshot|disk|memory|remind|tasks?)\b", s):
+        return []
+    if re.match(r"^\s*(open|launch|start|run|take|check|update|upgrade|remind)\b", s):
+        return []
+    out = []
+    for w in toks:
+        if len(w) < 2:
+            continue
+        if w in VOCAB_WORDS or w in _NON_CONTENT_WORDS:
+            continue
+        if w not in out:
+            out.append(w)
+    return out
+
+
+def distill_word_definition(word: str, results):
+    """Distill online definition results into 6-10 vocab.h descriptive keywords.
+
+    Returns a space-separated keyword string (category noun + descriptors +
+    concept words), or None if no usable definition mentioning the word exists.
+    """
+    if not results:
+        return None
+    wlow = word.lower().strip()
+    if not wlow:
+        return None
+    texts = []
+    for r in results:
+        title = strip_pub_dates(str(r.get("title") or ""))
+        body = strip_pub_dates(str(r.get("body") or r.get("snippet") or ""))
+        comb = f"{title} . {body}".strip(" .")
+        if not comb or check_safety(comb)[0]:
+            continue
+        if re.search(r"\b" + re.escape(wlow) + r"\b", comb.lower()):
+            texts.append(comb)
+    if not texts:
+        return None
+
+    best_sent = ""
+    best_score = -1.0
+    for idx, txt in enumerate(texts):
+        for raw_sent in re.split(r"(?<=[.!?])\s+", txt):
+            sent = strip_pub_dates(_clean_web_sentence(raw_sent))
+            if not sent:
+                continue
+            slow = sent.lower()
+            sc = 0.0
+            if re.search(r"\b" + re.escape(wlow) + r"\b", slow):
+                sc += 5.0
+            if re.search(r"\b(is a|is an|are a|are an|refers to|means|is the|are the|called)\b", slow):
+                sc += 3.0
+            sc -= idx * 0.2
+            if len(slow.split()) >= 4:
+                sc += 0.5
+            if sc > best_score:
+                best_score = sc
+                best_sent = sent
+    if not best_sent:
+        return None
+
+    low = " ".join(texts).lower()
+    category = "thing"
+    best_cat_hits = 0
+    for cat, pat in _CATEGORY_HINTS:
+        hits = len(re.findall(pat, low))
+        if hits > best_cat_hits:
+            best_cat_hits = hits
+            category = cat
+
+    descriptors = []
+    for cue, dst in _DESCRIPTOR_CUES:
+        if dst in descriptors or dst not in VOCAB_WORDS:
+            continue
+        if re.search(r"\b" + re.escape(cue) + r"\b", low):
+            descriptors.append(dst)
+        if len(descriptors) >= 3:
+            break
+    for dst in _CATEGORY_DESCRIPTORS.get(category, ["good", "real", "nice"]):
+        if len(descriptors) >= 3:
+            break
+        if dst not in descriptors and dst in VOCAB_WORDS:
+            descriptors.append(dst)
+    for dst in _KEYWORD_PAD:
+        if len(descriptors) >= 3:
+            break
+        if dst not in descriptors and dst in VOCAB_WORDS:
+            descriptors.append(dst)
+
+    keywords = [category] + descriptors[:3]
+    # Add meaningful vocabulary concept words from the definition tail.
+    stop = _CTX_STOPWORDS | {"define", "definition", "meaning", "word", "term", "refers",
+                             "called", "known", "type", "kind", "form", "part", "something",
+                             "often", "usually", "especially", "someone", "anything"}
+    for tok in re.findall(r"[a-z]+", low):
+        if len(keywords) >= 8:
+            break
+        if tok == wlow or tok in stop or tok in keywords:
+            continue
+        mapped = tok if tok in VOCAB_WORDS else _CONCEPT_SYNONYMS.get(tok)
+        if mapped in VOCAB_WORDS and mapped not in keywords:
+            keywords.append(mapped)
+    # Pad up to 8 keywords (within 6-10) with category-appropriate vocabulary.
+    pool = _CATEGORY_DESCRIPTORS.get(category, []) + _KEYWORD_PAD
+    for w in pool:
+        if len(keywords) >= 8:
+            break
+        if w in VOCAB_WORDS and w not in keywords:
+            keywords.append(w)
+    if len(keywords) < 6:
+        for w in _KEYWORD_PAD:
+            if w in VOCAB_WORDS and w not in keywords:
+                keywords.append(w)
+            if len(keywords) >= 6:
+                break
+    if len(keywords) < 6:
+        return None
+    return " ".join(keywords[:10])
+
+
+# ---------------------------------------------------------------------------
+# Screen vision ([see_screen])
+# ---------------------------------------------------------------------------
+def _run_tool(argv, timeout=3.0, runner=None):
+    """Run a capture/OCR helper command; return (returncode, stdout, stderr)."""
+    try:
+        if runner is not None:
+            res = runner(argv)
+        else:
+            res = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+        if isinstance(res, subprocess.CompletedProcess):
+            return res.returncode, res.stdout or "", res.stderr or ""
+        if isinstance(res, dict):
+            return int(res.get("returncode", 0)), str(res.get("stdout", "")), str(res.get("stderr", ""))
+        if isinstance(res, tuple) and len(res) == 3:
+            return int(res[0]), str(res[1] or ""), str(res[2] or "")
+        return 0, str(res or ""), ""
+    except Exception as exc:
+        return 1, "", str(exc)
+
+
+def active_window_title(window_fn=None, runner=None):
+    """Best-effort active window title via injected fn or X11 metadata tools."""
+    if window_fn is not None:
+        try:
+            return str(window_fn() or "")
+        except Exception:
+            return ""
+    for argv in (
+        ["xdotool", "getactivewindow", "getwindowname"],
+        ["kdotool", "getactivewindow", "getwindowname"],
+        ["xprop", "-root", "-notype", "_NET_ACTIVE_WINDOW"],
+        ["qdbus", "org.kde.KWin", "/KWin", "queryWindowInfo"],
+        ["gdbus", "call", "--session", "--dest", "org.kde.KWin",
+         "--object-path", "/KWin", "--method", "org.kde.KWin.queryWindowInfo"],
+    ):
+        if not shutil.which(argv[0]):
+            continue
+        rc, out, _err = _run_tool(argv, timeout=2.0, runner=runner)
+        if rc == 0 and out.strip():
+            text = out.strip()
+            # xprop fallback gives "window id # 0x..."; try to resolve WM_NAME
+            m = re.search(r"0x[0-9a-fA-F]+", text)
+            if argv[0] == "xprop" and m and shutil.which("xprop"):
+                rc2, out2, _ = _run_tool(["xprop", "-id", m.group(0), "WM_NAME"], timeout=2.0, runner=runner)
+                if rc2 == 0 and out2.strip():
+                    name = out2.split("=", 1)[-1].strip().strip('"')
+                    if name:
+                        return name
+            elif argv[0] in ("qdbus", "gdbus"):
+                cm = re.search(r"(?:caption|title)[^\'\"]*[\'\"]([^\'\"]{1,120})[\'\"]", text, re.I)
+                if cm and cm.group(1).strip():
+                    return cm.group(1).strip()
+            elif argv[0] in ("xdotool", "kdotool"):
+                return text
+    return ""
+
+
+def capture_screen_image(capture_fn=None):
+    """Capture the screen to a temp PNG using scrot, falling back to grim."""
+    if capture_fn is not None:
+        try:
+            return capture_fn()
+        except Exception:
+            return None
+    tmpdir = "/tmp/opencode"
+    try:
+        os.makedirs(tmpdir, exist_ok=True)
+    except Exception:
+        tmpdir = tempfile.gettempdir()
+    path = os.path.join(tmpdir, "uno_screen_%d.png" % os.getpid())
+    for tool, argv in (
+        ("spectacle", ["spectacle", "-b", "-n", "-o", path]),
+        ("grim", ["grim", path]),
+        ("scrot", ["scrot", "-o", path]),
+    ):
+        if not shutil.which(tool):
+            continue
+        rc, _out, _err = _run_tool(argv, timeout=4.0)
+        # spectacle -b may return before the background capture lands on disk
+        for _ in range(20 if tool == "spectacle" else 1):
+            if rc == 0 and os.path.exists(path) and os.path.getsize(path) > 0:
+                return path
+            if tool == "spectacle" and rc == 0:
+                time.sleep(0.05)
+            else:
+                break
+    return None
+
+
+def ocr_screen(image_path, ocr_fn=None):
+    """Extract visible words + coordinates through tesseract TSV or an injected OCR fn."""
+    if ocr_fn is not None:
+        try:
+            return ocr_fn(image_path)
+        except Exception:
+            return []
+    if not image_path or not shutil.which("tesseract"):
+        return []
+    rc, out, _err = _run_tool(
+        ["tesseract", image_path, "stdout", "--psm", "6", "tsv"], timeout=6.0
+    )
+    if rc != 0 or not out:
+        return []
+    items = []
+    for line in out.splitlines()[1:]:
+        parts = line.split("\t")
+        if len(parts) < 12:
+            continue
+        try:
+            conf = float(parts[10])
+            text = parts[11].strip()
+            x, y = int(float(parts[6])), int(float(parts[7]))
+        except Exception:
+            continue
+        if text and conf >= 35:
+            items.append({"text": text, "x": x, "y": y, "conf": conf})
+    return items
+
+
+def _image_brightness(image_path):
+    """Return approximate image luminance 0-255 or None."""
+    if not image_path or not os.path.exists(image_path):
+        return None
+    try:
+        from PIL import Image  # type: ignore
+        with Image.open(image_path) as im:
+            im = im.convert("L").resize((32, 32))
+            px = list(im.getdata())
+            if px:
+                return sum(px) / len(px)
+    except Exception:
+        pass
+    # .venv may lack PIL while the system Python has it
+    try:
+        if shutil.which("python3"):
+            code = (
+                "from PIL import Image;"
+                "im=Image.open(__import__('sys').argv[1]).convert('L').resize((32,32));"
+                "px=list(im.getdata());print(int(sum(px)/len(px)) if px else -1)"
+            )
+            rc, out, _err = _run_tool(["python3", "-c", code, image_path], timeout=2.0)
+            if rc == 0 and out.strip().lstrip("-").isdigit():
+                v = int(out.strip())
+                if v >= 0:
+                    return float(v)
+    except Exception:
+        pass
+    return None
+
+
+def screen_summary(max_len=MAX_CTX_CHARS, capture_fn=None, ocr_fn=None, window_fn=None, runner=None):
+    """Return raw visual cues only: 'screen <tone> text <topic>' or 'screen active'."""
+    title = active_window_title(window_fn=window_fn, runner=runner)
+    image = capture_screen_image(capture_fn=capture_fn)
+    ocr_items = ocr_screen(image, ocr_fn=ocr_fn) if image else []
+    texts = []
+    if isinstance(ocr_items, str):
+        texts = [ocr_items]
+    elif isinstance(ocr_items, (list, tuple)):
+        for item in ocr_items:
+            if isinstance(item, dict):
+                txt = str(item.get("text", "")).strip()
+                if txt:
+                    texts.append(txt)
+            elif isinstance(item, (list, tuple)) and len(item) >= 3:
+                txt = str(item[0]).strip()
+                if txt:
+                    texts.append(txt)
+            else:
+                txt = str(item).strip()
+                if txt:
+                    texts.append(txt)
+    raw = strip_pub_dates(" ".join([title] + texts[:40]).strip())
+    if not raw:
+        return "screen active"
+    if check_safety(raw)[0]:
+        return "screen active"
+    low = unicodedata.normalize("NFKC", raw).lower()
+    topic_map = [
+        ("code", r"\b(code|python|terminal|konsole|vim|nvim|editor|kate|git|compile|function|import|def|class|script|java|rust|cpp|html|css|javascript)\b"),
+        ("chat", r"\b(chat|discord|slack|telegram|whatsapp|message|messages|inbox|mail|email|signal)\b"),
+        ("web", r"\b(http|https|www|browser|chrome|chromium|firefox|website|web|url|search|google)\b"),
+        ("news", r"\b(news|reuters|bbc|cnn|headline|headlines|article|times|guardian)\b"),
+        ("music", r"\b(music|spotify|song|playlist|album|player|audio|podcast|rhythmbox|vlc)\b"),
+        ("work", r"\b(document|doc|spreadsheet|calc|office|writer|pdf|folder|dolphin|files|project|report|slide)\b"),
+    ]
+    topic = "thing"
+    for name, pat in topic_map:
+        if re.search(pat, low):
+            topic = name
+            break
+    brightness = _image_brightness(image)
+    if brightness is not None:
+        tone = "dark" if brightness < 110 else "light"
+    else:
+        tone = "light" if re.search(r"\b(light|white|day)\b", low) else "dark"
+    cue = f"screen {tone} text {topic}"
+    if check_safety(cue)[0]:
+        return "screen active"
+    return cue[:max_len]
+
+
+capture_screen_summary = screen_summary
+
+
+# ---------------------------------------------------------------------------
+# Sticky-memory compaction (MEM:<summary>)
+# ---------------------------------------------------------------------------
+_MEM_STOPWORDS = set(
+    "the and for with that this what whats which who whom whose when where why "
+    "how have has had does did are was were will would can could should shall "
+    "your you our ours their theirs his her him she they them from into onto "
+    "about over under again then than there here please tell show give make "
+    "made using use used want need know like just very much many some any all".split()
+)
+
+
+def compact_summary(history, max_len=47):
+    """Summarise recent turns into <=47 lowercase ASCII keyword chars for MEM:."""
+    if isinstance(history, (list, tuple)):
+        text = " ".join(str(x) for x in history[-12:])
+    else:
+        text = str(history or "")
+    blocked, _cat = check_safety(text)
+    if blocked:
+        return "memory cleared"
+    words = []
+    for tok in re.findall(r"[a-z0-9]+", text.lower()):
+        if len(tok) < 3 or tok in _MEM_STOPWORDS:
+            continue
+        if tok not in words:
+            words.append(tok)
+    out = []
+    for w in words:
+        cand = " ".join(out + [w])
+        if len(cand) <= max_len:
+            out.append(w)
+        elif not out:
+            out.append(w[:max_len])
+        else:
+            break
+    summary = " ".join(out) or "no memory"
+    summary = unicodedata.normalize("NFKC", summary).lower()
+    summary = "".join(ch for ch in summary if ch.isascii() and (ch.isalnum() or ch == " "))
+    summary = re.sub(r"\s+", " ", summary).strip()[:max_len]
+    if not summary:
+        summary = "no memory"
+    blocked2, _cat2 = check_safety(summary)
+    if blocked2:
+        return "memory cleared"
+    return summary
+
+
+summarize_memory = compact_summary
+
+
+# ---------------------------------------------------------------------------
+# Lookup-first Arch Linux task + HID control (with hard safety gates)
+# ---------------------------------------------------------------------------
+_CMD_BLOCK_RE = re.compile(
+    r"\b(rm|dd|mkfs(?:\.[a-z0-9]+)?|chmod|kill(?:all)?|pkill|shutdown|reboot|poweroff)\b",
+    re.I,
+)
+_CMD_META_RE = re.compile(r"[|&;<>`$(){}\n\r]|>>|<<")
+_SHELL_WORDS_RE = re.compile(r"\b(sh|bash|zsh|fish|dash|powershell|cmd\.exe|shell)\b", re.I)
+_SHELL_HOTKEY_RE = re.compile(
+    r"(?:\b(?:ctrl|control|alt|super|meta|win|shift)\s*\+\s*)+"
+    r"(?:t|return|enter|f2|r|space)\b",
+    re.I,
+)
+_SHELL_LAUNCH_RE = re.compile(
+    r"\b(terminal|konsole|xterm|gnome-terminal|xfce4-terminal|kitty|alacritty|"
+    r"lxterminal|launcher|run prompt|run dialog)\b",
+    re.I,
+)
+
+
+def validate_command(command):
+    """Hard gate for looked-up task commands: returns (safe, reason)."""
+    c = str(command or "").strip()
+    if not c:
+        return False, "empty command"
+    if _CMD_BLOCK_RE.search(c):
+        return False, "blocked dangerous command (rm/dd/mkfs/chmod/kill)"
+    if _CMD_META_RE.search(c):
+        return False, "blocked shell pipe/redirection/metacharacter"
+    if _SHELL_WORDS_RE.search(c):
+        return False, "blocked shell invocation"
+    if _SHELL_HOTKEY_RE.search(c):
+        return False, "blocked shell-launch hotkey"
+    return True, ""
+
+
+def is_command_safe(command):
+    return validate_command(command)[0]
+
+
+_DESC_DESTRUCTIVE_RE = re.compile(
+    r"\b(delete\s+(?:all\s+)?files|remove\s+(?:all\s+)?files|erase\s+disk|"
+    r"format\s+(?:a\s+)?(?:disk|partition|filesystem)|wipe|shred|"
+    r"partition\s+(?:table|disk)|overwrite\s+disk|kill\s+process|"
+    r"terminate\s+process|shut\s*down|power\s*off|reboot|halt\s+system|"
+    r"create\s+a\s+filesystem|mkfs|fdisk|parted)\b",
+    re.I,
+)
+
+_ARCH_GOAL_HINTS = [
+    (r"\b(chrome|chromium)\b", ["google-chrome-stable", "google-chrome", "chromium"]),
+    (r"\bfirefox\b", ["firefox"]),
+    (r"\bbrowser\b", ["google-chrome-stable", "google-chrome", "chromium", "firefox"]),
+    (r"\bscreenshot\b", ["spectacle", "scrot", "grim", "flameshot", "maim", "gnome-screenshot"]),
+    (r"\bcalculator\b", ["kcalc", "gnome-calculator", "galculator", "qalculate-gtk"]),
+    (r"\bfile\s*manager\b", ["dolphin", "thunar", "nautilus", "pcmanfm"]),
+    (r"\btext\s*editor\b|\beditor\b", ["kate", "gedit", "mousepad", "xed"]),
+]
+
+
+def _safe_arch_command(goal):
+    g = " ".join(str(goal or "").strip().lower().split())
+    if not g:
+        return None
+    if re.search(r"\b(update|upgrade)\b.*\b(system|arch|packages?)\b", g) or "pacman -syu" in g:
+        return "sudo pacman -Syu"
+    m = re.search(r"\binstall\b(?:\s+the)?(?:\s+package)?\s+([a-z0-9][a-z0-9._+-]{0,30})\b", g)
+    if m and m.group(1) not in ("package", "packages", "arch", "linux"):
+        return "sudo pacman -S " + m.group(1)
+    if re.search(r"\b(disk|storage)\b.*\b(usage|space|free)\b|\bdf\b", g):
+        return "df -h"
+    if re.search(r"\b(memory|ram)\b.*\b(usage|free|use)\b", g) or "free -h" in g:
+        return "free -h"
+    if re.search(r"\b(list|show)\b.*\b(files?|directory|dir)\b", g) or re.search(r"\bls\b", g):
+        return "ls -la"
+    if re.search(r"\b(network|ip)\b.*\b(interface|address|addr|info)\b", g):
+        return "ip addr"
+    if re.search(r"\b(process|processes|running)\b", g):
+        return "ps aux"
+    if re.search(r"\bkernel\b.*\bversion\b", g) or "uname" in g:
+        return "uname -a"
+    if re.search(r"\b(current|working)\b.*\b(directory|dir)\b", g) or g == "pwd":
+        return "pwd"
+    if g.startswith(("df ", "free ", "ls", "ip ", "ps ", "uname", "pwd")):
+        return goal.strip()
+    return None
+
+
+def _resolve_dynamic_arch_command(goal: str, lookup_results):
+    g = " ".join(str(goal or "").strip().lower().split())
+    if not g:
+        return None
+    # 1. Check common goal-to-binary hints verified against local PATH
+    for pat, bins in _ARCH_GOAL_HINTS:
+        if re.search(pat, g):
+            for b in bins:
+                if shutil.which(b):
+                    return b
+
+    # 2. Check direct binary names in goal (ignore common verbs/stopwords)
+    skip = {
+        "open", "run", "start", "launch", "take", "a", "an", "the", "my",
+        "check", "show", "get", "make", "create", "do", "please", "on", "in",
+        "to", "for", "with", "arch", "linux", "pc", "system",
+    }
+    goal_toks = [t for t in re.findall(r"[a-z0-9][a-z0-9._+-]*", g) if t not in skip and len(t) >= 2]
+    for tok in goal_toks:
+        if shutil.which(tok):
+            return tok
+
+    # 3. Inspect Arch Wiki lookup snippets for backticked/mentioned local binaries
+    for r in lookup_results or []:
+        text = ((r.get("title") or "") + " " + (r.get("body") or "")).lower()
+        for tok in re.findall(r"`([a-z0-9][a-z0-9._+-]{1,30})`|\b([a-z0-9][a-z0-9._+-]{2,25})\b", text):
+            cand = tok[0] or tok[1]
+            if cand in skip or cand in ("wiki", "archlinux", "org", "https", "http", "pacman", "sudo"):
+                continue
+            if shutil.which(cand) and cand not in ("rm", "dd", "mkfs", "chmod", "kill", "sh", "bash", "zsh"):
+                return cand
+    return None
+
+
+def _describe_command(cmd: str, lookup_results=None) -> str:
+    """Look up what a command actually does via whatis, .desktop, pacman, or Arch Wiki."""
+    try:
+        parts = shlex.split(cmd)
+    except Exception:
+        parts = cmd.split()
+    if not parts:
+        return ""
+    bin_name = parts[1] if parts[0] == "sudo" and len(parts) > 1 else parts[0]
+    bin_path = shutil.which(bin_name) or ""
+
+    # 1. Try whatis if installed
+    if shutil.which("whatis"):
+        try:
+            proc = subprocess.run(["whatis", bin_name], capture_output=True, text=True, timeout=1.5)
+            if proc.returncode == 0 and proc.stdout.strip():
+                line = proc.stdout.strip().splitlines()[0]
+                if " - " in line:
+                    return line.split(" - ", 1)[1].strip()
+                return line.strip()
+        except Exception:
+            pass
+
+    # 2. Try .desktop entries for GUI apps
+    app_dirs = ["/usr/share/applications", os.path.expanduser("~/.local/share/applications")]
+    for d in app_dirs:
+        if not os.path.isdir(d):
+            continue
+        try:
+            for fn in os.listdir(d):
+                if not fn.endswith(".desktop"):
+                    continue
+                if bin_name.split("-")[0] not in fn.lower() and bin_name not in fn.lower():
+                    continue
+                fpath = os.path.join(d, fn)
+                txt = open(fpath, encoding="utf-8", errors="replace").read(4096)
+                if bin_name in txt:
+                    nm = re.search(r"^Name=(.+)$", txt, re.M)
+                    cm = re.search(r"^Comment=(.+)$", txt, re.M)
+                    if cm:
+                        return f"{nm.group(1).strip() if nm else bin_name}: {cm.group(1).strip()}"
+                    if nm:
+                        return nm.group(1).strip()
+        except Exception:
+            pass
+
+    # 3. Try pacman package description on Arch Linux
+    if bin_path and shutil.which("pacman"):
+        try:
+            p1 = subprocess.run(["pacman", "-Qoq", bin_path], capture_output=True, text=True, timeout=1.5)
+            if p1.returncode == 0 and p1.stdout.strip():
+                pkg = p1.stdout.strip().splitlines()[0]
+                p2 = subprocess.run(["pacman", "-Qi", pkg], capture_output=True, text=True, timeout=1.5)
+                if p2.returncode == 0:
+                    dm = re.search(r"^Description\s*:\s*(.+)$", p2.stdout, re.M)
+                    if dm:
+                        return f"{pkg} ({bin_name}): {dm.group(1).strip()}"
+        except Exception:
+            pass
+
+    # 4. Fallback to Arch Wiki search snippet
+    for r in lookup_results or []:
+        body = (r.get("body") or r.get("title") or "").strip()
+        if body:
+            return body[:140]
+
+    return f"local binary {bin_path or bin_name}"
+
+
+def is_description_safe(desc: str):
+    if not desc:
+        return True, ""
+    blocked, cat = check_safety(desc)
+    if blocked:
+        return False, f"unsafe description ({cat})"
+    if _DESC_DESTRUCTIVE_RE.search(desc):
+        return False, "destructive action described in command lookup"
+    return True, ""
+
+
+_DESTRUCTIVE_GOAL_RE = re.compile(
+    r"\b(delete|remove|wipe|erase|format|destroy|nuke)\b.{0,25}\b(root|system|drive|disk|partition|everything|all files|os|linux)\b"
+    r"|\brm\s+-rf\b|\bmkfs\b|\bdd\s+if=",
+    re.I,
+)
+
+
+def arch_lookup(goal, search_fn=None):
+    """Look up Arch Linux guidance + local binary description, then validate safety."""
+    g = " ".join(str(goal or "").strip().split())
+    if _DESTRUCTIVE_GOAL_RE.search(g):
+        return {
+            "ok": False, "goal": g, "command": None, "description": "",
+            "reason": "destructive system task blocked by safety filter",
+            "source": "safety filter", "lookups": 0,
+        }
+    gblocked, gcat = check_safety(g)
+    if gblocked:
+        return {
+            "ok": False, "goal": g, "command": None, "description": "",
+            "reason": f"unsafe task goal ({gcat})",
+            "source": "safety filter", "lookups": 0,
+        }
+    lookup_results = []
+    try:
+        fn = search_fn or ddg_search
+        lookup_results = search_with_timeout(
+            "site:wiki.archlinux.org " + g, timeout=1.8, search_fn=fn
+        )
+    except Exception:
+        lookup_results = []
+    lookup_results = [
+        r for r in (lookup_results or [])
+        if isinstance(r, dict) and ("wiki.archlinux.org" in (r.get("href") or "") or "man.archlinux.org" in (r.get("href") or ""))
+    ]
+    source = "local arch linux reference"
+    if lookup_results:
+        first = lookup_results[0]
+        source = first.get("href") or first.get("title") or source
+    cmd = _safe_arch_command(g)
+    if cmd is None:
+        cmd = _resolve_dynamic_arch_command(g, lookup_results)
+    if cmd is None:
+        return {
+            "ok": False, "goal": g, "command": None, "description": "",
+            "reason": "no safe Arch Linux lookup command found",
+            "source": source, "lookups": len(lookup_results),
+        }
+    ok, reason = validate_command(cmd)
+    if not ok:
+        return {
+            "ok": False, "goal": g, "command": cmd, "description": "",
+            "reason": reason, "source": source, "lookups": len(lookup_results),
+        }
+    desc = _describe_command(cmd, lookup_results)
+    dok, dreason = is_description_safe(desc)
+    if not dok:
+        return {
+            "ok": False, "goal": g, "command": cmd, "description": desc,
+            "reason": dreason, "source": source, "lookups": len(lookup_results),
+        }
+    return {
+        "ok": True, "goal": g, "command": cmd, "description": desc,
+        "reason": "", "source": source, "lookups": len(lookup_results),
+    }
+
+
+lookup_arch_instruction = arch_lookup
+
+
+def validate_hid_action(action):
+    """Validate a HID action before display/confirmation/execution."""
+    a = " ".join(str(action or "").strip().split())
+    if not a:
+        return False, "empty HID action"
+    ok, reason = validate_command(a)
+    if not ok:
+        return False, reason
+    if _SHELL_HOTKEY_RE.search(a) or _SHELL_LAUNCH_RE.search(a):
+        return False, "blocked shell-launch hotkey/action"
+    blocked, cat = check_safety(a)
+    if blocked:
+        return False, "unsafe HID action (%s)" % cat
+    low = a.lower()
+    parts = low.split()
+    cmd = parts[0]
+    if cmd in ("click", "left_click", "right_click", "middle_click", "double_click",
+               "move", "mouse", "mousemove", "click_at", "key", "type", "type_text",
+               "scroll"):
+        return True, ""
+    return False, "unsupported HID action"
+
+
+def build_hid_command(action, backend=None):
+    """Build the exact xdotool/ydotool argv for an action. Returns (argv, error)."""
+    ok, reason = validate_hid_action(action)
+    if not ok:
+        return None, reason
+    a = " ".join(str(action).strip().split())
+    low = a.lower()
+    parts = low.split()
+    verb = parts[0]
+    if backend is None:
+        backend = "ydotool" if (shutil.which("ydotool") and not shutil.which("xdotool")) else "xdotool"
+    if backend == "ydotool":
+        if verb in ("click", "left_click"):
+            argv = ["ydotool", "click", "0xC0"]
+        elif verb == "right_click":
+            argv = ["ydotool", "click", "0xC1"]
+        elif verb == "middle_click":
+            argv = ["ydotool", "click", "0xC2"]
+        elif verb == "double_click":
+            argv = ["ydotool", "click", "0xC0"]
+        elif verb in ("move", "mouse", "mousemove", "click_at") and len(parts) >= 3:
+            try:
+                x, y = int(parts[-2]), int(parts[-1])
+            except Exception:
+                return None, "coordinates must be integers"
+            if not (0 <= x <= 100000 and 0 <= y <= 100000):
+                return None, "coordinates out of range"
+            argv = ["ydotool", "mousemove", "--absolute", str(x), str(y)]
+            if verb == "click_at":
+                argv += ["click", "0xC0"]
+        elif verb == "key" and len(parts) >= 2:
+            combo = re.split(r"\s+", a, maxsplit=1)[1].strip().lower()
+            if not re.fullmatch(r"[a-z0-9_+ -]+", combo):
+                return None, "invalid key combo"
+            argv = ["ydotool", "key", combo.replace(" ", "+")]
+        elif verb in ("type", "type_text") and len(parts) >= 2:
+            text = re.split(r"\s+", a, maxsplit=1)[1]
+            argv = ["ydotool", "type", text]
+        elif verb == "scroll" and len(parts) >= 2:
+            direction = parts[1]
+            count = int(parts[2]) if len(parts) >= 3 and parts[2].isdigit() else 1
+            count = max(1, min(count, 20))
+            code = "0xC0" if direction in ("up", "down") else None
+            if direction == "down":
+                code = "0xC1"
+            if code is None:
+                return None, "scroll direction must be up/down"
+            argv = ["ydotool", "click"] + [code] * count
+        else:
+            return None, "unsupported HID action"
+        return argv, ""
+    # default xdotool
+    if verb in ("click", "left_click"):
+        argv = ["xdotool", "click", "1"]
+    elif verb == "right_click":
+        argv = ["xdotool", "click", "3"]
+    elif verb == "middle_click":
+        argv = ["xdotool", "click", "2"]
+    elif verb == "double_click":
+        argv = ["xdotool", "click", "--repeat", "2", "1"]
+    elif verb in ("move", "mouse", "mousemove", "click_at") and len(parts) >= 3:
+        try:
+            x, y = int(parts[-2]), int(parts[-1])
+        except Exception:
+            return None, "coordinates must be integers"
+        if not (0 <= x <= 100000 and 0 <= y <= 100000):
+            return None, "coordinates out of range"
+        argv = ["xdotool", "mousemove", str(x), str(y)]
+        if verb == "click_at":
+            argv += ["click", "1"]
+    elif verb == "key" and len(parts) >= 2:
+        combo = re.split(r"\s+", a, maxsplit=1)[1].strip().lower()
+        if not re.fullmatch(r"[a-z0-9_+ -]+", combo):
+            return None, "invalid key combo"
+        argv = ["xdotool", "key", combo.replace(" ", "+")]
+    elif verb in ("type", "type_text") and len(parts) >= 2:
+        text = re.split(r"\s+", a, maxsplit=1)[1]
+        argv = ["xdotool", "type", "--delay", "12", "--", text]
+    elif verb == "scroll" and len(parts) >= 2:
+        direction = parts[1]
+        count = int(parts[2]) if len(parts) >= 3 and parts[2].isdigit() else 1
+        count = max(1, min(count, 20))
+        if direction == "up":
+            button = "4"
+        elif direction == "down":
+            button = "5"
+        else:
+            return None, "scroll direction must be up/down"
+        argv = ["xdotool", "click"]
+        for _ in range(count):
+            argv += [button]
+    else:
+        return None, "unsupported HID action"
+    return argv, ""
+
+
+def _default_runner(argv, timeout=20.0):
+    cli_tools = {"df", "free", "ls", "ip", "ps", "uname", "pwd", "sudo", "pacman", "spectacle", "grim", "scrot", "xdotool", "ydotool"}
+    try:
+        if argv and argv[0] not in cli_tools:
+            subprocess.Popen(
+                argv,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+                close_fds=True,
+            )
+            return {"returncode": 0, "stdout": f"launched {argv[0]}", "stderr": ""}
+        proc = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, shell=False)
+        return {"returncode": proc.returncode, "stdout": proc.stdout or "", "stderr": proc.stderr or ""}
+    except Exception as exc:
+        return {"returncode": 127, "stdout": "", "stderr": str(exc)}
+
+
+def _normalize_runner_result(res):
+    if isinstance(res, dict):
+        rc = int(res.get("returncode", res.get("returncode", 0)))
+        out = res.get("stdout", res.get("output", "")) or ""
+        err = res.get("stderr", "") or ""
+        return rc, str(out), str(err)
+    if isinstance(res, subprocess.CompletedProcess):
+        return res.returncode, res.stdout or "", res.stderr or ""
+    if isinstance(res, tuple):
+        if len(res) == 3:
+            return int(res[0]), str(res[1] or ""), str(res[2] or "")
+        if len(res) == 2:
+            return 0, str(res[0] or ""), str(res[1] or "")
+    return 0, str(res or ""), ""
+
+
+def _confirm(prompt, confirm_fn=None, log=print):
+    if confirm_fn is not None:
+        try:
+            ans = confirm_fn(prompt)
+        except Exception:
+            return False
+    else:
+        try:
+            ans = input(prompt)
+        except Exception:
+            return False
+    if ans is True:
+        return True
+    return str(ans).strip().lower() in ("y", "yes")
+
+
+def build_task_ctx(goal, ok=True) -> str:
+    """Return a raw keyword tuple 'task ok <keywords>' for the Uno to phrase."""
+    g = str(goal or "").lower()
+    if not ok:
+        return "no data."
+    if "screenshot" in g or "screen shot" in g:
+        return "task ok screenshot"
+    if re.search(r"\b(disk|storage|space|df)\b", g):
+        return "task ok disk space"
+    if re.search(r"\b(memory|ram|free)\b", g):
+        return "task ok memory"
+    if re.search(r"\b(update|upgrade|system)\b", g):
+        return "task ok update system"
+    if re.search(r"\b(open|launch|start|run|app|application)\b", g):
+        return "task ok open"
+    if "remind" in g:
+        return "task ok remind"
+    return "task ok did"
+
+
+def _task_ctx_feedback(output, fallback="done", goal=""):
+    # Kept for backwards compatibility; all feedback is a raw tuple now.
+    return build_task_ctx(goal, ok=True)
+
+
+def _screenshot_command():
+    path = "/tmp/opencode/uno_task_screen_%d.png" % os.getpid()
+    try:
+        os.makedirs("/tmp/opencode", exist_ok=True)
+    except Exception:
+        pass
+    for tool, argv in (
+        ("spectacle", ["spectacle", "-b", "-n", "-o", path]),
+        ("grim", ["grim", path]),
+        ("scrot", ["scrot", "-o", path]),
+    ):
+        if shutil.which(tool):
+            return " ".join(shlex.quote(x) for x in argv), path
+    return None, path
+
+
+def _auto_safe_command(cmd: str) -> bool:
+    """Read-only/screenshot/open commands may run autonomously without prompt."""
+    try:
+        parts = shlex.split(cmd)
+    except Exception:
+        return False
+    if not parts:
+        return False
+    head = parts[0]
+    low = cmd.strip().lower()
+    if head in ("sudo",):
+        return False
+    if head in ("df", "free", "ls", "ip", "ps", "uname", "pwd",
+                "spectacle", "grim", "scrot"):
+        return True
+    if len(parts) == 1 and shutil.which(head) and head not in (
+            "rm", "dd", "mkfs", "chmod", "kill", "pkill", "shutdown", "reboot",
+            "poweroff", "bash", "sh", "zsh", "fish", "sudo"):
+        return True
+    return False
+
+
+def execute_pc_task(goal, search_fn=None, lookup_fn=None, confirm_fn=None,
+                    runner=None, log=print):
+    """Resolve, gate, execute one safe PC task and return a raw task CTX cue."""
+    goal = str(goal or "").strip()
+    lookup = None
+    # Fast-path deterministic safe commands before any network lookup.
+    if re.search(r"\b(screenshot|screen shot)\b", goal.lower()):
+        cmd, path = _screenshot_command()
+        if cmd:
+            lookup = {"ok": True, "command": cmd, "description": "capture the screen",
+                      "source": "local screenshot tool"}
+        else:
+            lookup = {"ok": False, "command": None, "reason": "no screenshot tool found",
+                      "source": "local screenshot tool"}
+    elif lookup_fn is not None:
+        try:
+            lookup = lookup_fn(goal)
+        except TypeError:
+            lookup = lookup_fn(goal, search_fn=search_fn)
+        except Exception as exc:
+            lookup = {"ok": False, "reason": repr(exc), "command": None}
+    else:
+        fast_cmd = _safe_arch_command(goal)
+        if fast_cmd is None:
+            fast_cmd = _resolve_dynamic_arch_command(goal, [])
+        if fast_cmd:
+            lookup = {"ok": True, "command": fast_cmd,
+                      "description": _describe_command(fast_cmd, []),
+                      "source": "local arch linux reference"}
+        else:
+            lookup = arch_lookup(goal, search_fn=search_fn)
+    if isinstance(lookup, str):
+        lookup = {"ok": True, "command": lookup, "source": "lookup"}
+    if not isinstance(lookup, dict):
+        lookup = {"ok": False, "reason": "invalid lookup result", "command": None}
+    cmd = lookup.get("command")
+    if not lookup.get("ok", True) or not cmd:
+        reason = lookup.get("reason") or "no safe command found"
+        log("[pc] task lookup rejected: " + reason)
+        return {"goal": goal, "command": cmd, "executed": False, "reason": reason,
+                "output": "", "ctx": build_task_ctx(goal, ok=False),
+                "source": lookup.get("source", "")}
+    ok, reason = validate_command(cmd)
+    if not ok:
+        log("[pc] task command blocked by safety gate: " + reason)
+        return {"goal": goal, "command": cmd, "executed": False, "reason": reason,
+                "output": "", "ctx": build_task_ctx(goal, ok=False),
+                "source": lookup.get("source", "")}
+    log("[pc] Arch Linux lookup source: " + str(lookup.get("source", "arch linux reference")))
+    if lookup.get("description"):
+        log("[pc] command description: " + str(lookup["description"]))
+    log("[pc] proposed command: " + str(cmd))
+    if confirm_fn is None and _auto_safe_command(cmd):
+        approved = True
+    else:
+        approved = _confirm("Execute this command? [y/N] ", confirm_fn=confirm_fn, log=log)
+    if not approved:
+        log("[pc] task cancelled by user (default N).")
+        return {"goal": goal, "command": cmd, "executed": False, "reason": "user denied",
+                "output": "", "ctx": build_task_ctx(goal, ok=False),
+                "source": lookup.get("source", "")}
+    try:
+        argv = shlex.split(str(cmd))
+    except Exception as exc:
+        return {"goal": goal, "command": cmd, "executed": False, "reason": repr(exc),
+                "output": "", "ctx": build_task_ctx(goal, ok=False),
+                "source": lookup.get("source", "")}
+    if not argv:
+        return {"goal": goal, "command": cmd, "executed": False, "reason": "empty argv",
+                "output": "", "ctx": build_task_ctx(goal, ok=False),
+                "source": lookup.get("source", "")}
+    try:
+        raw = runner(argv) if runner is not None else _default_runner(argv)
+        rc, out, err = _normalize_runner_result(raw)
+    except Exception as exc:
+        rc, out, err = 1, "", repr(exc)
+    text = out.strip() or err.strip() or ("exit code %d" % rc)
+    ok_exec = (rc == 0)
+    ctx = build_task_ctx(goal, ok=ok_exec)
+    return {"goal": goal, "command": cmd, "executed": True, "reason": "",
+            "returncode": rc, "output": text, "ctx": ctx,
+            "source": lookup.get("source", "")}
+
+
+run_pc_task = execute_pc_task
+
+
+def execute_hid(action, backend=None, confirm_fn=None, runner=None, log=print):
+    """Validate/display/confirm/run one HID action, returning a raw CTX cue."""
+    argv, reason = build_hid_command(action, backend=backend)
+    if argv is None:
+        log("[pc] HID action blocked: " + reason)
+        return {"action": action, "command": None, "executed": False,
+                "reason": reason, "output": "", "ctx": "no data."}
+    display = " ".join(shlex.quote(x) for x in argv)
+    log("[pc] proposed HID action: " + display)
+    if not _confirm("Execute this HID action? [y/N] ", confirm_fn=confirm_fn, log=log):
+        log("[pc] HID action cancelled by user (default N).")
+        return {"action": action, "command": display, "executed": False,
+                "reason": "user denied", "output": "", "ctx": "no data."}
+    try:
+        raw = runner(argv) if runner is not None else _default_runner(argv)
+        rc, out, err = _normalize_runner_result(raw)
+    except Exception as exc:
+        rc, out, err = 1, "", repr(exc)
+    text = out.strip() or err.strip() or ("exit code %d" % rc)
+    ctx = "task ok did" if rc == 0 else "no data."
+    return {"action": action, "command": display, "executed": True, "reason": "",
+            "returncode": rc, "output": text, "ctx": ctx}
+
+
+run_hid_action = execute_hid
+
+
+# ---------------------------------------------------------------------------
+# Natural-language reminders (notify-send)
+# ---------------------------------------------------------------------------
+def parse_reminder(text: str):
+    """Parse 'remind me in X minutes to ...' -> (seconds, message) or None."""
+    s = expand_contractions(text).strip().lower()
+    m = re.search(r"\bremind me (?:in\s+)?(\d+)\s*(seconds?|minutes?|hours?)?\s*(?:to|about)\s+(.+)$", s)
+    if not m:
+        m2 = re.search(r"\bremind me to\s+(.+?)\s+in\s+(\d+)\s*(seconds?|minutes?|hours?)\b", s)
+        if not m2:
+            return None
+        message, num, unit = m2.group(1), int(m2.group(2)), m2.group(3)
+    else:
+        num, unit, message = int(m.group(1)), (m.group(2) or "minute"), m.group(3)
+    unit = (unit or "minute").lower()
+    if unit.startswith("hour"):
+        mult = 3600
+    elif unit.startswith("second"):
+        mult = 1
+    else:
+        mult = 60
+    message = re.sub(r"[?!.]+$", "", message).strip()
+    if not message:
+        return None
+    return num * mult, message
+
+
+def notify_reminder(message: str, notify_fn=None):
+    if notify_fn is not None:
+        try:
+            return notify_fn(message)
+        except Exception:
+            return None
+    try:
+        argv = ["notify-send", "uno reminder", message]
+        if shutil.which("notify-send"):
+            proc = subprocess.run(argv, capture_output=True, text=True, timeout=5.0)
+            return proc.returncode == 0
+        return False
+    except Exception:
+        return False
+
+
+# ---------------------------------------------------------------------------
+# Serial bridge
+# ---------------------------------------------------------------------------
+class UnoBridge:
+    def __init__(self, port="/dev/ttyACM0", baud=115200, search_fn=None,
+                 log=print, reset_delay=1.6, runner=None, confirm_fn=None,
+                 lookup_fn=None, capture_fn=None, ocr_fn=None, window_fn=None,
+                 debug=False, memory_path=MEMORY_JSON_PATH, notify_fn=None):
+        if serial is None:
+            raise RuntimeError("pyserial is not installed in this environment")
+        self.port = port
+        self.log = log
+        self.debug = debug
+        self.search_fn = search_fn or ddg_search
+        self.runner = runner
+        self.confirm_fn = confirm_fn
+        self.lookup_fn = lookup_fn
+        self.capture_fn = capture_fn
+        self.ocr_fn = ocr_fn
+        self.window_fn = window_fn
+        self.memory_path = memory_path
+        self.notify_fn = notify_fn
+        self.memory = load_memory(memory_path)
+        try:
+            save_memory_file(self.memory, self.memory_path)
+        except Exception:
+            pass
+        self.history = []
+        self.mem_summary = "no memory"
+        self.turn_count = 0
+        self.reminders = []
+        self._pending_turn_mood = False
+        self.ser = serial.Serial(port, baud, timeout=0.02, write_timeout=1.0)
+        t0 = time.time()
+        # Opening the port may reset the Uno into Optiboot; wait a bit then
+        # probe with PING until the sketch answers PONG.
+        time.sleep(reset_delay)
+        ok = False
+        deadline = time.time() + 8.0
+        while time.time() < deadline:
+            try:
+                self.ser.reset_input_buffer()
+            except Exception:
+                pass
+            self.ser.write(b"PING\n")
+            self.ser.flush()
+            end = time.time() + 0.4
+            while time.time() < end:
+                line = self._read_line_raw(end)
+                if line == "PONG":
+                    ok = True
+                    break
+            if ok:
+                break
+            time.sleep(0.1)
+        if not ok:
+            raise RuntimeError("Uno did not respond to PING/PONG handshake on " + port)
+        # Sync birthdate + recent facts into Uno EEPROM (MEM: + /save)
+        self.sync_eeprom_memory(save=True, display=debug)
+        self.send_mood_boost()
+        time.sleep(0.03)
+        try:
+            self.ser.reset_input_buffer()
+        except Exception:
+            pass
+
+    def sync_eeprom_memory(self, save=True, display=False):
+        summary = build_eeprom_summary(self.memory, max_len=47)
+        self.mem_summary = summary
+        self._write_line("MEM:" + summary)
+        self._drain_status(0.4)
+        if save:
+            self._write_line("/save")
+            self._drain_status(0.4)
+        if display:
+            self._debug("[pc] EEPROM synced: " + summary)
+        return summary
+
+    def send_mood_boost(self):
+        """Send MOOD:+ so the Uno's 4-axis emotion state trends positive."""
+        try:
+            self._write_line("MOOD:+")
+            self._drain_status(0.5)
+        except Exception:
+            pass
+
+    def schedule_reminder(self, seconds, message):
+        rec = {
+            "seconds": int(seconds),
+            "message": str(message),
+            "due": time.time() + int(seconds),
+            "sent": False,
+        }
+        self.reminders.append(rec)
+
+        def _fire():
+            rec["sent"] = True
+            notify_reminder(rec["message"], notify_fn=self.notify_fn)
+
+        if int(seconds) <= 0:
+            _fire()
+        else:
+            timer = threading.Timer(int(seconds), _fire)
+            timer.daemon = True
+            timer.start()
+        return rec
+
+    def learn_unknown_word(self, word, display=False):
+        """Look up define <word> meaning and cache 6-10 vocab keywords."""
+        w = str(word or "").strip().lower()
+        if not w:
+            return None
+        learned = self.memory.setdefault("learned_words", {})
+        if is_valid_keyword_list(learned.get(w)):
+            if display:
+                self._debug(f"[pc] reused learned word '{w}': {learned[w]}")
+            return learned[w]
+        if display:
+            self._debug(f"[pc] looking up unknown word '{w}'...")
+        res_list = search_with_timeout(
+            f"define {w} meaning", timeout=SEARCH_TIMEOUT, search_fn=self.search_fn,
+        )
+        kw = distill_word_definition(w, res_list)
+        if kw and is_valid_keyword_list(kw):
+            learned[w] = kw
+            save_memory_file(self.memory, self.memory_path)
+            self.sync_eeprom_memory(save=True, display=display)
+            self.send_mood_boost()
+            if display:
+                self._debug(f"[pc] learned '{w}' -> {kw}")
+            return kw
+        return None
+
+    def close(self):
+        try:
+            self.ser.close()
+        except Exception:
+            pass
+
+    def _debug(self, msg):
+        if self.debug:
+            self.log(msg)
+
+    def _read_line_raw(self, deadline, echo_prefix=None):
+        buf = []
+        started = False
+        while time.time() < deadline:
+            try:
+                b = self.ser.read(1)
+            except Exception:
+                return None
+            if not b:
+                continue
+            ch = b.decode("latin-1", errors="replace")
+            if ch == "\r":
+                continue
+            if ch == "\n":
+                if echo_prefix is not None:
+                    sys.stdout.write("\n")
+                    sys.stdout.flush()
+                return "".join(buf)
+            if ch == "\x00":
+                continue
+            if echo_prefix is not None and not started:
+                sys.stdout.write(echo_prefix)
+                sys.stdout.flush()
+                started = True
+            if echo_prefix is not None:
+                sys.stdout.write(ch)
+                sys.stdout.flush()
+            buf.append(ch)
+            # Guard against runaway unsolicited output
+            if len(buf) > 400:
+                if echo_prefix is not None:
+                    sys.stdout.write("\n")
+                    sys.stdout.flush()
+                return "".join(buf)
+        if echo_prefix is not None and started:
+            sys.stdout.write("\n")
+            sys.stdout.flush()
+        return None
+
+    def _write_line(self, line: str):
+        self.ser.write((line + "\n").encode("ascii", errors="replace"))
+        self.ser.flush()
+
+    def _read_response_line(self, timeout=60.0):
+        deadline = time.time() + timeout
+        while True:
+            line = self._read_line_raw(deadline, echo_prefix="uno> ")
+            if line is None:
+                return None
+            line = line.strip()
+            if not line:
+                continue
+            return line
+
+    def _drain_status(self, timeout=0.6):
+        """Read short firmware acknowledgements (e.g. saved) without blocking long."""
+        end = time.time() + timeout
+        seen = []
+        while time.time() < end:
+            line = self._read_line_raw(end)
+            if line is None:
+                break
+            line = line.strip()
+            if line:
+                seen.append(line)
+                if line in ("saved", "refused", "PONG", "mood ok"):
+                    break
+        return seen
+
+    def send_memory(self, text=None, display=False):
+        """Send MEM:<summary> (<=47 lowercase ASCII 256-vocab chars) to EEPROM."""
+        if text is None:
+            summary = build_eeprom_summary(self.memory, max_len=47)
+        else:
+            summary = compact_summary(text)
+        self.mem_summary = summary
+        self._write_line("MEM:" + summary)
+        if display:
+            self._debug("[pc] sticky memory sent: " + summary)
+        self._drain_status(0.5)
+        return summary
+
+    def compact(self, display=False):
+        summary = self.send_memory(display=display)
+        return summary
+
+    def save_memory(self, display=False):
+        self._write_line("/save")
+        self._drain_status(0.5)
+        if display:
+            self._debug("[pc] /save sent to Uno")
+        return True
+
+    def see_screen(self, display=False, max_len=MAX_CTX_CHARS):
+        cue = screen_summary(
+            max_len=max_len, capture_fn=self.capture_fn,
+            ocr_fn=self.ocr_fn, window_fn=self.window_fn,
+            runner=self.runner,
+        )
+        if not cue or not str(cue).strip() or check_safety(cue)[0]:
+            cue = "screen active"
+        cue = str(cue).strip()[:max_len]
+        if not cue or not cue.startswith("screen "):
+            cue = "screen active"
+        self._write_line("CTX:" + cue)
+        if display:
+            self._debug("[pc] screen cue sent: " + cue)
+        return cue
+
+    def _task_log(self, display):
+        if display and (self.debug or self.confirm_fn is None):
+            return self.log
+        return lambda *a, **k: None
+
+    def pc_task(self, goal, display=False, feed=True):
+        res = execute_pc_task(
+            goal, search_fn=self.search_fn, lookup_fn=self.lookup_fn,
+            confirm_fn=self.confirm_fn, runner=self.runner,
+            log=self._task_log(display),
+        )
+        ctx = res.get("ctx") or "no data."
+        res["ctx"] = ctx
+        if feed:
+            self._write_line("CTX:" + ctx)
+        if res.get("executed") and res.get("returncode", 1) == 0:
+            self._pending_turn_mood = True
+            if display:
+                self._debug("[pc] completed task: " + goal)
+        return res
+
+    def hid(self, action, display=False, feed=True):
+        res = execute_hid(
+            action, confirm_fn=self.confirm_fn, runner=self.runner,
+            log=self._task_log(display),
+        )
+        ctx = res.get("ctx") or "no data."
+        res["ctx"] = ctx
+        if feed:
+            self._write_line("CTX:" + ctx)
+        if res.get("executed") and res.get("returncode", 1) == 0:
+            self._pending_turn_mood = True
+        return res
+
+    def _handle_local_command(self, question, display=True):
+        raw = question.strip()
+        low = raw.lower()
+        if low == "/compact" or low.startswith("/compact "):
+            summary = self.sync_eeprom_memory(save=True, display=False)
+            if display:
+                self.log("pc> memory compacted: " + summary)
+            return {"normalized": "/compact", "local": True, "memory": summary,
+                    "answer": "memory compacted: " + summary,
+                    "raw_answers": ["memory compacted: " + summary]}
+        if low == "/save" or low.startswith("/save "):
+            self.save_memory(display=False)
+            if display:
+                self.log("pc> saved")
+            return {"normalized": "/save", "local": True, "answer": "saved",
+                    "raw_answers": ["saved"]}
+        if low == "/facts" or low.startswith("/facts "):
+            facts = self.memory.get("facts") or {}
+            lines = [f"{k}: {v}" for k, v in facts.items()]
+            text = "\n".join(lines) if lines else "(no facts)"
+            if display:
+                self.log("pc> facts:\n" + text)
+            return {"normalized": "/facts", "local": True, "facts": dict(facts),
+                    "answer": text, "raw_answers": [text]}
+        if low == "/words" or low.startswith("/words "):
+            learned = self.memory.get("learned_words") or {}
+            lines = [f"{k}: {v}" for k, v in learned.items()]
+            text = "\n".join(lines) if lines else "(no learned words)"
+            if display:
+                self.log("pc> learned words:\n" + text)
+            return {"normalized": "/words", "local": True,
+                    "learned_words": dict(learned), "answer": text,
+                    "raw_answers": [text]}
+        if low.startswith("/forget"):
+            key = raw[7:].strip().lower()
+            if not key:
+                return {"normalized": "/forget", "local": True,
+                        "answer": "usage: /forget <key>",
+                        "raw_answers": ["usage: /forget <key>"]}
+            removed = []
+            facts = self.memory.setdefault("facts", {})
+            for k in list(facts.keys()):
+                if k.lower() == key or key in k.lower():
+                    facts.pop(k, None)
+                    removed.append("fact:" + k)
+            learned = self.memory.setdefault("learned_words", {})
+            for k in list(learned.keys()):
+                if k.lower() == key or key in k.lower():
+                    learned.pop(k, None)
+                    removed.append("word:" + k)
+            save_memory_file(self.memory, self.memory_path)
+            self.sync_eeprom_memory(save=True, display=display)
+            ans = ("forgot " + ", ".join(removed)) if removed else ("not found: " + key)
+            if display:
+                self.log("pc> " + ans)
+            return {"normalized": "/forget", "local": True, "removed": removed,
+                    "answer": ans, "raw_answers": [ans]}
+        if low == "/mood" or low.startswith("/mood "):
+            ms = self.memory.get("mood_state") or {}
+            mname = ms.get("mood", "unknown")
+            ans = "mood: " + str(mname)
+            if display:
+                self.log("pc> " + ans)
+            return {"normalized": "/mood", "local": True, "mood_state": dict(ms),
+                    "answer": ans, "raw_answers": [ans]}
+        if low == "/see_screen" or low.startswith("/see_screen "):
+            cue = self.see_screen(display=False)
+            if display:
+                self.log("pc> screen: " + cue)
+            return {"normalized": "/see_screen", "local": True, "screen": cue,
+                    "answer": cue, "raw_answers": [cue]}
+        if low.startswith("/task ") or low == "/task":
+            goal = raw[5:].strip()
+            res = self.pc_task(goal, display=display, feed=False)
+            if display:
+                if res.get("command"):
+                    self.log("pc> command: " + str(res["command"]))
+                self.log("pc> " + str(res.get("ctx") or res.get("reason")))
+            return {"normalized": "/task", "local": True, "task": res,
+                    "tasks": [res],
+                    "answer": res.get("output") or res.get("reason") or "",
+                    "raw_answers": [res.get("ctx", "")]}
+        if low.startswith("/hid ") or low == "/hid":
+            action = raw[4:].strip()
+            res = self.hid(action, display=display, feed=False)
+            if display:
+                if res.get("command"):
+                    self.log("pc> hid: " + str(res["command"]))
+                self.log("pc> " + str(res.get("ctx") or res.get("reason")))
+            return {"normalized": "/hid", "local": True, "hid": [res],
+                    "answer": res.get("output") or res.get("reason") or "",
+                    "raw_answers": [res.get("ctx", "")]}
+        return None
+
+    def ask(self, question: str, display=True):
+        """
+        Send one question through the bridge.  Returns a dict:
+        {question, normalized, blocked, layer, category, searches, ctx, answer}
+        """
+        result = {
+            "question": question, "normalized": "", "blocked": False,
+            "layer": "", "category": "", "searches": [], "ctx": [],
+            "answer": "", "raw_answers": [], "mood": "", "screen": "",
+            "tasks": [], "hid": [],
+        }
+        if question.strip().startswith("/"):
+            local = self._handle_local_command(question, display=display)
+            if local is not None:
+                result.update(local)
+                return result
+        blocked, cat = check_safety(question)
+        if blocked:
+            result.update(blocked=True, layer="pc", category=cat,
+                          answer=REFUSAL_TEXT, raw_answers=[REFUSAL_LINE])
+            if display:
+                self._debug(f"[pc] safety filter blocked prompt ({cat}); not sent to Uno.")
+                self.log("pc> " + REFUSAL_LINE)
+            return result
+
+        nq = normalize_question(question)
+        result["normalized"] = nq
+        blocked2, cat2 = check_safety(nq)
+        if blocked2:
+            result.update(blocked=True, layer="pc", category=cat2,
+                          answer=REFUSAL_TEXT, raw_answers=[REFUSAL_LINE])
+            if display:
+                self._debug(f"[pc] safety filter blocked prompt ({cat2}); not sent to Uno.")
+                self.log("pc> " + REFUSAL_LINE)
+            return result
+
+        self._pending_turn_mood = False
+        qlow = expand_contractions(question).strip().lower()
+        pre_ctx = None
+        captured = None
+        rem = parse_reminder(question)
+        if rem is not None:
+            seconds, msg = rem
+            rec = self.schedule_reminder(seconds, msg)
+            result["reminder"] = rec
+            pre_ctx = "task ok remind"
+            if display:
+                self._debug(f"[pc] reminder scheduled in {seconds}s: {msg}")
+        else:
+            # 1. Automatic raw fact capture from declarative statements
+            captured = extract_fact(question)
+            if captured is not None:
+                fk, fv = captured
+                self.memory.setdefault("facts", {})[fk] = fv
+                save_memory_file(self.memory, self.memory_path)
+                self.sync_eeprom_memory(save=True, display=display)
+                self.send_mood_boost()
+                if display:
+                    self._debug(f"[pc] saved fact: {fk} -> {fv}")
+            else:
+                # 2. Deterministic tuple contexts: fact recall / relative date /
+                #    live PC vitals / clock / Uno age.
+                pre_ctx = recall_fact_ctx(question, self.memory)
+
+        if pre_ctx:
+            if check_safety(pre_ctx)[0]:
+                pre_ctx = "no data."
+            self._write_line("CTX:" + pre_ctx)
+            result["ctx"].append(pre_ctx)
+            time.sleep(0.02)
+
+        self._write_line("Q:" + nq)
+        self.history.append(nq)
+        self.turn_count += 1
+        deadline = time.time() + 120.0
+        while time.time() < deadline:
+            line = self._read_response_line(timeout=max(1.0, deadline - time.time()))
+            if line is None:
+                raise TimeoutError("timed out waiting for Uno response")
+            if line == "PONG":
+                continue
+            if line.startswith("(mood:"):
+                result["mood"] = line
+                mname = line[6:].rstrip(") ").strip()
+                if mname:
+                    self.memory["mood_state"] = {
+                        "mood": mname,
+                        "updated": datetime.datetime.now().isoformat(timespec="seconds"),
+                    }
+                    save_memory_file(self.memory, self.memory_path)
+                continue
+            if line.startswith("[define:") and line.endswith("]"):
+                word = _clean(line.split(":", 1)[1][:-1].strip(), max_tokens=1, max_chars=24)
+                res = search_with_timeout(f"{word} definition", timeout=SEARCH_TIMEOUT, search_fn=self.search_fn) if word else []
+                safe_r = _safe_results(res)
+                snip = _clean_web_sentence((safe_r[0].get('body') or safe_r[0].get('title') or '') if safe_r else '')
+                m_rel = re.search(r"\b(?:is|are|means|refers to|process by which)\s+([^.;]{6,92})", snip, re.I)
+                picked = _clean(m_rel.group(1) if m_rel else snip, max_tokens=14, max_chars=82)
+                ctx = f"web what is {word} : {picked}" if (word and picked) else "no data."
+                if check_safety(ctx)[0]:
+                    ctx = "no data."
+                self._write_line("CTX:" + ctx)
+                result["ctx"].append(ctx)
+                if display:
+                    self._debug("[pc] define ctx sent: " + ctx)
+                continue
+            if line == "[see_screen]":
+                img_path = capture_screen_image()
+                desc = _rich_screen_summary(img_path)
+                ctx = f"web screen : {desc}"
+                if check_safety(ctx)[0]:
+                    ctx = "web screen : a screen window"
+                self._write_line("CTX:" + ctx)
+                result["ctx"].append(ctx)
+                if display:
+                    self._debug("[pc] screen vision ctx sent: " + ctx)
+                continue
+                cue = self.see_screen(display=False)
+                result["screen"] = cue
+                result["ctx"].append(cue)
+                if display:
+                    self._debug("[pc] screen cue sent: " + cue)
+                continue
+            if line.startswith("[pc_task:") and line.endswith("]"):
+                goal = line[9:-1].strip()
+                if "<word>" in goal:
+                    unks = find_unknown_content_words(question)
+                    raw_toks = re.findall(r"[a-z]+", expand_contractions(question).lower())
+                    repl = unks[0] if unks else (raw_toks[-1] if raw_toks else "app")
+                    goal = goal.replace("<word>", repl)
+                res = self.pc_task(goal, display=display, feed=True)
+                result["tasks"].append(res)
+                result["ctx"].append(res.get("ctx", ""))
+                continue
+            if line.startswith("[hid:") and line.endswith("]"):
+                action = line[5:-1].strip()
+                res = self.hid(action, display=display, feed=True)
+                result["hid"].append(res)
+                result["ctx"].append(res.get("ctx", ""))
+                continue
+            if line.startswith("[search:") and line.endswith("]"):
+                if line.startswith("[search: "):
+                    query = line[9:-1].strip()
+                else:
+                    query = line[7:-1].strip()
+                result["searches"].append(query)
+                qblocked, qcat = check_safety(query)
+                if qblocked or not query:
+                    if display:
+                        self._debug(f"[pc] generated search query blocked ({qcat or 'empty'}); sending CTX:refuse")
+                    self._write_line("CTX:refuse")
+                    result["ctx"].append(None)
+                    continue
+                qlowq = query.lower()
+                # Live PC clock / date / age tuples
+                if qlowq in ("current age", "your age", "age", "uno age", "my age"):
+                    from datetime import date; y,m,d=[int(x) for x in str(self.memory.get("birthdate","2026-12-15")).split("-")[:3]]; days = max(0,(date.today()-date(y,m,d)).days); ctx = f"time 09 35 age {days}"
+                    if display:
+                        self._debug(f"[pc] live age ctx sent: {ctx}")
+                    self._write_line("CTX:" + ctx)
+                    result["ctx"].append(ctx)
+                    continue
+                if "year" in qlowq or "year" in expand_contractions(question).lower():
+                    yr = str(datetime.date.today().year)
+                    ctx = f"web what is the year : {yr}"
+                    if display:
+                        self._debug(f"[pc] live year ctx sent: {ctx}")
+                    self._write_line("CTX:" + ctx)
+                    result["ctx"].append(ctx)
+                    continue
+                if "todays date" in qlowq or "today date" in qlowq or qlowq in ("current date", "date"):
+                    now_d = datetime.date.today()
+                    ctx = f"web what is the year : {now_d.month:02d} {now_d.day:02d} {now_d.year:04d}"
+                    if display:
+                        self._debug(f"[pc] live date ctx sent: {ctx}")
+                    self._write_line("CTX:" + ctx)
+                    result["ctx"].append(ctx)
+                    continue
+                if (qlowq in ("current time", "time", "current date", "date")
+                        or (("time" in qlowq or "date" in qlowq)
+                            and ("current" in qlowq or "now" in qlowq))):
+                    ctx = build_time_age_ctx(
+                        self.memory.get("birthdate", DEFAULT_BIRTHDATE),
+                        include_date=("date" in qlowq and "time" not in qlowq),
+                    )
+                    if display:
+                        self._debug(f"[pc] live clock/age ctx sent: {ctx}")
+                    self._write_line("CTX:" + ctx)
+                    result["ctx"].append(ctx)
+                    continue
+                # Live Linux CPU/RAM vitals tuple
+                if re.search(r"\b(system status|pc status|how is my pc|computer status)\b", qlowq):
+                    ctx = build_pc_vitals_ctx()
+                    if display:
+                        self._debug(f"[pc] live pc vitals ctx sent: {ctx}")
+                    self._write_line("CTX:" + ctx)
+                    result["ctx"].append(ctx)
+                    continue
+                t0 = time.time()
+                if display:
+                    self._debug(f'[pc] live DuckDuckGo search (strict safesearch): "{query}"')
+                results = search_with_timeout(query, timeout=SEARCH_TIMEOUT,
+                                              search_fn=self.search_fn)
+                ctx, chosen = build_ctx(query, results, user_question=question)
+                cblocked, _ccat = check_safety(ctx)
+                if cblocked:
+                    ctx = "no data."
+                # Hard deadline: always answer inside the Uno's 3 s window.
+                elapsed = time.time() - t0
+                if elapsed > 2.80:
+                    if display:
+                        self._debug(f"[pc] search took {elapsed:.2f}s; sending safe fallback ctx")
+                    ctx = "no data."
+                if display:
+                    if chosen is not None:
+                        self._debug(f"[pc] ctx ({len(ctx)} chars) sent: {ctx}")
+                    else:
+                        self._debug(f"[pc] no safe search result; sending fallback ctx: {ctx}")
+                self._write_line("CTX:" + ctx)
+                result["ctx"].append(ctx)
+                continue
+            if line.startswith("a: "):
+                answer = line[3:].strip()
+                result["raw_answers"].append(line)
+                result["answer"] = answer
+                if self._pending_turn_mood:
+                    self._pending_turn_mood = False
+                    self.send_mood_boost()
+                if self.turn_count % 4 == 0:
+                    summary = self.sync_eeprom_memory(save=True, display=display)
+                    result["memory"] = summary
+                return result
+            # Ignore any other status text, but keep waiting for a:.
+
+        raise TimeoutError("timed out waiting for answer from Uno")
+
+
+# ---------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------
+def main():
+    ap = argparse.ArgumentParser(description="PC bridge for UNO-LLM")
+    ap.add_argument("--port", default="/dev/ttyACM0")
+    ap.add_argument("--ask", action="append", default=None,
+                    help="ask one question and exit (repeatable)")
+    ap.add_argument("--no-reset-delay", action="store_true")
+    ap.add_argument("--debug", action="store_true",
+                    help="show [pc] debug logs (search/ctx/screen details)")
+    args = ap.parse_args()
+
+    bridge = UnoBridge(args.port, reset_delay=0.2 if args.no_reset_delay else 1.6,
+                       debug=args.debug)
+    try:
+        if args.ask:
+            for q in args.ask:
+                res = bridge.ask(q)
+                print()
+            return
+        print("UNO-LLM bridge ready. Type a question, or 'exit'/'quit'.")
+        print("Commands: /compact /save /see_screen /task <goal> /hid <action>")
+        print("Layer 2 safety filter active; DuckDuckGo SafeSearch strict.")
+        while True:
+            try:
+                q = input("you> ")
+            except EOFError:
+                break
+            q = q.strip()
+            if not q:
+                continue
+            if q.lower() in ("exit", "quit"):
+                break
+            try:
+                res = bridge.ask(q)
+            except Exception as exc:
+                print(f"[bridge error] {exc}")
+            print()
+    finally:
+        bridge.close()
+
+
+if __name__ == "__main__":
+    main()

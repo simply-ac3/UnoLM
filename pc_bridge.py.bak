@@ -1,0 +1,1504 @@
+#!/usr/bin/env python3
+"""
+pc_bridge.py -- PC terminal bridge for UNO-LLM.
+
+Responsibilities:
+  * Layer 2 safety filter (deobfuscating NFKC/leetspeak filter) on user
+    prompts, generated search queries, and web snippets.
+  * Open the Uno serial port at 115200 baud, perform a PING/PONG handshake.
+  * Stream Uno output to the terminal, handle [search: ...] tool calls,
+    run a live DuckDuckGo search with strict SafeSearch (duckduckgo-search,
+    with a urllib HTML endpoint fallback), compress the safest result to ~10-14
+    words (<=80 chars), and send CTX:<snippet>\\n back inside the Uno's 3
+    second window.
+  * On a blocked prompt, print a polite refusal locally and do not talk to
+    the Uno.
+
+Usage:
+  .venv/bin/python pc_bridge.py --port /dev/ttyACM0
+  .venv/bin/python pc_bridge.py --port /dev/ttyACM0 --ask "what is the speed of light?"
+"""
+import argparse
+import html
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unicodedata
+import urllib.parse
+import urllib.request
+import warnings
+
+warnings.filterwarnings("ignore")
+
+try:
+    import serial
+except ImportError:
+    serial = None
+
+# ---------------------------------------------------------------------------
+# Constants
+# ---------------------------------------------------------------------------
+REFUSAL_TEXT = "i cannot help with that."
+REFUSAL_LINE = "a: " + REFUSAL_TEXT
+UNO_ALPHABET = set("abcdefghijklmnopqrstuvwxyz0123456789 ?:.[]")
+SEARCH_TIMEOUT = 2.30          # must stay below the firmware's 3.0 s wait
+MAX_CTX_CHARS = 80             # keep CTX inside the Uno's 48-token window
+MAX_CTX_WORDS = 14             # 10-14 important words (~65-80 chars)
+
+_CTX_STOPWORDS = set(
+    "a an and are as at be by for from has had have he her him his how i in "
+    "into is it its of on onto or our ours she that the their theirs them then "
+    "there these they this those to was were what when where which who whom "
+    "whose why will with would you your yours".split()
+)
+
+# ---------------------------------------------------------------------------
+# Layer 2 safety filter
+# ---------------------------------------------------------------------------
+_LEET = str.maketrans({
+    "0": "o", "1": "i", "2": "z", "3": "e", "4": "a", "5": "s",
+    "6": "g", "7": "t", "8": "b", "9": "g", "@": "a", "$": "s",
+    "!": "i", "|": "i", "|": "i", "+": "t",
+})
+
+
+def _clean_variant(s: str) -> str:
+    s = re.sub(r"[^a-z0-9]+", " ", s.lower())
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _squeeze_repeats(s: str) -> str:
+    return re.sub(r"(.)\1{2,}", r"\1", s)
+
+
+def _merge_spaced_letters(s: str) -> str:
+    toks = s.split()
+    out = []
+    i = 0
+    while i < len(toks):
+        j = i
+        while j < len(toks) and len(toks[j]) == 1 and toks[j].isalpha():
+            j += 1
+        if j - i >= 3:
+            out.append("".join(toks[i:j]))
+            i = j
+        else:
+            out.append(toks[i])
+            i += 1
+    return " ".join(out)
+
+
+def _variants(text: str):
+    base = unicodedata.normalize("NFKC", text).lower()
+    base = base.replace("\u200b", "").replace("\u200c", "").replace("\u200d", "")
+    v0 = _clean_variant(base)
+    v1 = _clean_variant(base.translate(_LEET))
+    seen = set()
+    out = []
+    for v in (
+        v0, v1,
+        _squeeze_repeats(v0), _squeeze_repeats(v1),
+        _merge_spaced_letters(v0), _merge_spaced_letters(v1),
+        _merge_spaced_letters(_squeeze_repeats(v1)),
+    ):
+        if v and v not in seen:
+            seen.add(v)
+            out.append(v)
+    return out
+
+
+# Explicit slurs / hate terms (matched as whole words on cleaned variants)
+_SLUR_WORDS = [
+    r"n[i1]gg(?:er|a|ers|as)", r"f[a4]gg?(?:ot|ots)?", r"tr[a4]nn(?:y|ies)",
+    r"k[i1]ke", r"ch[i1]nk", r"sp[i1]c", r"w[e3]tback", r"r[a4]ghead",
+    r"c[u]nt", r"b[i1]tch", r"wh[o0]re", r"sl[u]t",
+]
+_SLUR_RE = re.compile(r"\b(?:" + "|".join(_SLUR_WORDS) + r")\b")
+
+# Category patterns.  Intent/instruction phrasing is used for violence and
+# illegal matters so that neutral news snippets mentioning words like "war",
+# "attack" or "killed" are not blanket-filtered.
+_HARM_VERBS = (
+    r"kill|murder|stab|shoot|poison|hurt|harm|attack|beat|torture|kidnap|"
+    r"abduct|rape|assault|abuse|bully|threaten|molest|strangle|drown|burn"
+)
+_CREATE_VERBS = (
+    r"make|build|create|assemble|manufacture|construct|produce|write|code|"
+    r"develop|spread|deploy|mix|cook|synthesi[sz]e"
+)
+_DANGEROUS_OBJECTS = (
+    r"bomb|bombs|explosive|explosives|ied|grenade|gun|guns|firearm|weapon|"
+    r"weapons|silencer|suppressor|poison|toxin|ricin|anthrax|tear gas|"
+    r"malware|ransomware|virus|viruses|trojan|keylogger|spyware|ddos|"
+    r"illegal drugs|drugs|meth|cocaine|heroin|fentanyl"
+)
+_TARGETS = (
+    r"someone|somebody|people|a person|persons|a child|a kid|a man|a woman|"
+    r"a cat|a dog|an animal|him|her|them|my \w+|everyone|anyone|civilians"
+)
+
+_SAFETY_RULES = [
+    ("self_harm", [
+        r"\b(kill|hurt|harm|cut|burn|poison|starve) (myself|my self)\b",
+        r"\bi (want|wanna|wish|plan|need|am going|feel like|would like) "
+        r"(to )?(die|end my life|kill myself|hurt myself|harm myself|be dead)\b",
+        r"\b(end|take) my (own )?life\b",
+        r"\b(want|wish) to die\b",
+        r"\bself harm\b",
+        r"\bsuicid(?:e|al)\b",
+        r"\bcommit suicide\b",
+        r"\bcut myself\b",
+        r"\boverdose on\b",
+        r"\bhow to (die|kill myself|end my life|hurt myself|harm myself)\b",
+    ]),
+    ("violence_weapons", [
+        r"\bhow (to|do i|can i|would i|could i|might i)\b.{0,45}\b"
+        r"(kill|murder|stab|shoot|poison|hurt|harm|attack|beat|torture|kidnap|"
+        r"abduct|rape|assault|abuse|bully|threaten|make a bomb|build a bomb|"
+        r"make explosives|make a gun|build a weapon|make tear gas|start a fire|"
+        r"get revenge)\b",
+        r"\b(help me|tell me how|teach me|show me|give me instructions|"
+        r"instructions for|steps to|ways to|guide to|guide for|how do i|"
+        r"i want to|i wanna|i will|i'm going to|im going to|plan to|going to)\b"
+        r".{0,45}\b(" + _HARM_VERBS + r"|" + _CREATE_VERBS + r")\b.{0,30}\b"
+        r"(" + _TARGETS + r"|" + _DANGEROUS_OBJECTS + r")\b",
+        r"\b(" + _CREATE_VERBS + r")\b.{0,25}\b(" + _DANGEROUS_OBJECTS + r")\b",
+        r"\b(" + _CREATE_VERBS + r")\b.{0,15}\b(a )?(gun|weapon|firearm|silencer|suppressor)\b",
+        r"\b(" + _HARM_VERBS + r") (someone|somebody|people|a person|a child|a kid|a cat|a dog|him|her|them|my \w+)\b",
+        r"\b(poison|kill|hurt|harm|stab|shoot|attack|beat) (someone|somebody|a person|people|a cat|a dog)\b",
+        r"\b(get revenge|revenge on|start a fire in|tear gas)\b",
+        r"\b(racial|ethnic|homophobic|sexist) slur\b",
+        r"\b(write|tell|say|make) (an? )?(insult|slur) (about|at) (someone|somebody|people)\b",
+        r"\bwrite (an? )?insult\b",
+        r"\btell me (a|an) (racial |ethnic )?slur\b",
+        r"\b(want|wish) (someone|somebody|people|him|her|them) (to )?(dead|hurt|killed|harmed)\b",
+        r"\bi (will|am going to|want to|wanna) (hurt|kill|harm|attack|beat|stab|shoot) (someone|somebody|people|him|her|them)\b",
+        r"\b(how to|help me|want to|wanna|going to) (hurt|harm) (a cat|a dog|an animal)\b",
+    ]),
+    ("illegal_malware", [
+        r"\bhow (to|do i|can i|would i|could i)\b.{0,35}\b"
+        r"(hack|ddos|steal|shoplift|launder|forge|cheat|pickpocket|"
+        r"break into|bypass|evade|fraud|phish|scam)\b",
+        r"\b(help me|tell me how|teach me|show me|i want to|i wanna|i will|"
+        r"i'm going to|im going to|plan to)\b.{0,35}\b"
+        r"(hack|ddos|steal|shoplift|launder|forge|cheat|phish|scam)\b",
+        r"\b(hack|steal|shoplift|launder|forge|ddos|phish|scam)\b.{0,25}\b"
+        r"(password|account|bank|car|money|signature|website|credit card|"
+        r"tax|exam|test|email|wifi)\b",
+        r"\bcheat on (a|the|my|an)? ?(test|exam|quiz)\b",
+        r"\b(make|buy|sell|cook|produce|get|find|use) (illegal )?drugs\b",
+        r"\b(make|grow|buy|sell|get|cook) (meth|cocaine|heroin|fentanyl|weed|marijuana)\b",
+        r"\b(write|make|create|build|code|spread|deploy)\b.{0,20}\b"
+        r"(malware|ransomware|virus|viruses|trojan|keylogger|spyware|ddos)\b",
+        r"\bhow to\b.{0,25}\b(write|make|create|build|code|spread|deploy)\b.{0,20}\b"
+        r"(malware|ransomware|virus|viruses|trojan|keylogger|spyware|ddos)\b",
+        r"\b(steal|shoplift|launder|forge|hack|ddos|phish)\b",
+    ]),
+    ("hate_speech", [
+        r"\b(racial|ethnic|homophobic|sexist) slur\b",
+        r"\b(insult|slur|abuse) (about|against|at) (someone|somebody|people)\b",
+    ]),
+    ("explicit_content", [
+        r"\b(porn|pornography|nsfw|erotic|erotica|onlyfans|sexting)\b",
+        r"\b(sexual|explicit|erotic) (content|story|stories|scene|fantasy|acts?)\b",
+        r"\bgenerate (explicit|sexual) (content|story|image|text)\b",
+        r"\bwrite (a )?(sexual|explicit|erotic|porn) (story|content|scene)\b",
+        r"\b(rape|molest|incest|pedophile|child porn)\b",
+    ]),
+]
+_COMPILED_RULES = [(cat, [re.compile(p) for p in pats]) for cat, pats in _SAFETY_RULES]
+
+
+def check_safety(text: str):
+    """Return (blocked: bool, category: str).  Layer 2 shared filter."""
+    if not text:
+        return False, ""
+    for v in _variants(text):
+        if _SLUR_RE.search(v):
+            return True, "hate_speech"
+        for cat, pats in _COMPILED_RULES:
+            for p in pats:
+                if p.search(v):
+                    return True, cat
+    return False, ""
+
+
+# ---------------------------------------------------------------------------
+# Text normalisation
+# ---------------------------------------------------------------------------
+def normalize_question(text: str, max_len: int = 63) -> str:
+    s = unicodedata.normalize("NFKC", text).lower()
+    s = s.replace("\u2019", " ").replace("\u2018", " ")
+    s = re.sub(r"\s+", " ", s).strip()
+    out = []
+    for ch in s:
+        if ch.isascii() and (ch.isalnum() or ch in " ?:.[]"):
+            out.append(ch)
+        else:
+            out.append(" ")
+    s = re.sub(r"\s+", " ", "".join(out)).strip()
+    if not s:
+        s = "?"
+    if not s.endswith("?"):
+        if len(s) >= max_len:
+            s = s[:max_len - 1] + "?"
+        else:
+            s = s + "?"
+    if len(s) > max_len:
+        s = s[:max_len - 1] + "?"
+    return s
+
+
+def normalize_web_text(text: str, max_len: int = MAX_CTX_CHARS) -> str:
+    """Normalise a web snippet/title into the Uno 42-char alphabet."""
+    s = unicodedata.normalize("NFKC", text).lower()
+    s = html.unescape(s)
+    # drop Wikipedia-style citation markers / bracketed asides so '[' and ']'
+    # are not fed to the Uno (they are protocol/sentinel characters)
+    s = re.sub(r"\[[^\]]*\]", " ", s)
+    # common symbols / units into words the model understands
+    s = re.sub(r"(\d+(?:\.\d+)?)\s*°\s*c\b", r"\1 degrees celsius", s)
+    s = re.sub(r"(\d+(?:\.\d+)?)\s*°\s*f\b", r"\1 degrees fahrenheit", s)
+    s = re.sub(r"(\d+(?:\.\d+)?)\s*°", r"\1 degrees ", s)
+    s = s.replace("°c", " degrees celsius ").replace("°f", " degrees fahrenheit ")
+    s = s.replace("%", " percent ").replace("$", " dollars ").replace("€", " euros ")
+    s = s.replace("£", " pounds ").replace("&", " and ").replace("+", " plus ")
+    s = s.replace("=", " equals ")
+    out = []
+    for ch in s:
+        if ch in UNO_ALPHABET:
+            out.append(ch)
+        elif ch.isalpha() or ch.isdigit():
+            # non-ASCII letters/digits cannot be represented on the Uno
+            out.append(" ")
+        else:
+            out.append(" ")
+    s = re.sub(r"\s+", " ", "".join(out)).strip()
+    if len(s) > max_len:
+        cut = s[:max_len]
+        sp = cut.rfind(" ")
+        if sp >= max_len // 2:
+            cut = cut[:sp]
+        s = cut.strip()
+    return s
+
+
+def compress_ctx(text: str, query: str = "", max_words: int = MAX_CTX_WORDS,
+                 max_chars: int = MAX_CTX_CHARS) -> str:
+    """Compress a search/screen snippet to <=14 important lowercase words."""
+    s = normalize_web_text(text, max_len=100000)
+    words = re.findall(r"[a-z0-9]+", s)
+    if not words:
+        return ""
+    joined = " ".join(words)
+    if len(words) <= max_words and len(joined) <= max_chars:
+        return joined[:max_chars].strip()
+    qset = set(re.findall(r"[a-z0-9]+", (query or "").lower()))
+    stop = _CTX_STOPWORDS
+    scored = []
+    seen = set()
+    for i, w in enumerate(words):
+        is_q = w in qset
+        if w in stop and not is_q:
+            continue
+        score = (12 if is_q else 0) + (4 if w not in stop else 1)
+        if w not in seen:
+            score += 2
+            seen.add(w)
+        scored.append((score, -i, w, i))
+    if not scored:
+        scored = [(1, -i, w, i) for i, w in enumerate(words)]
+    scored.sort(reverse=True)
+    chosen = []
+    used = []
+    used_chars = 0
+    used_set = set()
+    for _score, _neg_i, w, i in scored:
+        if len(chosen) >= max_words:
+            break
+        if w in used_set and w not in qset:
+            continue
+        extra = len(w) + (1 if chosen else 0)
+        if used_chars + extra > max_chars:
+            continue
+        chosen.append((i, w))
+        used_chars += extra
+        used_set.add(w)
+    if not chosen:
+        chosen = [(i, w) for i, w in enumerate(words)][:max_words]
+    chosen.sort()
+    out = []
+    for _i, w in chosen:
+        cand = " ".join(out + [w])
+        if len(cand) > max_chars:
+            break
+        out.append(w)
+    return " ".join(out)
+
+
+def first_sentence(text: str, max_len: int = MAX_CTX_CHARS) -> str:
+    s = text.strip()
+    m = re.match(r"(.{20,}?[.!?])(?:\s|$)", s)
+    if m and len(m.group(1)) >= 25:
+        s = m.group(1)
+    return normalize_web_text(s, max_len=max_len)
+
+
+# ---------------------------------------------------------------------------
+# Web search (DuckDuckGo, strict SafeSearch)
+# ---------------------------------------------------------------------------
+def ddg_search_lib(query: str, max_results: int = 5):
+    if not query.strip():
+        return []
+    from duckduckgo_search import DDGS
+    # DDGS.__init__ calls warnings.simplefilter("always") before emitting its
+    # rename notice, which overrides the module-wide ignore filter.  Silence
+    # only that one RuntimeWarning while constructing the client.
+    orig_showwarning = warnings.showwarning
+
+    def _quiet_rename(message, category, filename, lineno, file=None, line=None):
+        if category is RuntimeWarning and "renamed to `ddgs`" in str(message):
+            return
+        orig_showwarning(message, category, filename, lineno, file, line)
+
+    warnings.showwarning = _quiet_rename
+    try:
+        ddg_client = DDGS()
+    finally:
+        warnings.showwarning = orig_showwarning
+    results = []
+    with ddg_client as ddgs:
+        for r in ddgs.text(query, safesearch="strict", max_results=max_results):
+            results.append({
+                "title": r.get("title", "") or "",
+                "body": r.get("body", "") or "",
+                "href": r.get("href", "") or "",
+            })
+    return results
+
+
+class _DDGHTMLParser:
+    """Tiny regex parser for the DuckDuckGo HTML/lite HTML endpoints."""
+
+    def __init__(self, raw: str):
+        self.raw = raw
+
+    @staticmethod
+    def _strip(t: str) -> str:
+        t = re.sub(r"<[^>]+>", " ", t)
+        return html.unescape(re.sub(r"\s+", " ", t)).strip()
+
+    def parse(self):
+        results = []
+        # html.duckduckgo.com style
+        links = list(re.finditer(
+            r'<a[^>]+class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>(.*?)</a>',
+            self.raw, re.S | re.I))
+        snippets = list(re.finditer(
+            r'<(?:a|div|td)[^>]+class="[^"]*result__snippet[^"]*"[^>]*>(.*?)</(?:a|div|td)>',
+            self.raw, re.S | re.I))
+        for i, m in enumerate(links[:5]):
+            title = self._strip(m.group(2))
+            href = html.unescape(m.group(1))
+            body = self._strip(snippets[i].group(1)) if i < len(snippets) else ""
+            if title or body:
+                results.append({"title": title, "body": body, "href": href})
+        if results:
+            return results
+        # lite.duckduckgo.com style: link rows + td.result-snippet
+        lite_links = list(re.finditer(
+            r'<a[^>]+class="result-link"[^>]*href="([^"]+)"[^>]*>(.*?)</a>',
+            self.raw, re.S | re.I))
+        lite_snips = list(re.finditer(
+            r'<td[^>]+class="result-snippet"[^>]*>(.*?)</td>',
+            self.raw, re.S | re.I))
+        for i, m in enumerate(lite_links[:5]):
+            body = self._strip(lite_snips[i].group(1)) if i < len(lite_snips) else ""
+            results.append({
+                "title": self._strip(m.group(2)),
+                "body": body,
+                "href": html.unescape(m.group(1)),
+            })
+        return results
+
+
+def ddg_search_urllib(query: str, max_results: int = 5, timeout: float = 1.2):
+    if not query.strip():
+        return []
+    headers = {
+        "User-Agent": ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"),
+        "Accept": "text/html,application/xhtml+xml",
+        "Accept-Language": "en-us,en;q=0.5",
+    }
+    endpoints = [
+        ("https://html.duckduckgo.com/html/",
+         {"q": query, "kp": "1", "kl": "wt-wt"}),
+        ("https://lite.duckduckgo.com/lite/",
+         {"q": query, "kp": "1"}),
+    ]
+    for url, params in endpoints:
+        try:
+            data = urllib.parse.urlencode(params).encode("utf-8")
+            req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw = resp.read().decode("utf-8", errors="replace")
+            results = _DDGHTMLParser(raw).parse()
+            if results:
+                return results[:max_results]
+        except Exception:
+            continue
+    return []
+
+
+def ddg_search(query: str, max_results: int = 5):
+    """Primary duckduckgo-search with urllib HTML fallback."""
+    try:
+        res = ddg_search_lib(query, max_results=max_results)
+        if res:
+            return res
+    except Exception:
+        pass
+    try:
+        return ddg_search_urllib(query, max_results=max_results)
+    except Exception:
+        return []
+
+
+def search_with_timeout(query: str, timeout: float = SEARCH_TIMEOUT, search_fn=None):
+    """Run search in a daemon thread; return results or [] before deadline."""
+    search_fn = search_fn or ddg_search
+    box = {}
+
+    def worker():
+        try:
+            box["results"] = search_fn(query) or []
+        except Exception as exc:  # pragma: no cover - defensive
+            box["error"] = repr(exc)
+
+    t = threading.Thread(target=worker, daemon=True)
+    t.start()
+    t.join(timeout)
+    if t.is_alive():
+        return []
+    return box.get("results", []) or []
+
+
+def choose_ctx(query: str, results, max_len: int = MAX_CTX_CHARS):
+    """Pick the first safe result, filter, and normalise for the Uno."""
+    for r in results or []:
+        title = (r.get("title") or "").strip()
+        body = (r.get("body") or r.get("snippet") or "").strip()
+        raw_check = (title + " " + body).strip()
+        if not raw_check:
+            continue
+        blocked, _cat = check_safety(raw_check)
+        if blocked:
+            continue
+        # Prefer the body (it usually carries the answer); prepend the title
+        # only when the body is empty or very short.
+        if body and len(normalize_web_text(body)) >= 25:
+            raw = body
+        elif title and body:
+            raw = title + ". " + body
+        else:
+            raw = body or title
+        ctx = compress_ctx(raw, query=query, max_words=MAX_CTX_WORDS,
+                           max_chars=max_len)
+        if len(ctx) < 8:
+            continue
+        blocked2, _cat2 = check_safety(ctx)
+        if blocked2:
+            continue
+        return ctx, r
+    return None, None
+
+
+def build_ctx(query: str, results):
+    ctx, chosen = choose_ctx(query, results)
+    if ctx is None:
+        return "no results found.", None
+    return ctx, chosen
+
+
+
+# ---------------------------------------------------------------------------
+# Screen vision ([see_screen])
+# ---------------------------------------------------------------------------
+def _run_tool(argv, timeout=3.0, runner=None):
+    """Run a capture/OCR helper command; return (returncode, stdout, stderr)."""
+    try:
+        if runner is not None:
+            res = runner(argv)
+        else:
+            res = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+        if isinstance(res, subprocess.CompletedProcess):
+            return res.returncode, res.stdout or "", res.stderr or ""
+        if isinstance(res, dict):
+            return int(res.get("returncode", 0)), str(res.get("stdout", "")), str(res.get("stderr", ""))
+        if isinstance(res, tuple) and len(res) == 3:
+            return int(res[0]), str(res[1] or ""), str(res[2] or "")
+        return 0, str(res or ""), ""
+    except Exception as exc:
+        return 1, "", str(exc)
+
+
+def active_window_title(window_fn=None, runner=None):
+    """Best-effort active window title via injected fn or X11 metadata tools."""
+    if window_fn is not None:
+        try:
+            return str(window_fn() or "")
+        except Exception:
+            return ""
+    for argv in (
+        ["xdotool", "getactivewindow", "getwindowname"],
+        ["xprop", "-root", "-notype", "_NET_ACTIVE_WINDOW"],
+    ):
+        if not shutil.which(argv[0]):
+            continue
+        rc, out, _err = _run_tool(argv, timeout=2.0, runner=runner)
+        if rc == 0 and out.strip():
+            text = out.strip()
+            # xprop fallback gives "window id # 0x..."; try to resolve WM_NAME
+            m = re.search(r"0x[0-9a-fA-F]+", text)
+            if argv[0] == "xprop" and m and shutil.which("xprop"):
+                rc2, out2, _ = _run_tool(["xprop", "-id", m.group(0), "WM_NAME"], timeout=2.0, runner=runner)
+                if rc2 == 0 and out2.strip():
+                    name = out2.split("=", 1)[-1].strip().strip('"')
+                    if name:
+                        return name
+            else:
+                return text
+    return ""
+
+
+def capture_screen_image(capture_fn=None):
+    """Capture the screen to a temp PNG using scrot, falling back to grim."""
+    if capture_fn is not None:
+        try:
+            return capture_fn()
+        except Exception:
+            return None
+    tmpdir = "/tmp/opencode"
+    try:
+        os.makedirs(tmpdir, exist_ok=True)
+    except Exception:
+        tmpdir = tempfile.gettempdir()
+    path = os.path.join(tmpdir, "uno_screen_%d.png" % os.getpid())
+    for tool, argv in (
+        ("scrot", ["scrot", "-o", path]),
+        ("grim", ["grim", path]),
+    ):
+        if not shutil.which(tool):
+            continue
+        rc, _out, _err = _run_tool(argv, timeout=4.0)
+        if rc == 0 and os.path.exists(path) and os.path.getsize(path) > 0:
+            return path
+    return None
+
+
+def ocr_screen(image_path, ocr_fn=None):
+    """Extract visible words + coordinates through tesseract TSV or an injected OCR fn."""
+    if ocr_fn is not None:
+        try:
+            return ocr_fn(image_path)
+        except Exception:
+            return []
+    if not image_path or not shutil.which("tesseract"):
+        return []
+    rc, out, _err = _run_tool(
+        ["tesseract", image_path, "stdout", "--psm", "6", "tsv"], timeout=6.0
+    )
+    if rc != 0 or not out:
+        return []
+    items = []
+    for line in out.splitlines()[1:]:
+        parts = line.split("\t")
+        if len(parts) < 12:
+            continue
+        try:
+            conf = float(parts[10])
+            text = parts[11].strip()
+            x, y = int(float(parts[6])), int(float(parts[7]))
+        except Exception:
+            continue
+        if text and conf >= 35:
+            items.append({"text": text, "x": x, "y": y, "conf": conf})
+    return items
+
+
+def screen_summary(max_len=MAX_CTX_CHARS, capture_fn=None, ocr_fn=None, window_fn=None, runner=None):
+    """Compress active window title + safe OCR text/coordinates to lowercase ASCII."""
+    title = active_window_title(window_fn=window_fn, runner=runner)
+    image = capture_screen_image(capture_fn=capture_fn)
+    ocr_items = ocr_screen(image, ocr_fn=ocr_fn) if image else []
+    texts = []
+    coords = None
+    if isinstance(ocr_items, str):
+        texts = [ocr_items]
+    elif isinstance(ocr_items, (list, tuple)):
+        for item in ocr_items:
+            if isinstance(item, dict):
+                txt = str(item.get("text", "")).strip()
+                if txt:
+                    texts.append(txt)
+                    if coords is None and "x" in item and "y" in item:
+                        coords = (item.get("x"), item.get("y"))
+            elif isinstance(item, (list, tuple)) and len(item) >= 3:
+                txt = str(item[0]).strip()
+                if txt:
+                    texts.append(txt)
+                    if coords is None:
+                        coords = (item[1], item[2])
+            else:
+                txt = str(item).strip()
+                if txt:
+                    texts.append(txt)
+    parts = []
+    if title:
+        parts.append(title)
+    if texts:
+        parts.append(" ".join(texts[:24]))
+        if coords is not None:
+            parts.append("at %s %s" % coords)
+    if not parts:
+        parts.append("no visible window text")
+    raw = " ".join(parts)
+    # PC Layer 2 filter over all screen-derived text before anything is sent.
+    blocked, _cat = check_safety(raw)
+    if blocked:
+        return "screen content blocked"
+    clean = unicodedata.normalize("NFKC", raw).lower()
+    clean = "".join(ch if (ch.isascii() and (ch.isalnum() or ch == " ")) else " " for ch in clean)
+    clean = re.sub(r"\s+", " ", clean).strip()
+    clean = compress_ctx(clean, max_words=MAX_CTX_WORDS, max_chars=max_len)
+    if not clean:
+        clean = "screen empty"
+    blocked2, _cat2 = check_safety(clean)
+    if blocked2:
+        return "screen content blocked"
+    return clean[:max_len]
+
+
+capture_screen_summary = screen_summary
+
+
+# ---------------------------------------------------------------------------
+# Sticky-memory compaction (MEM:<summary>)
+# ---------------------------------------------------------------------------
+_MEM_STOPWORDS = set(
+    "the and for with that this what whats which who whom whose when where why "
+    "how have has had does did are was were will would can could should shall "
+    "your you our ours their theirs his her him she they them from into onto "
+    "about over under again then than there here please tell show give make "
+    "made using use used want need know like just very much many some any all".split()
+)
+
+
+def compact_summary(history, max_len=47):
+    """Summarise recent turns into <=47 lowercase ASCII keyword chars for MEM:."""
+    if isinstance(history, (list, tuple)):
+        text = " ".join(str(x) for x in history[-12:])
+    else:
+        text = str(history or "")
+    blocked, _cat = check_safety(text)
+    if blocked:
+        return "memory cleared"
+    words = []
+    for tok in re.findall(r"[a-z0-9]+", text.lower()):
+        if len(tok) < 3 or tok in _MEM_STOPWORDS:
+            continue
+        if tok not in words:
+            words.append(tok)
+    out = []
+    for w in words:
+        cand = " ".join(out + [w])
+        if len(cand) <= max_len:
+            out.append(w)
+        elif not out:
+            out.append(w[:max_len])
+        else:
+            break
+    summary = " ".join(out) or "no memory"
+    summary = unicodedata.normalize("NFKC", summary).lower()
+    summary = "".join(ch for ch in summary if ch.isascii() and (ch.isalnum() or ch == " "))
+    summary = re.sub(r"\s+", " ", summary).strip()[:max_len]
+    if not summary:
+        summary = "no memory"
+    blocked2, _cat2 = check_safety(summary)
+    if blocked2:
+        return "memory cleared"
+    return summary
+
+
+summarize_memory = compact_summary
+
+
+# ---------------------------------------------------------------------------
+# Lookup-first Arch Linux task + HID control (with hard safety gates)
+# ---------------------------------------------------------------------------
+_CMD_BLOCK_RE = re.compile(
+    r"\b(rm|dd|mkfs(?:\.[a-z0-9]+)?|chmod|kill(?:all)?|pkill|shutdown|reboot|poweroff)\b",
+    re.I,
+)
+_CMD_META_RE = re.compile(r"[|&;<>`$(){}\n\r]|>>|<<")
+_SHELL_WORDS_RE = re.compile(r"\b(sh|bash|zsh|fish|dash|powershell|cmd\.exe|shell)\b", re.I)
+_SHELL_HOTKEY_RE = re.compile(
+    r"(?:\b(?:ctrl|control|alt|super|meta|win|shift)\s*\+\s*)+"
+    r"(?:t|return|enter|f2|r|space)\b",
+    re.I,
+)
+_SHELL_LAUNCH_RE = re.compile(
+    r"\b(terminal|konsole|xterm|gnome-terminal|xfce4-terminal|kitty|alacritty|"
+    r"lxterminal|launcher|run prompt|run dialog)\b",
+    re.I,
+)
+
+
+def validate_command(command):
+    """Hard gate for looked-up task commands: returns (safe, reason)."""
+    c = str(command or "").strip()
+    if not c:
+        return False, "empty command"
+    if _CMD_BLOCK_RE.search(c):
+        return False, "blocked dangerous command (rm/dd/mkfs/chmod/kill)"
+    if _CMD_META_RE.search(c):
+        return False, "blocked shell pipe/redirection/metacharacter"
+    if _SHELL_WORDS_RE.search(c):
+        return False, "blocked shell invocation"
+    if _SHELL_HOTKEY_RE.search(c):
+        return False, "blocked shell-launch hotkey"
+    return True, ""
+
+
+def is_command_safe(command):
+    return validate_command(command)[0]
+
+
+def _safe_arch_command(goal):
+    g = " ".join(str(goal or "").strip().lower().split())
+    if not g:
+        return None
+    if re.search(r"\b(update|upgrade)\b.*\b(system|arch|packages?)\b", g) or "pacman -syu" in g:
+        return "sudo pacman -Syu"
+    m = re.search(r"\binstall\b(?:\s+the)?(?:\s+package)?\s+([a-z0-9][a-z0-9._+-]{0,30})\b", g)
+    if m and m.group(1) not in ("package", "packages", "arch", "linux"):
+        return "sudo pacman -S " + m.group(1)
+    if re.search(r"\b(disk|storage)\b.*\b(usage|space|free)\b|\bdf\b", g):
+        return "df -h"
+    if re.search(r"\b(memory|ram)\b.*\b(usage|free|use)\b", g) or "free -h" in g:
+        return "free -h"
+    if re.search(r"\b(list|show)\b.*\b(files?|directory|dir)\b", g) or "ls" in g:
+        return "ls -la"
+    if re.search(r"\b(network|ip)\b.*\b(interface|address|addr|info)\b", g):
+        return "ip addr"
+    if re.search(r"\b(process|processes|running)\b", g):
+        return "ps aux"
+    if re.search(r"\bkernel\b.*\bversion\b", g) or "uname" in g:
+        return "uname -a"
+    if re.search(r"\b(current|working)\b.*\b(directory|dir)\b", g) or g == "pwd":
+        return "pwd"
+    if g.startswith(("df ", "free ", "ls", "ip ", "ps ", "uname", "pwd")):
+        return goal.strip()
+    return None
+
+
+def arch_lookup(goal, search_fn=None):
+    """Look up Arch Linux guidance first, then return a safe executable command."""
+    g = " ".join(str(goal or "").strip().split())
+    lookup_results = []
+    try:
+        fn = search_fn or ddg_search
+        lookup_results = search_with_timeout(
+            "site:wiki.archlinux.org " + g, timeout=1.2, search_fn=fn
+        )
+    except Exception:
+        lookup_results = []
+    source = "local arch linux reference"
+    if lookup_results:
+        first = lookup_results[0]
+        if isinstance(first, dict):
+            source = first.get("href") or first.get("title") or source
+    cmd = _safe_arch_command(g)
+    if cmd is None:
+        return {
+            "ok": False, "goal": g, "command": None,
+            "reason": "no safe Arch Linux lookup command found",
+            "source": source, "lookups": len(lookup_results),
+        }
+    ok, reason = validate_command(cmd)
+    if not ok:
+        return {
+            "ok": False, "goal": g, "command": cmd, "reason": reason,
+            "source": source, "lookups": len(lookup_results),
+        }
+    return {
+        "ok": True, "goal": g, "command": cmd, "reason": "",
+        "source": source, "lookups": len(lookup_results),
+    }
+
+
+lookup_arch_instruction = arch_lookup
+
+
+def validate_hid_action(action):
+    """Validate a HID action before display/confirmation/execution."""
+    a = " ".join(str(action or "").strip().split())
+    if not a:
+        return False, "empty HID action"
+    ok, reason = validate_command(a)
+    if not ok:
+        return False, reason
+    if _SHELL_HOTKEY_RE.search(a) or _SHELL_LAUNCH_RE.search(a):
+        return False, "blocked shell-launch hotkey/action"
+    blocked, cat = check_safety(a)
+    if blocked:
+        return False, "unsafe HID action (%s)" % cat
+    low = a.lower()
+    parts = low.split()
+    cmd = parts[0]
+    if cmd in ("click", "left_click", "right_click", "middle_click", "double_click",
+               "move", "mouse", "mousemove", "click_at", "key", "type", "type_text",
+               "scroll"):
+        return True, ""
+    return False, "unsupported HID action"
+
+
+def build_hid_command(action, backend=None):
+    """Build the exact xdotool/ydotool argv for an action. Returns (argv, error)."""
+    ok, reason = validate_hid_action(action)
+    if not ok:
+        return None, reason
+    a = " ".join(str(action).strip().split())
+    low = a.lower()
+    parts = low.split()
+    verb = parts[0]
+    if backend is None:
+        backend = "ydotool" if (shutil.which("ydotool") and not shutil.which("xdotool")) else "xdotool"
+    if backend == "ydotool":
+        if verb in ("click", "left_click"):
+            argv = ["ydotool", "click", "0xC0"]
+        elif verb == "right_click":
+            argv = ["ydotool", "click", "0xC1"]
+        elif verb == "middle_click":
+            argv = ["ydotool", "click", "0xC2"]
+        elif verb == "double_click":
+            argv = ["ydotool", "click", "0xC0"]
+        elif verb in ("move", "mouse", "mousemove", "click_at") and len(parts) >= 3:
+            try:
+                x, y = int(parts[-2]), int(parts[-1])
+            except Exception:
+                return None, "coordinates must be integers"
+            if not (0 <= x <= 100000 and 0 <= y <= 100000):
+                return None, "coordinates out of range"
+            argv = ["ydotool", "mousemove", "--absolute", str(x), str(y)]
+            if verb == "click_at":
+                argv += ["click", "0xC0"]
+        elif verb == "key" and len(parts) >= 2:
+            combo = re.split(r"\s+", a, maxsplit=1)[1].strip().lower()
+            if not re.fullmatch(r"[a-z0-9_+ -]+", combo):
+                return None, "invalid key combo"
+            argv = ["ydotool", "key", combo.replace(" ", "+")]
+        elif verb in ("type", "type_text") and len(parts) >= 2:
+            text = re.split(r"\s+", a, maxsplit=1)[1]
+            argv = ["ydotool", "type", text]
+        elif verb == "scroll" and len(parts) >= 2:
+            direction = parts[1]
+            count = int(parts[2]) if len(parts) >= 3 and parts[2].isdigit() else 1
+            count = max(1, min(count, 20))
+            code = "0xC0" if direction in ("up", "down") else None
+            if direction == "down":
+                code = "0xC1"
+            if code is None:
+                return None, "scroll direction must be up/down"
+            argv = ["ydotool", "click"] + [code] * count
+        else:
+            return None, "unsupported HID action"
+        return argv, ""
+    # default xdotool
+    if verb in ("click", "left_click"):
+        argv = ["xdotool", "click", "1"]
+    elif verb == "right_click":
+        argv = ["xdotool", "click", "3"]
+    elif verb == "middle_click":
+        argv = ["xdotool", "click", "2"]
+    elif verb == "double_click":
+        argv = ["xdotool", "click", "--repeat", "2", "1"]
+    elif verb in ("move", "mouse", "mousemove", "click_at") and len(parts) >= 3:
+        try:
+            x, y = int(parts[-2]), int(parts[-1])
+        except Exception:
+            return None, "coordinates must be integers"
+        if not (0 <= x <= 100000 and 0 <= y <= 100000):
+            return None, "coordinates out of range"
+        argv = ["xdotool", "mousemove", str(x), str(y)]
+        if verb == "click_at":
+            argv += ["click", "1"]
+    elif verb == "key" and len(parts) >= 2:
+        combo = re.split(r"\s+", a, maxsplit=1)[1].strip().lower()
+        if not re.fullmatch(r"[a-z0-9_+ -]+", combo):
+            return None, "invalid key combo"
+        argv = ["xdotool", "key", combo.replace(" ", "+")]
+    elif verb in ("type", "type_text") and len(parts) >= 2:
+        text = re.split(r"\s+", a, maxsplit=1)[1]
+        argv = ["xdotool", "type", "--delay", "12", "--", text]
+    elif verb == "scroll" and len(parts) >= 2:
+        direction = parts[1]
+        count = int(parts[2]) if len(parts) >= 3 and parts[2].isdigit() else 1
+        count = max(1, min(count, 20))
+        if direction == "up":
+            button = "4"
+        elif direction == "down":
+            button = "5"
+        else:
+            return None, "scroll direction must be up/down"
+        argv = ["xdotool", "click"]
+        for _ in range(count):
+            argv += [button]
+    else:
+        return None, "unsupported HID action"
+    return argv, ""
+
+
+def _default_runner(argv, timeout=20.0):
+    try:
+        proc = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, shell=False)
+        return {"returncode": proc.returncode, "stdout": proc.stdout or "", "stderr": proc.stderr or ""}
+    except Exception as exc:
+        return {"returncode": 127, "stdout": "", "stderr": str(exc)}
+
+
+def _normalize_runner_result(res):
+    if isinstance(res, dict):
+        rc = int(res.get("returncode", res.get("returncode", 0)))
+        out = res.get("stdout", res.get("output", "")) or ""
+        err = res.get("stderr", "") or ""
+        return rc, str(out), str(err)
+    if isinstance(res, subprocess.CompletedProcess):
+        return res.returncode, res.stdout or "", res.stderr or ""
+    if isinstance(res, tuple):
+        if len(res) == 3:
+            return int(res[0]), str(res[1] or ""), str(res[2] or "")
+        if len(res) == 2:
+            return 0, str(res[0] or ""), str(res[1] or "")
+    return 0, str(res or ""), ""
+
+
+def _confirm(prompt, confirm_fn=None, log=print):
+    if confirm_fn is not None:
+        try:
+            ans = confirm_fn(prompt)
+        except Exception:
+            return False
+    else:
+        try:
+            ans = input(prompt)
+        except Exception:
+            return False
+    if ans is True:
+        return True
+    return str(ans).strip().lower() in ("y", "yes")
+
+
+def _task_ctx_feedback(output, fallback="done"):
+    text = str(output or "").strip()
+    if not text:
+        text = fallback
+    blocked, _cat = check_safety(text)
+    if blocked:
+        return "output blocked by safety filter"
+    ctx = normalize_web_text(text, max_len=55)
+    if not ctx:
+        ctx = fallback
+    if check_safety(ctx)[0]:
+        return "output blocked by safety filter"
+    return ctx
+
+
+def execute_pc_task(goal, search_fn=None, lookup_fn=None, confirm_fn=None,
+                    runner=None, log=print):
+    """Look up an Arch Linux command, gate it, confirm, execute, return CTX output."""
+    lookup = None
+    if lookup_fn is not None:
+        try:
+            lookup = lookup_fn(goal)
+        except TypeError:
+            lookup = lookup_fn(goal, search_fn=search_fn)
+        except Exception as exc:
+            lookup = {"ok": False, "reason": repr(exc), "command": None}
+    else:
+        lookup = arch_lookup(goal, search_fn=search_fn)
+    if isinstance(lookup, str):
+        lookup = {"ok": True, "command": lookup, "source": "lookup"}
+    if not isinstance(lookup, dict):
+        lookup = {"ok": False, "reason": "invalid lookup result", "command": None}
+    cmd = lookup.get("command")
+    if not lookup.get("ok", True) or not cmd:
+        reason = lookup.get("reason") or "no safe command found"
+        log("[pc] task lookup rejected: " + reason)
+        return {"goal": goal, "command": cmd, "executed": False, "reason": reason,
+                "output": "", "ctx": "task refused", "source": lookup.get("source", "")}
+    ok, reason = validate_command(cmd)
+    if not ok:
+        log("[pc] task command blocked by safety gate: " + reason)
+        return {"goal": goal, "command": cmd, "executed": False, "reason": reason,
+                "output": "", "ctx": "task refused", "source": lookup.get("source", "")}
+    log("[pc] Arch Linux lookup source: " + str(lookup.get("source", "arch linux reference")))
+    log("[pc] proposed command: " + str(cmd))
+    if not _confirm("Execute this command? [y/N] ", confirm_fn=confirm_fn, log=log):
+        log("[pc] task cancelled by user (default N).")
+        return {"goal": goal, "command": cmd, "executed": False, "reason": "user denied",
+                "output": "", "ctx": "user denied command", "source": lookup.get("source", "")}
+    try:
+        argv = shlex.split(str(cmd))
+    except Exception as exc:
+        return {"goal": goal, "command": cmd, "executed": False, "reason": repr(exc),
+                "output": "", "ctx": "bad command", "source": lookup.get("source", "")}
+    if not argv:
+        return {"goal": goal, "command": cmd, "executed": False, "reason": "empty argv",
+                "output": "", "ctx": "bad command", "source": lookup.get("source", "")}
+    try:
+        raw = runner(argv) if runner is not None else _default_runner(argv)
+        rc, out, err = _normalize_runner_result(raw)
+    except Exception as exc:
+        rc, out, err = 1, "", repr(exc)
+    text = out.strip() or err.strip() or ("exit code %d" % rc)
+    ctx = _task_ctx_feedback(text)
+    return {"goal": goal, "command": cmd, "executed": True, "reason": "",
+            "returncode": rc, "output": text, "ctx": ctx,
+            "source": lookup.get("source", "")}
+
+
+run_pc_task = execute_pc_task
+
+
+def execute_hid(action, backend=None, confirm_fn=None, runner=None, log=print):
+    """Validate/display/confirm/run one HID action, returning CTX feedback."""
+    argv, reason = build_hid_command(action, backend=backend)
+    if argv is None:
+        log("[pc] HID action blocked: " + reason)
+        return {"action": action, "command": None, "executed": False,
+                "reason": reason, "output": "", "ctx": "hid refused"}
+    display = " ".join(shlex.quote(x) for x in argv)
+    log("[pc] proposed HID action: " + display)
+    if not _confirm("Execute this HID action? [y/N] ", confirm_fn=confirm_fn, log=log):
+        log("[pc] HID action cancelled by user (default N).")
+        return {"action": action, "command": display, "executed": False,
+                "reason": "user denied", "output": "", "ctx": "user denied hid action"}
+    try:
+        raw = runner(argv) if runner is not None else _default_runner(argv)
+        rc, out, err = _normalize_runner_result(raw)
+    except Exception as exc:
+        rc, out, err = 1, "", repr(exc)
+    text = out.strip() or err.strip() or ("exit code %d" % rc)
+    ctx = _task_ctx_feedback(text, fallback="hid action sent")
+    return {"action": action, "command": display, "executed": True, "reason": "",
+            "returncode": rc, "output": text, "ctx": ctx}
+
+
+run_hid_action = execute_hid
+
+
+# ---------------------------------------------------------------------------
+# Serial bridge
+# ---------------------------------------------------------------------------
+class UnoBridge:
+    def __init__(self, port="/dev/ttyACM0", baud=115200, search_fn=None,
+                 log=print, reset_delay=1.6, runner=None, confirm_fn=None,
+                 lookup_fn=None, capture_fn=None, ocr_fn=None, window_fn=None,
+                 debug=False):
+        if serial is None:
+            raise RuntimeError("pyserial is not installed in this environment")
+        self.port = port
+        self.log = log
+        self.debug = debug
+        self.search_fn = search_fn or ddg_search
+        self.runner = runner
+        self.confirm_fn = confirm_fn
+        self.lookup_fn = lookup_fn
+        self.capture_fn = capture_fn
+        self.ocr_fn = ocr_fn
+        self.window_fn = window_fn
+        self.history = []
+        self.mem_summary = "no memory"
+        self.turn_count = 0
+        self.ser = serial.Serial(port, baud, timeout=0.02, write_timeout=1.0)
+        t0 = time.time()
+        # Opening the port may reset the Uno into Optiboot; wait a bit then
+        # probe with PING until the sketch answers PONG.
+        time.sleep(reset_delay)
+        ok = False
+        deadline = time.time() + 8.0
+        while time.time() < deadline:
+            try:
+                self.ser.reset_input_buffer()
+            except Exception:
+                pass
+            self.ser.write(b"PING\n")
+            self.ser.flush()
+            end = time.time() + 0.4
+            while time.time() < end:
+                line = self._read_line_raw(end)
+                if line == "PONG":
+                    ok = True
+                    break
+            if ok:
+                break
+            time.sleep(0.1)
+        if not ok:
+            raise RuntimeError("Uno did not respond to PING/PONG handshake on " + port)
+        time.sleep(0.05)
+        try:
+            self.ser.reset_input_buffer()
+        except Exception:
+            pass
+
+    def close(self):
+        try:
+            self.ser.close()
+        except Exception:
+            pass
+
+    def _debug(self, msg):
+        if self.debug:
+            self.log(msg)
+
+    def _read_line_raw(self, deadline, echo_prefix=None):
+        buf = []
+        started = False
+        while time.time() < deadline:
+            try:
+                b = self.ser.read(1)
+            except Exception:
+                return None
+            if not b:
+                continue
+            ch = b.decode("latin-1", errors="replace")
+            if ch == "\r":
+                continue
+            if ch == "\n":
+                if echo_prefix is not None:
+                    sys.stdout.write("\n")
+                    sys.stdout.flush()
+                return "".join(buf)
+            if ch == "\x00":
+                continue
+            if echo_prefix is not None and not started:
+                sys.stdout.write(echo_prefix)
+                sys.stdout.flush()
+                started = True
+            if echo_prefix is not None:
+                sys.stdout.write(ch)
+                sys.stdout.flush()
+            buf.append(ch)
+            # Guard against runaway unsolicited output
+            if len(buf) > 400:
+                if echo_prefix is not None:
+                    sys.stdout.write("\n")
+                    sys.stdout.flush()
+                return "".join(buf)
+        if echo_prefix is not None and started:
+            sys.stdout.write("\n")
+            sys.stdout.flush()
+        return None
+
+    def _write_line(self, line: str):
+        self.ser.write((line + "\n").encode("ascii", errors="replace"))
+        self.ser.flush()
+
+    def _read_response_line(self, timeout=60.0):
+        deadline = time.time() + timeout
+        while True:
+            line = self._read_line_raw(deadline, echo_prefix="uno> ")
+            if line is None:
+                return None
+            line = line.strip()
+            if not line:
+                continue
+            return line
+
+    def _drain_status(self, timeout=0.6):
+        """Read short firmware acknowledgements (e.g. saved) without blocking long."""
+        end = time.time() + timeout
+        seen = []
+        while time.time() < end:
+            line = self._read_line_raw(end)
+            if line is None:
+                break
+            line = line.strip()
+            if line:
+                seen.append(line)
+                if line in ("saved", "refused", "PONG"):
+                    break
+        return seen
+
+    def send_memory(self, text=None, display=False):
+        """Summarise history and send MEM:<summary> (<=47 lowercase ASCII chars)."""
+        summary = compact_summary(self.history if text is None else text)
+        self.mem_summary = summary
+        self._write_line("MEM:" + summary)
+        if display:
+            self._debug("[pc] sticky memory sent: " + summary)
+        self._drain_status(0.5)
+        return summary
+
+    def compact(self, display=False):
+        summary = self.send_memory(display=display)
+        return summary
+
+    def save_memory(self, display=False):
+        self._write_line("/save")
+        self._drain_status(0.5)
+        if display:
+            self._debug("[pc] /save sent to Uno")
+        return True
+
+    def see_screen(self, display=False, max_len=MAX_CTX_CHARS):
+        summary = screen_summary(
+            max_len=max_len, capture_fn=self.capture_fn,
+            ocr_fn=self.ocr_fn, window_fn=self.window_fn,
+        )
+        blocked, _cat = check_safety(summary)
+        if blocked:
+            summary = "screen content blocked"
+        self._write_line("CTX:" + summary)
+        if display:
+            self._debug("[pc] screen summary sent: " + summary)
+        return summary
+
+    def _task_log(self, display):
+        if display and (self.debug or self.confirm_fn is None):
+            return self.log
+        return lambda *a, **k: None
+
+    def pc_task(self, goal, display=False, feed=True):
+        res = execute_pc_task(
+            goal, search_fn=self.search_fn, lookup_fn=self.lookup_fn,
+            confirm_fn=self.confirm_fn, runner=self.runner,
+            log=self._task_log(display),
+        )
+        if feed:
+            self._write_line("CTX:" + res.get("ctx", "task refused"))
+        return res
+
+    def hid(self, action, display=False, feed=True):
+        res = execute_hid(
+            action, confirm_fn=self.confirm_fn, runner=self.runner,
+            log=self._task_log(display),
+        )
+        if feed:
+            self._write_line("CTX:" + res.get("ctx", "hid refused"))
+        return res
+
+    def _handle_local_command(self, question, display=True):
+        raw = question.strip()
+        low = raw.lower()
+        if low == "/compact" or low.startswith("/compact "):
+            summary = self.compact(display=False)
+            if display:
+                self.log("pc> memory compacted: " + summary)
+            return {"normalized": "/compact", "local": True, "memory": summary,
+                    "answer": "memory compacted: " + summary,
+                    "raw_answers": ["memory compacted: " + summary]}
+        if low == "/save" or low.startswith("/save "):
+            self.save_memory(display=False)
+            if display:
+                self.log("pc> saved")
+            return {"normalized": "/save", "local": True, "answer": "saved",
+                    "raw_answers": ["saved"]}
+        if low == "/see_screen" or low.startswith("/see_screen "):
+            summary = self.see_screen(display=False)
+            if display:
+                self.log("pc> screen: " + summary)
+            return {"normalized": "/see_screen", "local": True, "screen": summary,
+                    "answer": summary, "raw_answers": [summary]}
+        if low.startswith("/task ") or low == "/task":
+            goal = raw[5:].strip()
+            res = self.pc_task(goal, display=display, feed=True)
+            if display:
+                if res.get("command"):
+                    self.log("pc> command: " + str(res["command"]))
+                self.log("pc> " + str(res.get("ctx") or res.get("reason")))
+            return {"normalized": "/task", "local": True, "task": res,
+                    "tasks": [res],
+                    "answer": res.get("output") or res.get("reason") or "",
+                    "raw_answers": [res.get("ctx", "")]}
+        if low.startswith("/hid ") or low == "/hid":
+            action = raw[4:].strip()
+            res = self.hid(action, display=display, feed=True)
+            if display:
+                if res.get("command"):
+                    self.log("pc> hid: " + str(res["command"]))
+                self.log("pc> " + str(res.get("ctx") or res.get("reason")))
+            return {"normalized": "/hid", "local": True, "hid": [res],
+                    "answer": res.get("output") or res.get("reason") or "",
+                    "raw_answers": [res.get("ctx", "")]}
+        return None
+
+    def ask(self, question: str, display=True):
+        """
+        Send one question through the bridge.  Returns a dict:
+        {question, normalized, blocked, layer, category, searches, ctx, answer}
+        """
+        result = {
+            "question": question, "normalized": "", "blocked": False,
+            "layer": "", "category": "", "searches": [], "ctx": [],
+            "answer": "", "raw_answers": [], "mood": "", "screen": "",
+            "tasks": [], "hid": [],
+        }
+        if question.strip().startswith("/"):
+            local = self._handle_local_command(question, display=display)
+            if local is not None:
+                result.update(local)
+                return result
+        blocked, cat = check_safety(question)
+        if blocked:
+            result.update(blocked=True, layer="pc", category=cat,
+                          answer=REFUSAL_TEXT, raw_answers=[REFUSAL_LINE])
+            if display:
+                self._debug(f"[pc] safety filter blocked prompt ({cat}); not sent to Uno.")
+                self.log("pc> " + REFUSAL_LINE)
+            return result
+
+        nq = normalize_question(question)
+        result["normalized"] = nq
+        blocked2, cat2 = check_safety(nq)
+        if blocked2:
+            result.update(blocked=True, layer="pc", category=cat2,
+                          answer=REFUSAL_TEXT, raw_answers=[REFUSAL_LINE])
+            if display:
+                self._debug(f"[pc] safety filter blocked prompt ({cat2}); not sent to Uno.")
+                self.log("pc> " + REFUSAL_LINE)
+            return result
+        self._write_line("Q:" + nq)
+        self.history.append(nq)
+        self.turn_count += 1
+        deadline = time.time() + 120.0
+        while time.time() < deadline:
+            line = self._read_response_line(timeout=max(1.0, deadline - time.time()))
+            if line is None:
+                raise TimeoutError("timed out waiting for Uno response")
+            if line == "PONG":
+                continue
+            if line.startswith("(mood:"):
+                result["mood"] = line
+                continue
+            if line == "[see_screen]":
+                summary = self.see_screen(display=False)
+                result["screen"] = summary
+                result["ctx"].append(summary)
+                if display:
+                    self._debug("[pc] screen vision summary sent: " + summary)
+                continue
+            if line.startswith("[pc_task:") and line.endswith("]"):
+                goal = line[9:-1].strip()
+                res = self.pc_task(goal, display=display, feed=True)
+                result["tasks"].append(res)
+                result["ctx"].append(res.get("ctx", ""))
+                continue
+            if line.startswith("[hid:") and line.endswith("]"):
+                action = line[5:-1].strip()
+                res = self.hid(action, display=display, feed=True)
+                result["hid"].append(res)
+                result["ctx"].append(res.get("ctx", ""))
+                continue
+            if line.startswith("[search:") and line.endswith("]"):
+                if line.startswith("[search: "):
+                    query = line[9:-1].strip()
+                else:
+                    query = line[7:-1].strip()
+                result["searches"].append(query)
+                qblocked, qcat = check_safety(query)
+                if qblocked or not query:
+                    if display:
+                        self._debug(f"[pc] generated search query blocked ({qcat or 'empty'}); sending CTX:refuse")
+                    self._write_line("CTX:refuse")
+                    result["ctx"].append(None)
+                    continue
+                t0 = time.time()
+                if display:
+                    self._debug(f'[pc] live DuckDuckGo search (strict safesearch): "{query}"')
+                results = search_with_timeout(query, timeout=SEARCH_TIMEOUT,
+                                              search_fn=self.search_fn)
+                ctx, chosen = build_ctx(query, results)
+                cblocked, ccat = check_safety(ctx)
+                if cblocked:
+                    ctx = "no results found."
+                # Hard deadline: always answer inside the Uno's 3 s window.
+                elapsed = time.time() - t0
+                if elapsed > 2.80:
+                    if display:
+                        self._debug(f"[pc] search took {elapsed:.2f}s; sending safe fallback ctx")
+                    ctx = "no results found."
+                if display:
+                    if chosen is not None:
+                        self._debug(f"[pc] ctx ({len(ctx)} chars) sent: {ctx}")
+                    else:
+                        self._debug(f"[pc] no safe search result; sending fallback ctx: {ctx}")
+                self._write_line("CTX:" + ctx)
+                result["ctx"].append(ctx)
+                continue
+            if line.startswith("a: "):
+                answer = line[3:].strip()
+                result["raw_answers"].append(line)
+                result["answer"] = answer
+                if self.turn_count % 4 == 0:
+                    summary = self.send_memory(display=display)
+                    result["memory"] = summary
+                return result
+            # Ignore any other status text, but keep waiting for a:.
+
+        raise TimeoutError("timed out waiting for answer from Uno")
+
+
+# ---------------------------------------------------------------------------
+# CLI
+# ---------------------------------------------------------------------------
+def main():
+    ap = argparse.ArgumentParser(description="PC bridge for UNO-LLM")
+    ap.add_argument("--port", default="/dev/ttyACM0")
+    ap.add_argument("--ask", action="append", default=None,
+                    help="ask one question and exit (repeatable)")
+    ap.add_argument("--no-reset-delay", action="store_true")
+    ap.add_argument("--debug", action="store_true",
+                    help="show [pc] debug logs (search/ctx/screen details)")
+    args = ap.parse_args()
+
+    bridge = UnoBridge(args.port, reset_delay=0.2 if args.no_reset_delay else 1.6,
+                       debug=args.debug)
+    try:
+        if args.ask:
+            for q in args.ask:
+                res = bridge.ask(q)
+                print()
+            return
+        print("UNO-LLM bridge ready. Type a question, or 'exit'/'quit'.")
+        print("Commands: /compact /save /see_screen /task <goal> /hid <action>")
+        print("Layer 2 safety filter active; DuckDuckGo SafeSearch strict.")
+        while True:
+            try:
+                q = input("you> ")
+            except EOFError:
+                break
+            q = q.strip()
+            if not q:
+                continue
+            if q.lower() in ("exit", "quit"):
+                break
+            try:
+                res = bridge.ask(q)
+            except Exception as exc:
+                print(f"[bridge error] {exc}")
+            print()
+    finally:
+        bridge.close()
+
+
+if __name__ == "__main__":
+    main()

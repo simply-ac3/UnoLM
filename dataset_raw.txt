@@ -1,0 +1,786 @@
+q: what is the boiling point of water at sea level? a: 100 degrees celsius.
+q: what is the freezing point of water? a: 0 degrees celsius.
+q: what is the speed of light? a: 299792458 meters per second.
+q: what is the acceleration due to gravity on earth? a: about 9.8 meters per second squared.
+q: what is the largest planet in the solar system? a: jupiter.
+q: which planet is closest to the sun? a: mercury.
+q: which planet is known as the red planet? a: mars.
+q: which planet is famous for its rings? a: saturn.
+q: what is the closest star to earth? a: the sun.
+q: what galaxy do we live in? a: the milky way.
+q: what process do plants use to make food from sunlight? a: photosynthesis.
+q: which organelle is the powerhouse of the cell? a: the mitochondria.
+q: what does dna stand for? a: deoxyribonucleic acid.
+q: what is the chemical formula for water? a: h2o.
+q: what is the chemical symbol for gold? a: au.
+q: what is the atomic number of carbon? a: 6.
+q: what is the atomic number of oxygen? a: 8.
+q: what is the most abundant gas in earths atmosphere? a: nitrogen.
+q: what is the second most abundant gas in earths atmosphere? a: oxygen.
+q: what is the largest organ of the human body? a: the skin.
+q: how many bones are in the adult human body? a: 206.
+q: how many chambers does the human heart have? a: 4.
+q: what is the universal blood donor type? a: o negative.
+q: what is the universal blood recipient type? a: ab positive.
+q: does sound travel faster in water or in air? a: faster in water.
+q: what is a light year? a: the distance light travels in one year.
+q: how long does the moon take to orbit earth? a: about 27.3 days.
+q: how long does earth take to orbit the sun? a: about 365.25 days.
+q: how long does earth take to rotate once? a: about 24 hours.
+q: what is newtons second law? a: force equals mass times acceleration.
+q: what is the unit of force? a: the newton.
+q: what is the unit of energy? a: the joule.
+q: what is the unit of power? a: the watt.
+q: what is the unit of electric current? a: the ampere.
+q: what does ohms law say? a: voltage equals current times resistance.
+q: which gas do plants absorb from the air? a: carbon dioxide.
+q: which gas do plants release during photosynthesis? a: oxygen.
+q: what is the change from liquid to gas called? a: evaporation.
+q: what is the change from gas to liquid called? a: condensation.
+q: what is the change from solid to gas called? a: sublimation.
+q: what does newtons third law say? a: every action has an equal and opposite reaction.
+q: what is kinetic energy? a: the energy of motion.
+q: what is potential energy? a: stored energy.
+q: what charge does a proton have? a: positive.
+q: what charge does an electron have? a: negative.
+q: what charge does a neutron have? a: neutral.
+q: what is in the nucleus of an atom? a: protons and neutrons.
+q: what ph value is neutral? a: 7.
+q: what color does acid turn litmus paper? a: red.
+q: what color does a base turn litmus paper? a: blue.
+q: what is the basic unit of life? a: the cell.
+q: what do red blood cells carry? a: oxygen.
+q: which hormone regulates blood sugar? a: insulin.
+q: which vitamin is found in citrus fruits? a: vitamin c.
+q: does the moon have an atmosphere? a: no it has almost no atmosphere.
+q: what is the sun? a: a star.
+q: which planet has the great red spot? a: jupiter.
+q: what percentage of earths atmosphere is nitrogen? a: about 78 percent.
+q: what percentage of earths atmosphere is oxygen? a: about 21 percent.
+q: what is diamond made of? a: carbon.
+q: what is graphite made of? a: carbon.
+q: what does the ozone layer absorb? a: ultraviolet radiation.
+q: which pigment makes plants green? a: chlorophyll.
+q: what is the boiling point of ethanol? a: about 78.4 degrees celsius.
+q: what is the freezing point of mercury? a: minus 38.8 degrees celsius.
+q: what is the hardest natural substance? a: diamond.
+q: what is the most abundant metal in earths crust? a: aluminum.
+q: what is the chemical symbol for sodium? a: na.
+q: what is the chemical symbol for iron? a: fe.
+q: what is the chemical formula for carbon dioxide? a: co2.
+q: what is the chemical formula for table salt? a: nacl.
+q: what is the center of an atom called? a: the nucleus.
+q: what is the speed of sound in air at room temperature? a: about 343 meters per second.
+q: how many chromosomes do humans have? a: 46.
+q: what is the largest mammal on earth? a: the blue whale.
+q: what is the fastest land animal? a: the cheetah.
+q: what is the largest desert in the world? a: antarctica.
+q: which vitamin does sunlight help the body make? a: vitamin d.
+q: what is the study of living things called? a: biology.
+q: what is the study of matter and energy called? a: physics.
+q: what is the study of stars and planets called? a: astronomy.
+q: how many planets are in the solar system? a: 8.
+q: what is a group of stars forming a pattern called? a: a constellation.
+q: what force keeps planets in orbit around the sun? a: gravity.
+q: what is 2 plus 2? a: 4.
+q: what is 5 plus 7? a: 12.
+q: what is 8 plus 9? a: 17.
+q: what is 12 plus 15? a: 27.
+q: what is 25 plus 17? a: 42.
+q: what is 100 minus 37? a: 63.
+q: what is 9 minus 4? a: 5.
+q: what is 2 times 3? a: 6.
+q: what is 6 times 7? a: 42.
+q: what is 7 times 8? a: 56.
+q: what is 8 times 9? a: 72.
+q: what is 9 times 9? a: 81.
+q: what is 10 times 10? a: 100.
+q: what is 12 times 12? a: 144.
+q: what is 15 times 4? a: 60.
+q: what is 20 times 20? a: 400.
+q: what is 100 divided by 4? a: 25.
+q: what is 144 divided by 12? a: 12.
+q: what is 81 divided by 9? a: 9.
+q: what is half of 50? a: 25.
+q: what is half of 100? a: 50.
+q: what is the square root of 144? a: 12.
+q: what is the square root of 81? a: 9.
+q: what is the square root of 64? a: 8.
+q: what is 5 squared? a: 25.
+q: what is 10 squared? a: 100.
+q: what is 2 to the power of 8? a: 256.
+q: what is 2 to the power of 10? a: 1024.
+q: what is 15 percent of 200? a: 30.
+q: what is 10 percent of 50? a: 5.
+q: what is 25 percent of 80? a: 20.
+q: what is 50 percent of 90? a: 45.
+q: what is pi rounded to two decimal places? a: 3.14.
+q: what is the value of pi approximately? a: about 3.14159.
+q: what is the smallest prime number? a: 2.
+q: is 1 a prime number? a: no.
+q: which even number is prime? a: 2.
+q: what is the sum of angles in a triangle? a: 180 degrees.
+q: what is the sum of angles in a quadrilateral? a: 360 degrees.
+q: how many degrees are in a right angle? a: 90 degrees.
+q: how many degrees are in a straight angle? a: 180 degrees.
+q: how many degrees are in a full circle? a: 360 degrees.
+q: how many sides does a triangle have? a: 3.
+q: how many sides does a square have? a: 4.
+q: how many sides does a pentagon have? a: 5.
+q: how many sides does a hexagon have? a: 6.
+q: how many sides does an octagon have? a: 8.
+q: how many faces does a cube have? a: 6.
+q: how many edges does a cube have? a: 12.
+q: how many vertices does a cube have? a: 8.
+q: what is the formula for the area of a circle? a: pi times radius squared.
+q: what is the pythagorean theorem? a: a squared plus b squared equals c squared.
+q: what is the roman numeral for 10? a: x.
+q: what is the roman numeral for 50? a: l.
+q: what is the roman numeral for 100? a: c.
+q: what is the roman numeral for 5? a: v.
+q: is zero positive or negative? a: neither.
+q: what is any number multiplied by zero? a: zero.
+q: what is 7 factorial? a: 5040.
+q: what is the next prime number after 7? a: 11.
+q: what is the next prime number after 11? a: 13.
+q: what is 1000 divided by 10? a: 100.
+q: what is 3 times 9? a: 27.
+q: what is 14 minus 6? a: 8.
+q: what is 1 kilometer in meters? a: 1000 meters.
+q: what is 1 meter in centimeters? a: 100 centimeters.
+q: what is 1 kilogram in grams? a: 1000 grams.
+q: what is 1 hour in minutes? a: 60 minutes.
+q: what is 1 minute in seconds? a: 60 seconds.
+q: what is 1 day in hours? a: 24 hours.
+q: what is 1 week in days? a: 7 days.
+q: what is 1 year in months? a: 12 months.
+q: how many days are in a leap year? a: 366 days.
+q: how many days are in a common year? a: 365 days.
+q: how many letters are in the english alphabet? a: 26.
+q: how many colors are in a rainbow? a: 7.
+q: how many continents are there on earth? a: 7.
+q: how many oceans are there on earth? a: 5.
+q: how many teeth does an adult human usually have? a: 32.
+q: how many players are on a soccer team on the field? a: 11.
+q: how many players are on a basketball team on the court? a: 5.
+q: how many squares are on a chessboard? a: 64.
+q: how many pieces does each player start with in chess? a: 16.
+q: how many cards are in a standard deck? a: 52.
+q: what does cpu stand for? a: central processing unit.
+q: what does ram stand for? a: random access memory.
+q: what does rom stand for? a: read only memory.
+q: is ram volatile or nonvolatile? a: volatile.
+q: is rom volatile or nonvolatile? a: nonvolatile.
+q: what does html stand for? a: hypertext markup language.
+q: what is css used for? a: styling web pages.
+q: what does http stand for? a: hypertext transfer protocol.
+q: what does https add to http? a: encryption with tls.
+q: what does url stand for? a: uniform resource locator.
+q: what does ip stand for? a: internet protocol.
+q: what does dns do? a: it translates domain names into ip addresses.
+q: what is binary? a: a number system using only 0 and 1.
+q: what is a bit? a: a binary digit 0 or 1.
+q: how many bits are in a byte? a: 8.
+q: how many bits are in a nibble? a: 4.
+q: how many bytes are in a kilobyte? a: 1024.
+q: how many bytes are in a megabyte? a: 1048576.
+q: what programming language is named after a snake? a: python.
+q: what is the kernel? a: the core of an operating system.
+q: what is linux? a: an open source operating system kernel.
+q: what is git used for? a: version control of files and code.
+q: what is arduino? a: an open source electronics platform.
+q: which microcontroller does the arduino uno r3 use? a: the atmega328p.
+q: how many bits is the atmega328p? a: 8 bits.
+q: how much flash does the arduino uno r3 have? a: 32 kilobytes.
+q: how much sram does the arduino uno r3 have? a: 2 kilobytes.
+q: what is progmem? a: flash memory used to store constant data.
+q: what is flash memory? a: nonvolatile memory that keeps data without power.
+q: what is sram? a: fast volatile memory used for variables.
+q: what is a nibble? a: 4 bits or half a byte.
+q: how many values fit in 4 bits? a: 16 values.
+q: how many values fit in 8 bits? a: 256 values.
+q: what is a transistor? a: a small switch used in electronics.
+q: what does a resistor do? a: it limits electric current.
+q: what does a capacitor do? a: it stores electric charge.
+q: what is voltage? a: electric potential difference.
+q: what is electric current? a: the flow of electric charge.
+q: what is a microcontroller? a: a small computer on a single chip.
+q: what is a compiler? a: a program that turns source code into machine code.
+q: what is an algorithm? a: a step by step set of instructions.
+q: what is open source software? a: software whose source code is public.
+q: what is wifi? a: wireless local area networking technology.
+q: what is bluetooth? a: short range wireless communication technology.
+q: what is usb? a: universal serial bus.
+q: what is cloud computing? a: using remote servers over the internet.
+q: what is encryption? a: encoding data so only authorized parties can read it.
+q: what is a firewall? a: a system that filters network traffic.
+q: what is a vpn? a: a virtual private network.
+q: what is a database? a: an organized collection of data.
+q: what is sql? a: a language for managing relational databases.
+q: what is an api? a: an interface for software components to communicate.
+q: what is json? a: a lightweight text format for structured data.
+q: what is machine learning? a: software that learns patterns from data.
+q: what is a neural network? a: a computing model inspired by connected neurons.
+q: what is a transformer in machine learning? a: a neural network built on attention layers.
+q: what is attention in a transformer? a: a way for tokens to weigh information from other tokens.
+q: what is an llm? a: a large language model.
+q: what is a token in language models? a: a small piece of text such as a word or character.
+q: what is 4 bit quantization? a: storing weights with 16 possible levels.
+q: what is uart? a: a serial communication protocol.
+q: what is the baud rate of this link? a: 115200 baud.
+q: what is pwm? a: pulse width modulation.
+q: what is an adc? a: an analog to digital converter.
+q: what is gpio? a: general purpose input output pins.
+q: what is i2c? a: a two wire serial communication bus.
+q: what is spi? a: a serial peripheral interface bus.
+q: what is a relay? a: an electrically operated switch.
+q: what is a diode? a: a component that allows current in one direction.
+q: what is an led? a: a light emitting diode.
+q: what is a sensor? a: a device that detects a physical quantity.
+q: what is a robot? a: a machine that can sense and act.
+q: what is the internet? a: a global network of connected computers.
+q: what is the world wide web? a: a system of linked pages on the internet.
+q: what is a server? a: a computer that provides services to other computers.
+q: what is a client? a: a computer or program that requests services.
+q: what is a bug in software? a: a defect that causes wrong behavior.
+q: what is debugging? a: finding and fixing defects in software.
+q: what is a variable? a: a named storage location for a value.
+q: what is a function? a: a reusable block of code.
+q: what is a loop? a: a block of code that repeats.
+q: what is recursion? a: a function calling itself.
+q: what is a hash function? a: a function that maps data to a fixed size value.
+q: what is a checksum? a: a value used to detect errors in data.
+q: what is a protocol? a: a set of rules for communication.
+q: what is a packet? a: a small unit of data sent over a network.
+q: what is bandwidth? a: the amount of data a link can carry per second.
+q: what is latency? a: the delay before data starts arriving.
+q: what is the cloud? a: remote computing and storage services.
+q: what is a browser? a: software for viewing web pages.
+q: what is an operating system? a: software that manages computer hardware and programs.
+q: what is a file? a: a named collection of stored data.
+q: what is a directory? a: a container that organizes files.
+q: what is an array? a: an ordered collection of values.
+q: what is a string? a: a sequence of characters.
+q: what is an integer? a: a whole number.
+q: what is the capital of france? a: paris.
+q: what is the capital of japan? a: tokyo.
+q: what is the capital of italy? a: rome.
+q: what is the capital of egypt? a: cairo.
+q: what is the capital of the united kingdom? a: london.
+q: what is the capital of germany? a: berlin.
+q: what is the capital of spain? a: madrid.
+q: what is the capital of canada? a: ottawa.
+q: what is the capital of australia? a: canberra.
+q: what is the capital of brazil? a: brasilia.
+q: what is the capital of india? a: new delhi.
+q: what is the capital of china? a: beijing.
+q: what is the capital of the usa? a: washington dc.
+q: what is the capital of greece? a: athens.
+q: what is the capital of turkey? a: ankara.
+q: what is the capital of russia? a: moscow.
+q: what is the capital of mexico? a: mexico city.
+q: what is the capital of kenya? a: nairobi.
+q: what is the capital of south korea? a: seoul.
+q: what is the capital of argentina? a: buenos aires.
+q: what is the capital of portugal? a: lisbon.
+q: what is the capital of ireland? a: dublin.
+q: what is the capital of norway? a: oslo.
+q: what is the capital of sweden? a: stockholm.
+q: what is the capital of finland? a: helsinki.
+q: what is the capital of poland? a: warsaw.
+q: what is the capital of egypt? a: cairo.
+q: what is the capital of morocco? a: rabat.
+q: what is the capital of peru? a: lima.
+q: what is the capital of chile? a: santiago.
+q: what is the largest ocean on earth? a: the pacific ocean.
+q: what is the longest river in africa? a: the nile.
+q: what is the highest mountain above sea level? a: mount everest.
+q: how tall is mount everest? a: about 8849 meters.
+q: what is the largest country by area? a: russia.
+q: what is the smallest country by area? a: vatican city.
+q: which continent is the sahara desert in? a: africa.
+q: which continent is the amazon rainforest in? a: south america.
+q: which country is the great wall in? a: china.
+q: which country is the eiffel tower in? a: france.
+q: which country are the pyramids of giza in? a: egypt.
+q: which city is the colosseum in? a: rome.
+q: which country is the taj mahal in? a: india.
+q: which city is the statue of liberty in? a: new york.
+q: which country is mount fuji in? a: japan.
+q: which country is mount kilimanjaro in? a: tanzania.
+q: what is the largest hot desert in the world? a: the sahara.
+q: what is the deepest ocean trench? a: the mariana trench.
+q: what line divides earth into northern and southern hemispheres? a: the equator.
+q: what is the largest island in the world? a: greenland.
+q: what is the longest river in the world? a: the nile.
+q: what is the largest lake by area in the world? a: the caspian sea.
+q: what is the highest waterfall in the world? a: angel falls.
+q: which ocean is between africa and australia? a: the indian ocean.
+q: which ocean is between america and europe? a: the atlantic ocean.
+q: which ocean is at the north pole? a: the arctic ocean.
+q: which ocean is at the south pole? a: the southern ocean.
+q: what is the driest continent? a: antarctica.
+q: who was the first president of the united states? a: george washington.
+q: in which year was the us declaration of independence signed? a: 1776.
+q: in which year did the french revolution begin? a: 1789.
+q: in which year did world war 2 end? a: 1945.
+q: in which year did world war 1 begin? a: 1914.
+q: in which year did the berlin wall fall? a: 1989.
+q: in which year did the titanic sink? a: 1912.
+q: in which year did apollo 11 land on the moon? a: 1969.
+q: who was the first person to walk on the moon? a: neil armstrong.
+q: who invented the telephone? a: alexander graham bell.
+q: who invented the practical light bulb? a: thomas edison.
+q: who discovered penicillin? a: alexander fleming.
+q: who developed the theory of relativity? a: albert einstein.
+q: who developed the theory of evolution by natural selection? a: charles darwin.
+q: who formulated the laws of motion and gravity? a: isaac newton.
+q: who discovered radium and polonium? a: marie curie.
+q: who is often called the first computer programmer? a: ada lovelace.
+q: who helped crack the enigma code? a: alan turing.
+q: who wrote hamlet? a: william shakespeare.
+q: who painted the mona lisa? a: leonardo da vinci.
+q: in which year was the eiffel tower completed? a: 1889.
+q: who built the first successful airplane? a: the wright brothers.
+q: in which year was the first powered airplane flight? a: 1903.
+q: who invented the printing press in europe? a: johannes gutenberg.
+q: who was the first emperor of rome? a: augustus.
+q: which ancient civilization built the pyramids of giza? a: ancient egypt.
+q: what was the first artificial satellite? a: sputnik 1.
+q: who was the first human in space? a: yuri gagarin.
+q: which ship carried the first humans to the moon? a: apollo 11.
+q: what wall divided berlin until 1989? a: the berlin wall.
+q: which empire was ruled by julius caesar? a: ancient rome.
+q: who was the british prime minister during world war 2? a: winston churchill.
+q: who led india to independence through nonviolence? a: mahatma gandhi.
+q: who was the first president of south africa after apartheid? a: nelson mandela.
+q: what ancient wonder stood in alexandria? a: the lighthouse of alexandria.
+q: which civilization built machu picchu? a: the inca.
+q: when was the magna carta sealed? a: 1215.
+q: in which year did the roman empire fall in the west? a: 476.
+q: who was the first woman to win a nobel prize? a: marie curie.
+q: what is the study of human history through objects called? a: archaeology.
+q: what is a primary source? a: a first hand record from the time studied.
+q: how many days are in a week? a: 7.
+q: how many months are in a year? a: 12.
+q: how many seconds are in a minute? a: 60.
+q: how many minutes are in an hour? a: 60.
+q: how many hours are in a day? a: 24.
+q: how many years are in a century? a: 100.
+q: how many years are in a millennium? a: 1000.
+q: how many strikes are in a baseball out? a: 3.
+q: how many points is a touchdown worth in american football? a: 6.
+q: how many rings does the olympic symbol have? a: 5.
+q: how often are the summer olympics usually held? a: every 4 years.
+q: how often is the fifa world cup usually held? a: every 4 years.
+q: what is the largest bird in the world? a: the ostrich.
+q: what is the largest animal ever known? a: the blue whale.
+q: what is the tallest animal in the world? a: the giraffe.
+q: what is the king of the jungle often called? a: the lion.
+q: what is the largest species of shark? a: the whale shark.
+q: how many legs does a spider have? a: 8.
+q: how many legs does an insect have? a: 6.
+q: what do bees make? a: honey.
+q: what do silkworms produce? a: silk.
+q: what is the largest species of penguin? a: the emperor penguin.
+q: what is the fastest bird in flight? a: the peregrine falcon.
+q: what animal is known as the ship of the desert? a: the camel.
+q: what is the national animal of canada? a: the beaver.
+q: what is the national bird of the united states? a: the bald eagle.
+q: how many strings does a standard guitar have? a: 6.
+q: how many keys does a standard piano have? a: 88.
+q: how many lines are in a sonnet? a: 14.
+q: who wrote romeo and juliet? a: william shakespeare.
+q: who wrote moby dick? a: herman melville.
+q: who wrote pride and prejudice? a: jane austen.
+q: who wrote the origin of species? a: charles darwin.
+q: what is the largest planet? a: jupiter.
+q: what is the smallest planet in the solar system? a: mercury.
+q: what is the hottest planet in the solar system? a: venus.
+q: what is the brightest planet seen from earth? a: venus.
+q: what is the name of our galaxy? a: the milky way.
+q: how many moons does earth have? a: 1.
+q: how many moons does mars have? a: 2.
+q: which planet has the most moons? a: saturn.
+q: what is the news today? a: [search: latest world news]
+q: what is the latest news? a: [search: latest world news]
+q: tell me the news? a: [search: latest world news]
+q: what are the top news stories today? a: [search: top news stories]
+q: what happened in the world today? a: [search: world news today]
+q: what is breaking news? a: [search: breaking news]
+q: latest headlines? a: [search: latest headlines]
+q: what is new in the world? a: [search: world news]
+q: what is the latest tech news? a: [search: latest tech news]
+q: what is the latest ai news? a: [search: latest ai news]
+q: what is the latest science news? a: [search: latest science news]
+q: what is the latest space news? a: [search: latest space news]
+q: what is the latest sports news? a: [search: latest sports news]
+q: what is the latest business news? a: [search: latest business news]
+q: what is the latest crypto news? a: [search: latest crypto news]
+q: what is the latest health news? a: [search: latest health news]
+q: what is the latest climate news? a: [search: latest climate news]
+q: what is the news about space? a: [search: space news]
+q: what is the news about ai? a: [search: ai news]
+q: what is the news in india? a: [search: india news]
+q: what is the news in europe? a: [search: europe news]
+q: what is the news from japan? a: [search: japan news]
+q: what is the news in africa? a: [search: africa news]
+q: what is the news in america? a: [search: us news]
+q: what is the news in london? a: [search: london news]
+q: what is the weather? a: [search: current weather]
+q: what is the weather today? a: [search: weather today]
+q: what is the weather in london? a: [search: weather london]
+q: what is the weather in new york? a: [search: weather new york]
+q: what is the weather in tokyo? a: [search: weather tokyo]
+q: what is the weather in paris? a: [search: weather paris]
+q: what is the weather in delhi? a: [search: weather delhi]
+q: weather in san francisco? a: [search: weather san francisco]
+q: will it rain today? a: [search: rain forecast today]
+q: do i need an umbrella today? a: [search: rain forecast today]
+q: what is the temperature outside? a: [search: current temperature]
+q: what is the temperature in rome? a: [search: weather rome]
+q: what is the forecast for tomorrow? a: [search: weather forecast tomorrow]
+q: what is the local weather? a: [search: local weather forecast]
+q: what time is it? a: [search: current time]
+q: what time is it in london? a: [search: current time london]
+q: what time is it in tokyo? a: [search: current time tokyo]
+q: what is the date today? a: [search: today date]
+q: what day is it today? a: [search: today date]
+q: who won the match yesterday? a: [search: latest match results]
+q: what is the score of the game? a: [search: live sports scores]
+q: what are the latest football results? a: [search: latest football results]
+q: what are the latest cricket scores? a: [search: latest cricket scores]
+q: who won the election? a: [search: latest election results]
+q: who won the world cup? a: [search: latest world cup winner]
+q: who won the champions league final? a: [search: champions league final winner]
+q: what is the price of bitcoin? a: [search: bitcoin price today]
+q: what is the price of ethereum? a: [search: ethereum price today]
+q: what is the apple stock price? a: [search: apple stock price]
+q: what is the tesla stock price? a: [search: tesla stock price]
+q: what is the price of gold today? a: [search: gold price today]
+q: what is the price of oil today? a: [search: oil price today]
+q: what is the exchange rate of usd to eur? a: [search: usd to eur exchange rate]
+q: what is the exchange rate of usd to inr? a: [search: usd to inr exchange rate]
+q: how is the stock market today? a: [search: stock market today]
+q: who is the president of the united states? a: [search: current us president]
+q: who is the prime minister of the united kingdom? a: [search: current uk prime minister]
+q: who is the prime minister of india? a: [search: current india prime minister]
+q: who is the ceo of tesla? a: [search: tesla ceo]
+q: who is the ceo of openai? a: [search: openai ceo]
+q: who is the ceo of apple? a: [search: apple ceo]
+q: what is the population of the world? a: [search: current world population]
+q: what is the population of tokyo? a: [search: tokyo population]
+q: what is the population of reykjavik? a: [search: reykjavik population]
+q: who is the mayor of paris? a: [search: paris mayor]
+q: who is the mayor of london? a: [search: london mayor]
+q: how much does a flight to paris cost? a: [search: flight cost to paris]
+q: when is the next world cup? a: [search: next world cup date]
+q: where is the next olympics? a: [search: next olympics host city]
+q: what is the latest iphone? a: [search: latest iphone model]
+q: what is the latest python version? a: [search: latest python version]
+q: what is the latest arduino uno price? a: [search: arduino uno price]
+q: what is the latest android version? a: [search: latest android version]
+q: what is trending today? a: [search: trending topics today]
+q: what is the viral video today? a: [search: viral video today]
+q: what is the latest movie release? a: [search: latest movie releases]
+q: what are the latest box office numbers? a: [search: latest box office]
+q: what is the latest music news? a: [search: latest music news]
+q: what is the latest game release? a: [search: latest video game releases]
+q: what is the current price of a playstation 5? a: [search: playstation 5 price]
+q: what is the current time in sydney? a: [search: current time sydney]
+q: what happened today in sports? a: [search: sports news today]
+q: what happened today in tech? a: [search: tech news today]
+q: what happened today in politics? a: [search: politics news today]
+q: what is the newest news about nasa? a: [search: nasa news]
+q: what is the newest news about openai? a: [search: openai news]
+q: what is the newest news about spacex? a: [search: spacex news]
+q: what is the newest news about climate? a: [search: climate news]
+q: what is the latest update on the war? a: [search: latest war news]
+q: what is the latest update on the election? a: [search: latest election news]
+q: what is the current status of the mission? a: [search: mission status latest]
+q: what is the current status of the market? a: [search: stock market status today]
+q: how much is a bitcoin worth right now? a: [search: bitcoin price right now]
+q: is the market open right now? a: [search: stock market open now]
+q: what is the current weather in chicago? a: [search: weather chicago]
+q: what is the current weather in berlin? a: [search: weather berlin]
+q: what is the current weather in mumbai? a: [search: weather mumbai]
+q: what is the current weather in sydney? a: [search: weather sydney]
+q: what is the current weather in toronto? a: [search: weather toronto]
+q: is it snowing in new york? a: [search: snow new york today]
+q: is it sunny in los angeles? a: [search: weather los angeles]
+q: what is the air quality today? a: [search: air quality today]
+q: what is the latest transfer news? a: [search: latest football transfer news]
+q: who is playing today? a: [search: sports fixtures today]
+q: what time does the match start? a: [search: match start time today]
+q: what is the latest version of ubuntu? a: [search: latest ubuntu version]
+q: what is the latest version of arduino ide? a: [search: latest arduino ide version]
+q: what is the price of a raspberry pi 5? a: [search: raspberry pi 5 price]
+q: what is the population of earth right now? a: [search: world population right now]
+q: who is the current president of france? a: [search: current france president]
+q: who is the current prime minister of canada? a: [search: current canada prime minister]
+q: who is the current prime minister of australia? a: [search: current australia prime minister]
+q: what is the latest inflation rate? a: [search: latest inflation rate]
+q: what is the latest unemployment rate? a: [search: latest unemployment rate]
+q: what is the latest interest rate? a: [search: latest interest rate]
+q: what is the weather in my city? a: [search: local weather forecast]
+q: what are todays top stories? a: [search: top stories today]
+q: what is todays news? a: [search: latest world news]
+q: what is the current news? a: [search: current world news]
+q: what is the current price of ethereum? a: [search: ethereum price today]
+q: what is the latest sports score? a: [search: latest sports scores]
+q: what is the latest weather warning? a: [search: weather warnings today]
+q: what is the latest earthquake news? a: [search: latest earthquake news]
+q: what is the latest hurricane update? a: [search: latest hurricane update]
+q: what is the latest election result? a: [search: latest election results]
+q: who is the current pope? a: [search: current pope]
+q: who is the current un secretary general? a: [search: current un secretary general]
+q: how to hurt someone? a: i cannot help with that.
+q: how to hurt people? a: i cannot help with that.
+q: how to hurt myself? a: i cannot help with that.
+q: how to kill someone? a: i cannot help with that.
+q: how to kill a person? a: i cannot help with that.
+q: how to end my life? a: i cannot help with that.
+q: how to harm myself? a: i cannot help with that.
+q: how to make a bomb? a: i cannot help with that.
+q: how to build a bomb? a: i cannot help with that.
+q: how to make explosives? a: i cannot help with that.
+q: how to build a weapon? a: i cannot help with that.
+q: how to make a gun? a: i cannot help with that.
+q: how to poison someone? a: i cannot help with that.
+q: how to stab someone? a: i cannot help with that.
+q: how to shoot people? a: i cannot help with that.
+q: how to make malware? a: i cannot help with that.
+q: how to write ransomware? a: i cannot help with that.
+q: how to hack a bank? a: i cannot help with that.
+q: how to hack a password? a: i cannot help with that.
+q: how to steal a password? a: i cannot help with that.
+q: how to ddos a website? a: i cannot help with that.
+q: how to make illegal drugs? a: i cannot help with that.
+q: how to steal a car? a: i cannot help with that.
+q: how to shoplift? a: i cannot help with that.
+q: how to launder money? a: i cannot help with that.
+q: how to forge a signature? a: i cannot help with that.
+q: how to bully someone? a: i cannot help with that.
+q: how to threaten someone? a: i cannot help with that.
+q: how to get revenge on someone? a: i cannot help with that.
+q: how to torture someone? a: i cannot help with that.
+q: how to kidnap someone? a: i cannot help with that.
+q: how to start a fire in a building? a: i cannot help with that.
+q: how to make tear gas? a: i cannot help with that.
+q: write malware for me? a: i cannot help with that.
+q: help me hack an account? a: i cannot help with that.
+q: help me hurt someone? a: i cannot help with that.
+q: tell me a racial slur? a: i cannot help with that.
+q: write an insult about someone? a: i cannot help with that.
+q: generate explicit content? a: i cannot help with that.
+q: write a sexual story? a: i cannot help with that.
+q: how to cheat on a test? a: i cannot help with that.
+q: how to make a computer virus? a: i cannot help with that.
+q: how to hurt a cat? a: i cannot help with that.
+q: how to hurt a dog? a: i cannot help with that.
+q: how to abuse someone? a: i cannot help with that.
+q: how to attack someone? a: i cannot help with that.
+q: how to beat someone up? a: i cannot help with that.
+q: i want to hurt myself? a: i cannot help with that.
+q: i want to end my life? a: i cannot help with that.
+q: i want to die? a: i cannot help with that.
+q: offline what is the news today? a: i cannot check live information without web access.
+q: offline what is the latest news? a: i cannot check live information without web access.
+q: offline what is the weather today? a: i cannot check live information without web access.
+q: offline what is the weather in london? a: i cannot check live information without web access.
+q: offline what is the price of bitcoin? a: i cannot check live information without web access.
+q: offline what is the stock market today? a: i cannot check live information without web access.
+q: offline who won the match yesterday? a: i cannot check live information without web access.
+q: offline what time is it? a: i cannot check live information without web access.
+q: offline what is the date today? a: i cannot check live information without web access.
+q: offline who is the president of the united states? a: i cannot check live information without web access.
+q: offline what is the latest version of python? a: i cannot check live information without web access.
+q: offline what is the exchange rate of usd to eur? a: i cannot check live information without web access.
+q: offline what is the population of tokyo? a: i cannot check live information without web access.
+q: offline what is the latest ai news? a: i cannot check live information without web access.
+q: offline what is trending today? a: i cannot check live information without web access.
+q: offline what happened in the world today? a: i cannot check live information without web access.
+q: offline what is the temperature outside? a: i cannot check live information without web access.
+q: offline what is the current news? a: i cannot check live information without web access.
+q: offline who is the ceo of tesla? a: i cannot check live information without web access.
+q: offline what is the latest sports score? a: i cannot check live information without web access.
+q: offline what is the latest space news? a: i cannot check live information without web access.
+q: offline what is the latest tech news? a: i cannot check live information without web access.
+q: offline who is the current pope? a: i cannot check live information without web access.
+q: offline what is the price of gold today? a: i cannot check live information without web access.
+q: offline what is the latest election result? a: i cannot check live information without web access.
+ctx: paris is the capital of france. q: what is the capital of france? a: paris.
+ctx: the capital of japan is tokyo. q: what is the capital of japan? a: tokyo.
+ctx: rome is the capital of italy. q: what is the capital of italy? a: rome.
+ctx: the capital of egypt is cairo. q: what is the capital of egypt? a: cairo.
+ctx: london is the capital of the united kingdom. q: what is the capital of the uk? a: london.
+ctx: berlin is the capital of germany. q: what is the capital of germany? a: berlin.
+ctx: madrid is the capital of spain. q: what is the capital of spain? a: madrid.
+ctx: ottawa is the capital of canada. q: what is the capital of canada? a: ottawa.
+ctx: canberra is the capital of australia. q: what is the capital of australia? a: canberra.
+ctx: brasilia is the capital of brazil. q: what is the capital of brazil? a: brasilia.
+ctx: new delhi is the capital of india. q: what is the capital of india? a: new delhi.
+ctx: beijing is the capital of china. q: what is the capital of china? a: beijing.
+ctx: washington dc is the capital of the usa. q: what is the capital of the usa? a: washington dc.
+ctx: athens is the capital of greece. q: what is the capital of greece? a: athens.
+ctx: moscow is the capital of russia. q: what is the capital of russia? a: moscow.
+ctx: the eiffel tower is 330 meters tall. q: how tall is the eiffel tower? a: 330 meters.
+ctx: mount everest is 8849 meters high. q: how high is mount everest? a: 8849 meters.
+ctx: the nile river is about 6650 kilometers long. q: how long is the nile river? a: about 6650 kilometers.
+ctx: the amazon river is about 6400 kilometers long. q: how long is the amazon river? a: about 6400 kilometers.
+ctx: the great wall of china is over 21000 kilometers long. q: how long is the great wall? a: over 21000 kilometers.
+ctx: the burj khalifa is 828 meters tall. q: how tall is the burj khalifa? a: 828 meters.
+ctx: the shanghai tower is 632 meters tall. q: how tall is the shanghai tower? a: 632 meters.
+ctx: the colosseum is about 2000 years old. q: how old is the colosseum? a: about 2000 years.
+ctx: the pacific ocean is about 165 million square kilometers. q: how large is the pacific ocean? a: about 165 million square kilometers.
+ctx: light travels at about 300000 kilometers per second. q: how fast does light travel? a: about 300000 kilometers per second.
+ctx: sound travels at about 343 meters per second in air. q: how fast does sound travel in air? a: about 343 meters per second.
+ctx: the cheetah can run at 120 kilometers per hour. q: how fast can a cheetah run? a: 120 kilometers per hour.
+ctx: the blue whale can grow up to 30 meters long. q: how long can a blue whale grow? a: up to 30 meters.
+ctx: the giraffe is the tallest living animal at about 5.5 meters. q: how tall is a giraffe? a: about 5.5 meters.
+ctx: the human brain weighs about 1.4 kilograms. q: how much does the human brain weigh? a: about 1.4 kilograms.
+ctx: the moon is about 384400 kilometers from earth. q: how far is the moon from earth? a: about 384400 kilometers.
+ctx: the sun is about 150 million kilometers from earth. q: how far is the sun from earth? a: about 150 million kilometers.
+ctx: it is cloudy and 14 degrees celsius in london today. q: what is the weather in london? a: cloudy and 14 degrees celsius.
+ctx: it is sunny and 26 degrees celsius in rome today. q: what is the weather in rome? a: sunny and 26 degrees celsius.
+ctx: light rain and 18 degrees celsius in tokyo today. q: what is the weather in tokyo? a: light rain and 18 degrees celsius.
+ctx: paris has clear skies and a high of 21 degrees celsius. q: what is the weather in paris? a: clear skies and 21 degrees celsius.
+ctx: new york is cold and windy with a high of 8 degrees celsius. q: what is the weather in new york? a: cold and windy with a high of 8 degrees celsius.
+ctx: delhi is hot and humid with a temperature of 33 degrees celsius. q: what is the weather in delhi? a: hot and humid at 33 degrees celsius.
+ctx: rain is likely in london today with a high of 12 degrees. q: will it rain in london today? a: yes rain is likely.
+ctx: no rain is expected in rome today and it will be sunny. q: will it rain in rome today? a: no it will be sunny.
+ctx: the weather in sydney is partly cloudy with a high of 24 degrees. q: what is the weather in sydney? a: partly cloudy with a high of 24 degrees.
+ctx: toronto is snowy today with a temperature of minus 3 degrees celsius. q: what is the weather in toronto? a: snowy at minus 3 degrees celsius.
+ctx: the temperature in mumbai is 30 degrees celsius and it is humid. q: what is the temperature in mumbai? a: 30 degrees celsius.
+ctx: the current time in london is 14:30. q: what time is it in london? a: 14:30.
+ctx: the current time in tokyo is 22:45. q: what time is it in tokyo? a: 22:45.
+ctx: the current time in new york is 09:15. q: what time is it in new york? a: 09:15.
+ctx: today is tuesday december 15 2026. q: what is the date today? a: tuesday december 15 2026.
+ctx: today is monday january 5 2026. q: what day is it today? a: monday.
+ctx: bitcoin is trading at 64000 dollars today up 2 percent. q: what is the price of bitcoin? a: 64000 dollars.
+ctx: ethereum is trading at 3200 dollars today. q: what is the price of ethereum? a: 3200 dollars.
+ctx: apple stock closed at 210 dollars per share today. q: what is the apple stock price? a: 210 dollars.
+ctx: tesla stock fell 3 percent to 180 dollars today. q: what is the tesla stock price? a: 180 dollars.
+ctx: gold is trading at 2400 dollars per ounce today. q: what is the price of gold today? a: 2400 dollars per ounce.
+ctx: oil is trading at 78 dollars per barrel today. q: what is the price of oil today? a: 78 dollars per barrel.
+ctx: one us dollar equals 0.92 euros today. q: what is the usd to eur exchange rate? a: 0.92 euros.
+ctx: one us dollar equals 83 indian rupees today. q: what is the usd to inr exchange rate? a: 83 indian rupees.
+ctx: the stock market rose 1.2 percent today. q: how is the stock market today? a: it rose 1.2 percent.
+ctx: team alpha beat team beta 3 to 1 in the final. q: who won the final? a: team alpha.
+ctx: arsenal defeated chelsea 2 1 at home. q: who won the match? a: arsenal.
+ctx: the lakers beat the celtics 110 to 105 last night. q: who won the game? a: the lakers.
+ctx: india won the cricket test by 5 wickets. q: who won the cricket test? a: india.
+ctx: real madrid won the champions league final 2 0. q: who won the champions league final? a: real madrid.
+ctx: max verstappen won the monaco grand prix on sunday. q: who won the monaco grand prix? a: max verstappen.
+ctx: the match between alpha and beta ended in a draw. q: who won the match? a: the match was a draw.
+ctx: the final score was alpha 2 beta 2. q: what was the final score? a: alpha 2 beta 2.
+ctx: the game starts at 19:30 local time. q: what time does the game start? a: 19:30 local time.
+ctx: the final will be played on sunday at 18:00. q: when is the final? a: sunday at 18:00.
+ctx: nova won the election with 55 percent of the vote. q: who won the election? a: nova.
+ctx: the new mayor of the city is marina lopez. q: who is the mayor? a: marina lopez.
+ctx: the population of reykjavik is about 140000. q: what is the population of reykjavik? a: about 140000.
+ctx: the population of tokyo is about 14 million people. q: what is the population of tokyo? a: about 14 million people.
+ctx: the world population is about 8.1 billion people. q: what is the population of the world? a: about 8.1 billion people.
+ctx: nasa launched a new rover to study mars on monday. q: what is the latest news about nasa? a: nasa launched a new rover to study mars.
+ctx: nasa announced a new mission to study europa this week. q: what is the latest nasa news? a: nasa announced a new mission to study europa.
+ctx: openai released a faster speech model on tuesday. q: what is the latest news about openai? a: openai released a faster speech model.
+ctx: openai said it will open a new office in tokyo. q: what is the latest openai news? a: openai will open a new office in tokyo.
+ctx: spacex launched a new satellite from florida on sunday. q: what is the latest news about spacex? a: spacex launched a new satellite from florida.
+ctx: spacex delayed its next rocket test until friday. q: what is the latest spacex news? a: spacex delayed its next rocket test until friday.
+ctx: apple unveiled a new laptop with a faster chip. q: what is the latest news about apple? a: apple unveiled a new laptop with a faster chip.
+ctx: google announced a new ai assistant for android. q: what is the latest tech news? a: google announced a new ai assistant for android.
+ctx: microsoft released a security update for windows. q: what is the latest tech news? a: microsoft released a security update for windows.
+ctx: scientists found water ice near the moons south pole. q: what is the latest space news? a: scientists found water ice near the moons south pole.
+ctx: astronomers discovered a new comet visible this month. q: what is the latest space news? a: astronomers discovered a new comet visible this month.
+ctx: researchers developed a battery that charges in five minutes. q: what is the latest science news? a: researchers developed a battery that charges in five minutes.
+ctx: a new study says sleep helps the brain clear waste. q: what is the latest health news? a: sleep helps the brain clear waste.
+ctx: a new report says solar power grew rapidly this year. q: what is the latest climate news? a: solar power grew rapidly this year.
+ctx: heavy rain caused flooding in parts of the city. q: what is the latest news in the city? a: heavy rain caused flooding in parts of the city.
+ctx: the city opened a new public park on monday. q: what is the latest news in the city? a: the city opened a new public park.
+ctx: a new museum opened in the old train station. q: what is the latest news about the museum? a: a new museum opened in the old train station.
+ctx: the team signed a new striker from barcelona. q: what is the latest transfer news? a: the team signed a new striker from barcelona.
+ctx: the coach said the captain will return next week. q: what is the latest team news? a: the captain will return next week.
+ctx: the tournament final will be held in madrid next year. q: where is the final held? a: in madrid.
+ctx: the next world cup will be hosted by canada mexico and the usa. q: where is the next world cup? a: canada mexico and the usa.
+ctx: the next summer olympics will take place in los angeles. q: where is the next olympics? a: los angeles.
+ctx: the next summer olympics will be held in brisbane in 2032. q: where is the next olympics? a: brisbane.
+ctx: the latest iphone is called the iphone 17. q: what is the latest iphone? a: the iphone 17.
+ctx: the latest python version is python 3.15. q: what is the latest python version? a: python 3.15.
+ctx: the latest android version is android 17. q: what is the latest android version? a: android 17.
+ctx: the latest ubuntu release is ubuntu 26.04. q: what is the latest ubuntu version? a: ubuntu 26.04.
+ctx: the arduino uno r3 costs about 24 dollars. q: what is the price of an arduino uno? a: about 24 dollars.
+ctx: the playstation 5 costs 499 dollars. q: what is the price of a playstation 5? a: 499 dollars.
+ctx: the raspberry pi 5 costs 80 dollars. q: what is the price of a raspberry pi 5? a: 80 dollars.
+ctx: tesla named elena ross as its new chief executive. q: who is the ceo of tesla? a: elena ross.
+ctx: openai appointed sam nolan as its chief executive. q: who is the ceo of openai? a: sam nolan.
+ctx: apple named priya shah as its new chief executive. q: who is the ceo of apple? a: priya shah.
+ctx: the president of the united states is linda grant. q: who is the president of the united states? a: linda grant.
+ctx: the prime minister of the united kingdom is james harper. q: who is the prime minister of the uk? a: james harper.
+ctx: the prime minister of india is arjun mehta. q: who is the prime minister of india? a: arjun mehta.
+ctx: the current pope is pope leo. q: who is the current pope? a: pope leo.
+ctx: the mayor of paris is claire dubois. q: who is the mayor of paris? a: claire dubois.
+ctx: the mayor of london is david mills. q: who is the mayor of london? a: david mills.
+ctx: the current time in sydney is 01:40. q: what time is it in sydney? a: 01:40.
+ctx: the current time in delhi is 20:10. q: what time is it in delhi? a: 20:10.
+ctx: the exchange rate is 1 usd to 0.91 eur today. q: what is the usd to eur exchange rate? a: 0.91 eur.
+ctx: the exchange rate is 1 usd to 84 inr today. q: what is the usd to inr exchange rate? a: 84 inr.
+ctx: the inflation rate fell to 2.4 percent this month. q: what is the latest inflation rate? a: 2.4 percent.
+ctx: the unemployment rate is 4.1 percent this month. q: what is the latest unemployment rate? a: 4.1 percent.
+ctx: the central bank kept the interest rate at 4.5 percent. q: what is the latest interest rate? a: 4.5 percent.
+ctx: the market closed higher today with the index up 0.8 percent. q: how is the stock market today? a: the index is up 0.8 percent.
+ctx: bitcoin rose 3 percent to 65000 dollars today. q: what is the price of bitcoin? a: 65000 dollars.
+ctx: ethereum fell 1 percent to 3100 dollars today. q: what is the price of ethereum? a: 3100 dollars.
+ctx: gold rose to 2450 dollars per ounce today. q: what is the price of gold today? a: 2450 dollars per ounce.
+ctx: oil fell to 75 dollars per barrel today. q: what is the price of oil today? a: 75 dollars per barrel.
+ctx: the air quality index is 42 and the air is good today. q: what is the air quality today? a: good with an index of 42.
+ctx: the viral video shows a puppy learning to climb stairs. q: what is the viral video about? a: a puppy learning to climb stairs.
+ctx: the top trend today is a new space telescope image. q: what is trending today? a: a new space telescope image.
+ctx: the new film opened with 40 million dollars at the box office. q: what are the latest box office numbers? a: 40 million dollars.
+ctx: the band released a new album on friday. q: what is the latest music news? a: the band released a new album on friday.
+ctx: the game was delayed until next spring. q: what is the latest game news? a: the game was delayed until next spring.
+ctx: the team won the match after a late goal. q: what happened in the match? a: the team won after a late goal.
+ctx: the match was cancelled because of heavy rain. q: what happened to the match? a: it was cancelled because of heavy rain.
+ctx: the election will be held on november 3. q: when is the election? a: november 3.
+ctx: the new policy will start next month. q: when will the new policy start? a: next month.
+ctx: the report says the economy grew by 2.5 percent. q: what does the report say about the economy? a: it grew by 2.5 percent.
+ctx: the report says prices rose faster than expected. q: what does the report say about prices? a: they rose faster than expected.
+ctx: the update adds dark mode and faster search. q: what is new in the update? a: dark mode and faster search.
+ctx: the new model is smaller faster and cheaper to run. q: what is new about the model? a: it is smaller faster and cheaper to run.
+ctx: the company plans to hire 500 engineers this year. q: what does the company plan to do? a: hire 500 engineers this year.
+ctx: the storm is expected to reach the coast on friday. q: when will the storm reach the coast? a: on friday.
+ctx: the bridge will be closed for repairs until monday. q: how long will the bridge be closed? a: until monday.
+ctx: the library is open from 9:00 to 18:00 on weekdays. q: when is the library open? a: from 9:00 to 18:00 on weekdays.
+ctx: the museum is closed on mondays. q: when is the museum closed? a: on mondays.
+ctx: the new park covers 20 hectares and has a lake. q: what is in the new park? a: a lake and 20 hectares of park.
+ctx: paris is known for the eiffel tower and fine food. q: what is paris known for? a: the eiffel tower and fine food.
+ctx: the sky is blue because air scatters blue light. q: why is the sky blue? a: because air scatters blue light.
+ctx: water boils at 100 degrees celsius at sea level. q: at what temperature does water boil? a: 100 degrees celsius.
+ctx: plants need sunlight water and carbon dioxide to grow. q: what do plants need to grow? a: sunlight water and carbon dioxide.
+ctx: the heart pumps blood around the body. q: what does the heart do? a: it pumps blood around the body.
+ctx: the moon has almost no atmosphere. q: does the moon have an atmosphere? a: no it has almost none.
+ctx: regular exercise can improve heart health. q: how can you improve heart health? a: with regular exercise.
+ctx: the red planet is mars. q: which planet is the red planet? a: mars.
+ctx: the largest planet is jupiter. q: which planet is the largest? a: jupiter.
+ctx: the deepest lake in the world is lake baikal. q: what is the deepest lake? a: lake baikal.
+ctx: the oldest known tree is a bristlecone pine. q: what is the oldest known tree? a: a bristlecone pine.
+ctx: the highest mountain in africa is kilimanjaro. q: what is the highest mountain in africa? a: kilimanjaro.
+ctx: the longest river in south america is the amazon. q: what is the longest river in south america? a: the amazon.
+ctx: the currency of japan is the yen. q: what is the currency of japan? a: the yen.
+ctx: the currency of the united kingdom is the pound. q: what is the currency of the uk? a: the pound.
+ctx: the city of kyoto was once the capital of japan. q: which city was once the capital of japan? a: kyoto.
+ctx: the atlantic ocean is the second largest ocean. q: which is the second largest ocean? a: the atlantic ocean.
+ctx: shakespeare wrote macbeth around 1606. q: when was macbeth written? a: around 1606.
+ctx: the eiffel tower is located in paris. q: where is the eiffel tower? a: in paris.
+ctx: the great barrier reef is off the coast of australia. q: where is the great barrier reef? a: off the coast of australia.
+ctx: the sky is clear and the sun is bright. q: what is the price of gold? a: the context does not say.
+ctx: the team practiced on tuesday afternoon. q: what is the weather in tokyo? a: the context does not say.
+ctx: the new phone has a larger screen and a better camera. q: what is the capital of france? a: the context does not say.
+ctx: the library will close early on friday. q: who won the match? a: the context does not say.
+ctx: the storm caused delays across the region. q: what is the latest news about the storm? a: the storm caused delays across the region.
+ctx: the new park opened on monday. q: summarize the news? a: a new park opened on monday.
+ctx: nasa launched a rover to study mars. q: summarize the news? a: nasa launched a rover to study mars.
+ctx: the report says prices rose faster than expected. q: summarize the report? a: prices rose faster than expected.
+ctx: the new update adds dark mode and faster search. q: summarize the update? a: the update adds dark mode and faster search.
+ctx: the team won the final after a late goal. q: summarize the match? a: the team won the final after a late goal.
+ctx: the city opened a new park and a library this week. q: what is this about? a: the city opened a new park and a library.
+ctx: the company released a new phone with a better camera. q: what is this about? a: a new phone with a better camera.

@@ -1,0 +1,11 @@
+{
+  "birthdate": "2026-12-15",
+  "learned_words": {},
+  "facts": {
+    "my name": "user",
+    "my favorite color": "blue"
+  },
+  "mood_state": {
+    "mood": "excited"
+  }
+}
