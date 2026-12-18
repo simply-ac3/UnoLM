@@ -518,7 +518,7 @@ static uint16_t predict_next(bool allow_sample, uint8_t gen) {
      * without overriding the model's top-1 clause trajectory. */
     if (allow_sample && v >= 78 && !penalty_exempt(v)) {
       for (uint8_t r = 0; r < recent_n; r++) {
-        if (recent_toks[r] == v) { s -= 6; break; }
+        if (recent_toks[r] == v) { s -= 3; break; }
       }
     }
     if (allow_sample && gen > 1) {
@@ -541,7 +541,7 @@ static uint16_t predict_next(bool allow_sample, uint8_t gen) {
   if (!allow_sample || b0 == EOS_ID || (b0 >= 8 && b0 <= 12) || (b0 >= 18 && b0 <= 27)) {
     return b0;
   }
-  int16_t thresh = 15 + ((int16_t)mood_energy >> 1);
+  int16_t thresh = 6 + ((int16_t)mood_energy >> 2);
   int16_t margin = top_s[0] - top_s[1];
   gen_margin_sum += margin;
   if (margin >= thresh) return b0;
