@@ -3267,6 +3267,9 @@ def main():
                 continue
             if q.lower() in ("exit", "quit"):
                 break
+            if q.lower() in ("clear", "cls"):
+                os.system("clear")
+                continue
             try:
                 res = bridge.ask(q)
             except Exception as exc:
