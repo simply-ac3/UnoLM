@@ -53,12 +53,12 @@ Every token is predicted directly on the 8-bit microcontroller using fixed-point
 | Metric | Value | Hardware Limit |
 | :--- | :--- | :--- |
 | **Microcontroller** | ATmega328P (8-bit AVR, 16 MHz) | Arduino Uno Rev 3 |
-| **Compiled Flash** | **32,204 bytes** (99%) | 32,256 bytes max |
-| **Compiled SRAM** | **1,523 bytes** (74%) | 2,048 bytes max |
-| **Parameters** | **33,232 parameters** (`w48_l2_d32_ff128`) | 4-bit weights, embeddings & row scales |
-| **Architecture** | 2 layers, `D_MODEL=32`, 8 heads (`hd=4`), `FF=128`, `SEQ_LEN=48` | Shared K/V cache, folded RMSNorm |
-| **Vocabulary** | **320 tokens** (`uint16_t` IDs + 88-byte dynamic slots `<word>`, `<name>`, `<value>`) | `PROGMEM` lookup table |
-| **QAT Accuracy** | **97.6% exact match** (848/869) | PyTorch Quantization-Aware Training |
+| **Compiled Flash** | **32,154 bytes** (99%) | 32,256 bytes max |
+| **Compiled SRAM** | **1,487 bytes** (72%) | 2,048 bytes max |
+| **Parameters** | **31,152 parameters** (`w48_l2_d32_ff112`) | 4-bit weights, embeddings & row scales |
+| **Architecture** | 2 layers, `D_MODEL=32`, 8 heads (`hd=4`), `FF=112`, `SEQ_LEN=48` | Shared K/V cache, folded RMSNorm |
+| **Vocabulary** | **320 tokens** (`uint16_t` IDs + 88-byte dynamic slots `<word>`, `<name>`, `<value>`) | 5-bit packed `PROGMEM` bitstream |
+| **QAT Accuracy** | **96.6%+ exact match** (784 unique rows) | PyTorch Quantization-Aware Training |
 
 ---
 
@@ -67,7 +67,7 @@ Every token is predicted directly on the 8-bit microcontroller using fixed-point
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install torch pyserial duckduckgo-search
-.venv/bin/python train_export.py --config w48_l2_d32_ff128 --epochs 800 --qat-epochs 600 --qat-lr 3e-4
+.venv/bin/python train_export.py --config w48_l2_d32_ff112 --epochs 800 --qat-epochs 600 --qat-lr 3e-4
 arduino-cli compile --fqbn arduino:avr:uno uno_llm
 arduino-cli upload -p /dev/ttyACM0 --fqbn arduino:avr:uno uno_llm
 cp uno_memory.example.json uno_memory.json
