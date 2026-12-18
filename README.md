@@ -14,34 +14,35 @@ Every token is predicted directly on the 8-bit microcontroller using fixed-point
 
 **Legend:**
 - **Untethered:** Runs entirely on the Uno with only power + serial I/O; no PC bridge required.
-- **Tethered only:** Requires the Uno connected to a PC running `pc_bridge.py` (and an internet connection where noted).
+- **Tethered (offline OK):** Requires the Uno connected to a PC running `pc_bridge.py`, but no internet connection.
+- **Tethered + online:** Requires `pc_bridge.py` on a PC **and** an internet connection.
 
 ### Standalone On-Chip Capabilities (No PC Required)
 - **Offline Factual & Science Q&A:** Answers core math, physics, astronomy, and general knowledge questions directly from its 4-bit on-chip weights.
 - **Context-Clue Unknown-Word Deduction:** Detects out-of-vocabulary words on-chip, infers their category from surrounding sentence clues, and reuses them dynamically in replies.
-- **Persistent Internal EEPROM Memory:** Stores and recalls user facts and mood state directly inside the ATmega328P's non-volatile EEPROM. *(Saving new facts conversationally is tethered only: the PC bridge captures them and syncs them to EEPROM via `MEM:`.)*
-- **4-Axis On-Chip Emotion Engine:** Tracks and updates mood states across conversational turns. *(Idle decay and mood boosts from user text work untethered; the automatic positive `MOOD:+` boost after each answered question is tethered only.)*
+- **Persistent Internal EEPROM Memory:** Stores and recalls user facts and mood state directly inside the ATmega328P's non-volatile EEPROM. *(Saving new facts conversationally is tethered, offline OK: the PC bridge captures them and syncs them to EEPROM via `MEM:`.)*
+- **4-Axis On-Chip Emotion Engine:** Tracks and updates mood states across conversational turns. *(Idle decay and mood boosts from user text work untethered; the automatic positive `MOOD:+` boost after each answered question is tethered, offline OK.)*
 - **Conversational Replies & Jokes:** Handles everyday greetings, follow-ups, creative sentence generation, and jokes natively on-chip.
 - **Two-Layer Safety — Layer 1:** On-chip trained refusal weights and `PROGMEM` safety gating work both tethered and untethered.
 - **Offline Tool Awareness:** Recognizes when a request requires live web access and reports that it is offline/untethered when no PC bridge supplies context.
 
-### Chip-Initiated Live Knowledge & Disambiguated Search (Tethered Only)
-*The Uno decides on-chip when to issue a tool request; the PC bridge executes it and returns a context tuple. These features require `pc_bridge.py` and internet access.*
-- **Autonomous Tool Routing:** Decides on-chip when to emit search or definition tool requests; the PC bridge performs the lookup and the Uno synthesizes the final response from returned context tuples.
-- **Disambiguated City/State & International Town Lookups:** Resolves same-name cities and towns across both city-region and region-city query formats.
-- **Live Local Weather:** Retrieves real-time temperature and weather conditions for specific cities, states, and countries.
-- **On-Demand Web Lookup & Topic Sentences:** Searches arbitrary user-requested topics and composes factual sentences from live summaries.
-- **Live Date, Year & Exact Day-Age Calculation:** Tracks the current date, year, and exact elapsed days since the model's creation date. *(The Uno has no RTC; the bridge supplies clock/age context.)*
+### Chip-Initiated Live Knowledge & Disambiguated Search
+*The Uno decides on-chip when to issue a tool request; the PC bridge executes it and returns a context tuple.*
+- **Autonomous Tool Routing (Tethered + online for web tools):** Decides on-chip when to emit search or definition tool requests; the PC bridge performs the lookup and the Uno synthesizes the final response from returned context tuples. Search/definition lookups need a PC with internet access.
+- **Disambiguated City/State & International Town Lookups (Tethered + online):** Resolves same-name cities and towns across both city-region and region-city query formats.
+- **Live Local Weather (Tethered + online):** Retrieves real-time temperature and weather conditions for specific cities, states, and countries.
+- **On-Demand Web Lookup & Topic Sentences (Tethered + online):** Searches arbitrary user-requested topics and composes factual sentences from live summaries.
+- **Live Date, Year & Exact Day-Age Calculation (Tethered, offline OK):** Tracks the current date, year, and exact elapsed days since the model's creation date. *(The Uno has no RTC; the bridge supplies clock/age context from the PC clock, so no internet is needed.)*
 
-### Screen Vision & OS Automation (Tethered Only)
-*Requires `pc_bridge.py` plus optional Linux desktop tools (`scrot`/`grim`/`spectacle`, `tesseract`, `Pillow`, `xprop`/`xdotool`/`ydotool`, `notify-send`).*
+### Screen Vision & OS Automation (Tethered, offline OK)
+*Requires `pc_bridge.py` plus optional Linux desktop tools (`scrot`/`grim`/`spectacle`, `tesseract`, `Pillow`, `xprop`/`xdotool`/`ydotool`, `notify-send`). No internet connection is needed for these local features.*
 - **Screen Window & Color Recognition:** Inspects the active screen to identify open windows and dominant or accent colors.
 - **Detached Desktop App Launching & System Tasks:** Launches GUI applications as independent background processes and runs allowlisted system diagnostics and screenshots.
 - **HID / Keyboard & Mouse Control:** Chip-issued `[hid:]` actions are executed by the PC bridge through `xdotool` or `ydotool`.
 
 ### Two-Layer Safety Architecture
 - **Layer 1 (On-Chip, Tethered & Untethered):** Trained refusal weights and `PROGMEM` safety gating run directly on the ATmega328P.
-- **Layer 2 (Tethered Only):** Host-side NFKC/leetspeak deobfuscation filter on prompts, generated queries, and web snippets; strict SafeSearch enforcement; and command allowlists for PC tasks. *(Without the bridge, no web searches or PC tasks are executed by the host.)*
+- **Layer 2 (Tethered; offline OK for local tasks, online for web filtering):** Host-side NFKC/leetspeak deobfuscation filter on prompts, generated queries, and web snippets; strict SafeSearch enforcement for web searches (needs internet); and command allowlists for PC tasks (local, no internet needed). *(Without the bridge, no web searches or PC tasks are executed by the host.)*
 
 ---
 
