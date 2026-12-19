@@ -1039,11 +1039,11 @@ def _web_topic_text(topic: str, kind: str, extra: str) -> str:
     elif kind == "weather" and extra:
         t = f"weather {extra}"
     elif kind == "who" and extra:
-        t = f"who is {extra}"
+        t = extra
     elif kind == "where" and extra:
-        t = f"where is {extra}"
+        t = extra
     elif kind == "when" and extra:
-        t = f"when {extra}"
+        t = extra
     elif kind == "how_many" and extra:
         t = f"how many {extra}"
     elif kind == "how_much" and extra:
@@ -1116,6 +1116,11 @@ def _extract_web_value(kind: str, extra: str, query: str, user_question: str, sa
                 if not cs:
                     continue
                 if extra_words & set(cs.lower().split()) and any(w in cs.lower() for w in ("is", "was", "born", "pope", "president", "leader")):
+                    # Extract just the entity name (first 1-3 capitalized words),
+                    # not the full predicate sentence.
+                    m = re.match(r"\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})", cs)
+                    if m:
+                        return _sanitize_slot(m.group(1))
                     val = _clean_predicate_phrase(cs, max_chars=84)
                     if val:
                         return val
@@ -1162,7 +1167,8 @@ def _extract_web_value(kind: str, extra: str, query: str, user_question: str, sa
                 cs_words = set(cs.lower().split())
                 cs_toks = re.findall(r"[a-z0-9]+", cs.lower())
                 has_num = any(t.isdigit() or t in _NUM_WORDS for t in cs_toks)
-                if has_num and extra_words & cs_words:
+                content_extra = sorted(extra_words - _CTX_STOPWORDS, key=len, reverse=True)
+                if has_num and content_extra and content_extra[0] in cs_words:
                     val = _clean_predicate_phrase(cs, max_chars=84)
                     if val:
                         return val
@@ -1177,7 +1183,8 @@ def _extract_web_value(kind: str, extra: str, query: str, user_question: str, sa
                     continue
                 cs_words = set(cs.lower().split())
                 m = re.search(r"\$?\s*([0-9][0-9,]*(\.[0-9]+)?)", cs)
-                if m and extra_words & cs_words:
+                content_extra = sorted(extra_words - _CTX_STOPWORDS, key=len, reverse=True)
+                if m and content_extra and content_extra[0] in cs_words:
                     return _sanitize_slot(m.group(1).replace(",", ""))
         return None
     if kind == "define" and extra and safe_results:

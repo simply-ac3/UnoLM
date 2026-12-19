@@ -805,33 +805,6 @@ static void extract_slots(const char *s, uint8_t len) {
     while (c < len && s[c] != ':') c++;
     if (c < len && copy_slot_tail(s, c + 1, len)) {
       slot_tok = (s[0] == 'f') ? lookup_word("<value>", 7) : lookup_word("<name>", 6);
-      if (s[0] == 'w') {
-        uint8_t sl = (uint8_t)strlen(slot_buf), p = 0, vlen = 0;
-        while (p + 4 <= sl) {
-          if (starts_P(slot_buf + p, PSTR(" is "), 4)) { vlen = 4; break; }
-          if (starts_P(slot_buf + p, PSTR(" was "), 5)) { vlen = 5; break; }
-          p++;
-        }
-        uint8_t t = 4;
-        bool echo = false;
-        uint8_t off = (vlen && p > 0 && p + vlen < sl) ? (uint8_t)(p + vlen) : 0;
-        while (t < c) {
-          while (t < c && !is_word_char(s[t])) t++;
-          uint8_t ts = t;
-          while (t < c && is_word_char(s[t])) t++;
-          if (t - ts >= 4 && has_word_ram(slot_buf + off, (uint8_t)(sl - off), s + ts, (uint8_t)(t - ts)))
-            echo = true;
-        }
-        if (off) {
-          bool cur = starts_P(s + 4, PSTR("current "), 8);
-          if ((echo || cur) && !starts_P(slot_buf, PSTR("the "), 4)) {
-            slot_buf[p] = 0;
-            if (cur && p <= (uint8_t)(c - 8)) { slot_buf[0] = 0; slot_tok = SLOT_NONE; }
-          } else { for (uint8_t k = 0; k <= sl - off; k++) slot_buf[k] = slot_buf[off + k]; }
-        } else if (!echo && !starts_P(s + 4, PSTR("what is "), 8)) {
-          slot_buf[0] = 0; slot_tok = SLOT_NONE;
-        }
-      }
     }
   }
 }
