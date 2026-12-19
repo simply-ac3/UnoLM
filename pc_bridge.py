@@ -3384,10 +3384,11 @@ class UnoBridge:
                 learned = self.memory.setdefault("learned_words", {})
                 picked = learned.get(word, "") if word else ""
                 if not picked and word:
-                    cand = _simple_short_def(word, max_chars=84)
+                    cand = _simple_short_def(word, max_chars=200)
                     if len(cand.split()) >= 2 and word not in cand.split():
                         picked = cand
-                        learned[word] = picked
+                        # Store truncated version for Uno EEPROM (47-char value slot limit)
+                        learned[word] = _norm_mem_field(cand, UNO_MEM_VSZ, allow_colon=False)
                         save_memory_file(self.memory, self.memory_path)
                         result["_sync_after"] = True
                 if not picked and word:
@@ -3397,19 +3398,20 @@ class UnoBridge:
                             snip = _clean_web_sentence(raw_s)
                             if not snip or ".." in snip:
                                 continue
-                            m = re.search(r"\b" + re.escape(word) + r"s?\s+(?:is|are|means|refers to)\s+((?:an?\s+|the\s+)?[^.;,]{5,80})", snip, re.I)
+                            m = re.search(r"\b" + re.escape(word) + r"s?\s+(?:is|are|means|refers to)\s+((?:an?\s+|the\s+)?[^.;,]{5,200})", snip, re.I)
                             if not m:
                                 continue
-                            cand = re.split(r"\b(?:consisting of|composed of|by which|in which|which|that|where|when)\b", m.group(1), maxsplit=1, flags=re.I)[0].strip()
-                            cand = re.sub(r"\b(?:by|of|to|with|for|in|on|at|from|and|or)$", "", cand, flags=re.I).strip()
-                            cand = _norm_mem_field(cand, UNO_MEM_VSZ, allow_colon=False)
-                            if len(cand.split()) >= 2 and word not in cand.split():
-                                picked = cand
+                            cand_full = re.split(r"\b(?:consisting of|composed of|by which|in which|which|that|where|when)\b", m.group(1), maxsplit=1, flags=re.I)[0].strip()
+                            cand_full = re.sub(r"\b(?:by|of|to|with|for|in|on|at|from|and|or)$", "", cand_full, flags=re.I).strip()
+                            cand_full = _norm_mem_field(cand_full, 200, allow_colon=False)
+                            if len(cand_full.split()) >= 2 and word not in cand_full.split():
+                                picked = cand_full
+                                # Store truncated version for Uno EEPROM (47-char value slot limit)
+                                learned[word] = _norm_mem_field(cand_full, UNO_MEM_VSZ, allow_colon=False)
                                 break
                         if picked:
                             break
                     if picked:
-                        learned[word] = picked
                         save_memory_file(self.memory, self.memory_path)
                         result["_sync_after"] = True
                 ctx = f"web what is {word} : {picked}" if (word and picked) else "no data."

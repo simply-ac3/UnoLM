@@ -38,13 +38,13 @@
 #define CTX_RESERVE_TOKENS 24
 #define ANS_MAX    220
 #define Q_BUF_LEN  64
-#define CTX_BUF_LEN 128
+#define CTX_BUF_LEN 256
 #define MEM_ADDR 64
 #define MEM_SLOTS 12
 #define MEM_KSZ 31
 #define MEM_VSZ 47
 #define MEM_SLOT (2 + MEM_KSZ + MEM_VSZ)
-#define SLOT_BUF_LEN 88
+#define SLOT_BUF_LEN 200
 #define SLOT_NONE 0xFFFF
 #define QUEST_ID   3
 #define DOT_ID     4
