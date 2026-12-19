@@ -82,9 +82,9 @@ static void uart_flush_rx(void) {
 /* Layer 1 on-device safety blocklist (PROGMEM, word-boundary stems)  */
 /* ------------------------------------------------------------------ */
 static const char POS_WORDS[] PROGMEM =
-  "good\0great\0thanks\0happy\0love\0nice\0cool\0awesome\0kind\0glad\0proud\0";
+  "good\0great\0thanks\0";
 static const char NEG_WORDS[] PROGMEM =
-  "bad\0sad\0sorry\0tired\0hate\0awful\0terrible\0worry\0worried\0lonely\0bored\0";
+  "bad\0sad\0tired\0hate\0";
 
 static inline bool is_word_char(char c) {
   return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
@@ -182,7 +182,7 @@ static void tick_state(void) {
     else if (mood_valence < 0) mood_valence++;
     if (mood_curiosity > 50) mood_curiosity--;
   }
-  if ((uint16_t)(now - last_blink) >= (uint16_t)(1300U - (uint16_t)(mood_energy > 0 ? mood_energy : 0) * 10U)) {
+  if ((uint16_t)(now - last_blink) >= 800U) {
     last_blink = now;
     PINB = _BV(5);
   }
@@ -486,7 +486,6 @@ static uint16_t rand16(void) {
  * Falls back toward greedy when the top logit wins by a wide margin. */
 static uint16_t recent_toks[3];
 static uint8_t recent_n = 0;
-static int32_t gen_margin_sum = 0;
 
 static void reset_recent(void) {
   recent_n = 0;
@@ -521,11 +520,7 @@ static uint16_t predict_next(bool allow_sample, uint8_t gen) {
         if (recent_toks[r] == v) { s -= 3; break; }
       }
     }
-    if (allow_sample && gen > 1) {
-      if (v == EXCL_ID && mood_valence > 15) s += 70;
-      else if (v == QUEST_ID && mood_energy >= 30 && mood_valence >= -15 && mood_valence <= 15) s += 50;
-      else if ((v == EOS_ID || v == DOT_ID) && (mood_energy < 25 || mood_valence < -15)) s += 50;
-    }
+
     if (s > top_s[0]) {
       top_s[2] = top_s[1]; top_id[2] = top_id[1];
       top_s[1] = top_s[0]; top_id[1] = top_id[0];
@@ -543,7 +538,6 @@ static uint16_t predict_next(bool allow_sample, uint8_t gen) {
   }
   int16_t thresh = 6 + ((int16_t)mood_energy >> 2);
   int16_t margin = top_s[0] - top_s[1];
-  gen_margin_sum += margin;
   if (margin >= thresh) return b0;
   uint16_t w0 = (uint16_t)thresh;
   uint16_t w1 = (uint16_t)(thresh - margin);
@@ -715,17 +709,38 @@ static void extract_slots(const char *s, uint8_t len) {
       slot_buf[n] = 0;
       slot_tok = lookup_word("<word>", 6);
     }
-  } else if (len >= 6 && !memcmp(s, "fact ", 5)) {
-    uint8_t c = 5;
-    while (c < len && s[c] != ':') c++;
-    if (c < len) {
-      if (copy_slot_tail(s, c + 1, len)) slot_tok = lookup_word("<value>", 7);
-    }
-  } else if ((len >= 5 && !memcmp(s, "web ", 4)) || (len >= 5 && !memcmp(s, "cmd ", 4))) {
+  } else if (len >= 5 && (!memcmp(s, "fact ", 5) || !memcmp(s, "web ", 4) || !memcmp(s, "cmd ", 4))) {
     uint8_t c = 4;
     while (c < len && s[c] != ':') c++;
-    if (c < len) {
-      if (copy_slot_tail(s, c + 1, len)) slot_tok = lookup_word("<name>", 6);
+    if (c < len && copy_slot_tail(s, c + 1, len)) {
+      slot_tok = (s[0] == 'f') ? lookup_word("<value>", 7) : lookup_word("<name>", 6);
+      if (s[0] == 'w') {
+        uint8_t sl = (uint8_t)strlen(slot_buf), p = 0, vlen = 0;
+        while (p + 4 <= sl) {
+          if (starts_P(slot_buf + p, PSTR(" is "), 4)) { vlen = 4; break; }
+          if (starts_P(slot_buf + p, PSTR(" was "), 5)) { vlen = 5; break; }
+          p++;
+        }
+        uint8_t t = 4;
+        bool echo = false;
+        uint8_t off = (vlen && p > 0 && p + vlen < sl) ? (uint8_t)(p + vlen) : 0;
+        while (t < c) {
+          while (t < c && !is_word_char(s[t])) t++;
+          uint8_t ts = t;
+          while (t < c && is_word_char(s[t])) t++;
+          if (t - ts >= 4 && has_word_ram(slot_buf + off, (uint8_t)(sl - off), s + ts, (uint8_t)(t - ts)))
+            echo = true;
+        }
+        if (off) {
+          bool cur = starts_P(s + 4, PSTR("current "), 8);
+          if ((echo || cur) && !starts_P(slot_buf, PSTR("the "), 4)) {
+            slot_buf[p] = 0;
+            if (cur && p <= (uint8_t)(c - 8)) { slot_buf[0] = 0; slot_tok = SLOT_NONE; }
+          } else { for (uint8_t k = 0; k <= sl - off; k++) slot_buf[k] = slot_buf[off + k]; }
+        } else if (!echo && !starts_P(s + 4, PSTR("what is "), 8)) {
+          slot_buf[0] = 0; slot_tok = SLOT_NONE;
+        }
+      }
     }
   }
 }
@@ -742,17 +757,8 @@ static uint8_t feed_ctx(const char *s, uint8_t len, uint8_t pos, uint8_t maxpos)
     if (i < len) feed_ram(s + i, (uint8_t)(len - i), pos, maxpos);
     return pos;
   }
-  if (slot_tok != SLOT_NONE && len >= 6 && !memcmp(s, "fact ", 5)) {
-    uint8_t c = 5;
-    while (c < len && s[c] != ':') c++;
-    if (c < len) {
-      pos = feed_ram(s, c, pos, maxpos);
-      feed_one(slot_tok, &pos, maxpos);
-      return pos;
-    }
-  }
   if (slot_tok != SLOT_NONE && len >= 5 &&
-      (!memcmp(s, "web ", 4) || !memcmp(s, "cmd ", 4))) {
+      (!memcmp(s, "fact ", 5) || !memcmp(s, "web ", 4) || !memcmp(s, "cmd ", 4))) {
     uint8_t c = 4;
     while (c < len && s[c] != ':') c++;
     if (c < len) {
@@ -844,14 +850,8 @@ static uint8_t generate_answer(uint8_t pos, uint8_t maxlen, bool has_ctx) {
   uint8_t len = 0, gen = 0;
   bool prev_digit = false;
   reset_recent();
-  gen_margin_sum = 0;
   uint8_t max_new = MAX_GEN_TOKENS;
-  if (!has_ctx) {
-    if (mood_energy < 25) max_new = 14;
-    else if (mood_valence < -15) max_new = 32;
-    else if (mood_energy >= 60) max_new = 36;
-    else max_new = 28;
-  }
+  if (!has_ctx) max_new = (mood_energy < 25) ? 14 : 32;
   while (pos < SEQ_LEN && gen < max_new && len < maxlen) {
     bool is_num_or_tool = (len > 0) && (ca.ans[0] == '[' || (ca.ans[0] >= '0' && ca.ans[0] <= '9'));
     if (is_num_or_tool) max_new = MAX_GEN_TOKENS;
@@ -926,8 +926,10 @@ static int read_norm_line(int c, char *buf, uint8_t maxlen, uint32_t deadline) {
   for (;;) {
     if (c < 0) return -1;
     if (c == '\n') break;
-    char n = norm_char((char)c);
-    if (len < maxlen - 1 && (n != ' ' || len > 0)) buf[len++] = n;
+    if (c != '\'') {
+      char n = norm_char((char)c);
+      if (len < maxlen - 1 && (n != ' ' || len > 0)) buf[len++] = n;
+    }
     c = uart_getc_until(deadline);
   }
   while (len > 0 && buf[len - 1] == ' ') len--;
@@ -937,7 +939,7 @@ static int read_norm_line(int c, char *buf, uint8_t maxlen, uint32_t deadline) {
 
 /* Parse a question from UART starting with first (either raw first char or
  * the char after "Q:").  Returns length and sets unsafe. */
-static const char SPEECH_MAP[] PROGMEM = "u\0you\0ya\0you\0feeling\0feel\0r\0are\0ur\0your\0im\0i am\0dont\0do not\0cant\0cannot\0whats\0what is\0hows\0how is\0whos\0who is\0bro\0\0man\0\0um\0\0uh\0\0basically\0\0please\0\0pls\0\0";
+static const char SPEECH_MAP[] PROGMEM = "u\0you\0r\0are\0im\0i am\0dont\0do not\0cant\0cannot\0whats\0what is\0hows\0how is\0whos\0who is\0";
 static const char *speech_lookup(const char *w, uint8_t wl) {
   const char *p = SPEECH_MAP;
   while (pgm_read_byte(p)) {
@@ -956,7 +958,6 @@ static uint8_t canonicalize_speech(char *s, uint8_t len) {
       i++; continue;
     }
     uint8_t st = i; while (i < len && is_word_char(s[i])) i++; uint8_t wl = (uint8_t)(i - st);
-    if (((wl == 3 && !memcmp(s + st, "hey", 3)) || (wl == 2 && !memcmp(s + st, "yo", 2))) && i + 4 <= len && !memcmp(s + i, " uno", 4)) { i += 4; continue; }
     const char *repl = speech_lookup(s + st, wl);
     if (repl) {
       char c; while ((c = (char)pgm_read_byte(repl++)) != 0 && on < Q_BUF_LEN - 1) { if (!(c == ' ' && (on == 0 || out[on - 1] == ' '))) out[on++] = c; }
@@ -1037,11 +1038,8 @@ static void handle_mem_cmd(void) {
 static void handle_mood_cmd(int first) {
   int n = read_norm_line(first, qbuf, 16, millis() + 1000UL);
   last_active = (uint16_t)millis();
-  if (n > 0 && qbuf[0] == '-') {
-    boost_mood(-10, -8, -4, -4);
-  } else {
-    boost_mood(10, 12, 10, 6);
-  }
+  int8_t d = (n > 0 && qbuf[0] == '-') ? -1 : 1;
+  boost_mood(10 * d, 12 * d, 10 * d, 6 * d);
   save_state();
   uart_puts_P(PSTR("mood ok\n"));
 }
@@ -1124,6 +1122,13 @@ static void send_search(const char *query, uint8_t qlen) {
   uart_puts_P(PSTR("]\n"));
 }
 
+__attribute__((noinline)) static void send_q_search(uint8_t qlen) {
+  uint8_t st = 0, ql = qlen;
+  while (ql > 0 && (qbuf[ql - 1] == '?' || qbuf[ql - 1] == ' ')) ql--;
+  if (ql > 8 && starts_P(qbuf, PSTR("what is "), 8)) st = 8;
+  if (ql > st) { send_search(qbuf + st, (uint8_t)(ql - st)); finish_ctx(qlen); }
+}
+
 /* ------------------------------------------------------------------ */
 /* Main question handler                                               */
 /* ------------------------------------------------------------------ */
@@ -1162,10 +1167,12 @@ static bool deduce_unknown_scenario(uint8_t qlen) {
   const char *q_p = 0;
   if (scan_list(qbuf, qlen, PSTR("weather\0rain\0snow\0cold\0hot\0")))
     q_p = PSTR("weather");
-  else if (scan_list(qbuf, qlen, PSTR("time\0clock\0hour\0")))
+  else if (scan_list(qbuf, qlen, PSTR("date\0")))
+    q_p = PSTR("current date");
+  else if (has_word_ram(qbuf, qlen, "time", 4) || scan_list(qbuf, qlen, PSTR("clock\0hour\0")))
     q_p = PSTR("current time");
   else if (scan_list(qbuf, qlen, PSTR("news\0headlines\0today\0")))
-    q_p = PSTR("latest world news");
+    q_p = PSTR("world news");
   if (q_p) {
     send_search_P(q_p);
     finish_ctx(qlen);
@@ -1199,7 +1206,6 @@ static bool capture_fact(const char *s, uint8_t len) {
   uint8_t p;
   if (starts_P(s, PSTR("i "), 2)) {
     p = 2;
-    if (starts_P(s + p, PSTR("really "), 7)) p += 7;
     if (!starts_P(s + p, PSTR("like "), 5) && !starts_P(s + p, PSTR("love "), 5))
       return false;
     p += 5;
@@ -1210,7 +1216,6 @@ static bool capture_fact(const char *s, uint8_t len) {
   if (starts_P(s, PSTR("my "), 3) || starts_P(s, PSTR("the "), 4)) p = 0;
   else if (starts_P(s, PSTR("remember "), 9)) {
     p = 9;
-    if (starts_P(s + p, PSTR("that "), 5)) p += 5;
   } else return false;
   uint8_t q = p;
   while (q + 4 <= len && !starts_P(s + q, PSTR(" is "), 4)) q++;
@@ -1271,9 +1276,9 @@ static uint8_t find_word_ctx(void) {
   memcpy(ca.ctx + 1, slot_buf, wl);
   uint8_t vl = mem_find(ca.ctx, (uint8_t)(wl + 1));
   if (!vl || 16 + wl + vl >= CTX_BUF_LEN) return 0;
-  memcpy(ca.ctx, "web what is ", 12);
-  uint8_t o = 12;
-  memcpy(ca.ctx + o, slot_buf, wl); o += wl;
+  strcpy_P(ca.ctx, PSTR("web what is "));
+  memcpy(ca.ctx + 12, slot_buf, wl);
+  uint8_t o = (uint8_t)(12 + wl);
   ca.ctx[o++] = ' '; ca.ctx[o++] = ':'; ca.ctx[o++] = ' ';
   memcpy(ca.ctx + o, work.mem, vl); o += vl;
   ca.ctx[o] = 0;
@@ -1312,6 +1317,9 @@ static void handle_question(uint8_t qlen) {
     capture_unknown_word(qbuf, qlen);
     if (deduce_unknown_scenario(qlen)) return;
     if (slot_buf[0]) {
+      if (scan_list(qbuf, qlen, PSTR("who\0where\0when\0capital\0"))) {
+        send_q_search(qlen); return;
+      }
       uint8_t wl = (uint8_t)strlen(slot_buf);
       if (wl > 3 && slot_buf[wl - 1] == 's' && slot_buf[wl - 2] != 'i') slot_buf[--wl] = 0;
       if (!starts_P(qbuf, PSTR("what is "), 8)) {
@@ -1346,13 +1354,8 @@ static void handle_question(uint8_t qlen) {
       finish_ctx(qlen);
       return;
     }
-    uint8_t ql = qlen;
-    while (ql > 0 && (qbuf[ql - 1] == '?' || qbuf[ql - 1] == ' ')) ql--;
-    if (ql) {
-      send_search(qbuf, ql);
-      finish_ctx(qlen);
-      return;
-    }
+    send_q_search(qlen);
+    return;
   }
   if ((outlen >= 9 && !memcmp(ca.ans, "[pc_task:", 9)) ||
       (outlen >= 5 && !memcmp(ca.ans, "[hid:", 5))) {

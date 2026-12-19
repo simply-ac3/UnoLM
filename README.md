@@ -18,6 +18,8 @@ Every token is predicted directly on the 8-bit microcontroller using fixed-point
 
 ### Standalone On-Chip Capabilities (No PC Required)
 - **Offline Factual & Science Q&A:** Answers core math, physics, astronomy, and general knowledge questions directly from its 4-bit on-chip weights.
+- **On-Chip Input Normalization & Word-Boundary Routing:** Collapses apostrophes (`today's` -> `todays`, `what's` -> `whats`), expands contractions, strips redundant query prefixes, and applies word-boundary routing (`date`, `time` vs. `times`, `open`/`launch` -> `[pc_task:]`, and `who`/`where`/`when`/`capital` -> `[search:]`) directly on the ATmega328P.
+- **On-Chip Subject-vs-Predicate Extraction & Relevance Guard:** Parses `<subject> is/was <predicate>` context tuples directly on-chip—extracting subjects when the query term is echoed or predicates otherwise—while rejecting role-echoing definitions on `current ...` queries and zero-overlap snippets.
 - **On-Chip Unknown-Word Detection, Stemming & Learned-Word Recall:** Detects out-of-vocabulary words on-chip, stems regular plurals, normalizes unknown-word questions into a standard definition prompt, emits `[define: <word>]` when uncached, and recalls learned definitions from EEPROM (`@word` records).
 - **12-Slot Persistent Internal EEPROM Memory:** Stores and recalls up to 12 fixed-slot `key:value` records directly inside the ATmega328P's non-volatile EEPROM using wear-leveled updates. Untethered conversation facts such as "my favorite color is green", "remember that ...", and "i like ..." as well as learned words are captured and recalled entirely on-chip. The optional PC bridge can also upsert synced records via `MEM:<key>:<value>` without wiping untethered facts.
 - **4-Axis On-Chip Emotion Engine:** Tracks and updates mood states across conversational turns, including idle decay and local mood boosts from user text and answered questions. *(The optional PC bridge can send extra `MOOD:+` boosts while tethered.)*
@@ -31,7 +33,7 @@ Every token is predicted directly on the 8-bit microcontroller using fixed-point
 - **Disambiguated City/State & International Town Lookups:** Resolves same-name cities and towns across both city-region and region-city query formats.
 - **Live Local Weather:** Retrieves real-time temperature and weather conditions for specific cities, states, and countries.
 - **On-Demand Web Lookup & Topic Sentences:** Searches arbitrary user-requested topics and composes factual sentences from live summaries.
-- **Chip-Initiated Unknown-Word Definitions:** Responds to chip-issued `[define: <word>]` requests by fetching a concise definition from DuckDuckGo search (with dictionary fallback), caching it in `uno_memory.json`, and syncing it to the Uno EEPROM for on-chip recall.
+- **Chip-Initiated Unknown-Word Definitions & Live Summaries:** Responds to chip-issued `[define: <word>]` and `[search: ...]` requests using Simple English & English Wikipedia REST/MediaWiki lead-sentence lookup with DuckDuckGo fallback (plus optional private `GEMINI_API_KEY` env-var support), caching learned words in `uno_memory.json` and syncing them to Uno EEPROM.
 - **Live Date, Year & Exact Day-Age Calculation:** Tracks the current date, year, and exact elapsed days since the model's creation date. *(The Uno has no RTC; the bridge supplies clock/age context from the PC clock.)*
 
 **Internet needed for:** search and definition lookups, disambiguated city/state and town lookups, live weather, and web lookup. Live date/year/age only needs the PC clock, so it works without internet.
@@ -53,8 +55,8 @@ Every token is predicted directly on the 8-bit microcontroller using fixed-point
 | Metric | Value | Hardware Limit |
 | :--- | :--- | :--- |
 | **Microcontroller** | ATmega328P (8-bit AVR, 16 MHz) | Arduino Uno Rev 3 |
-| **Compiled Flash** | **32,130 bytes** (99%) | 32,256 bytes max |
-| **Compiled SRAM** | **1,463 bytes** (71%) | 2,048 bytes max |
+| **Compiled Flash** | **32,254 bytes** (99%) | 32,256 bytes max |
+| **Compiled SRAM** | **1,439 bytes** (70%) | 2,048 bytes max |
 | **Parameters** | **31,152 parameters** (`w48_l2_d32_ff112`) | 4-bit weights, embeddings & row scales |
 | **Architecture** | 2 layers, `D_MODEL=32`, 8 heads (`hd=4`), `FF=112`, `SEQ_LEN=48` | Shared K/V cache, folded RMSNorm |
 | **Vocabulary** | **320 tokens** (`uint16_t` IDs + 88-byte dynamic slots `<word>`, `<name>`, `<value>`) | 5-bit packed `PROGMEM` bitstream |

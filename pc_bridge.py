@@ -52,7 +52,7 @@ except ImportError:
 REFUSAL_TEXT = "i cannot help with that."
 REFUSAL_LINE = "a: " + REFUSAL_TEXT
 UNO_ALPHABET = set("abcdefghijklmnopqrstuvwxyz0123456789 ?:.[]!,")
-SEARCH_TIMEOUT = 2.30          # must stay below the firmware's 3.0 s wait
+SEARCH_TIMEOUT = 1.80          # must stay below the firmware's 3.0 s wait
 MAX_CTX_CHARS = 80             # keep CTX inside the Uno's 48-token window
 MAX_CTX_WORDS = 16
 
@@ -103,7 +103,7 @@ _NON_CONTENT_WORDS = _CTX_STOPWORDS | {
     "theyre", "were", "hes", "shes", "id", "youd",
     "feeling", "feel", "felt", "amazing", "awesome", "great", "nice", "cool",
     "man", "guy", "guys", "bro", "friend", "clear", "delete", "remove",
-    "yo", "hey", "hi", "hello", "greetings", "status", "pc", "cpu", "ram",
+    "yo", "hi", "hello", "greetings", "status", "pc", "cpu", "ram",
     "root", "directory", "folder", "file", "files", "desktop", "window",
     "th", "st", "nd", "rd", "ago", "days", "day", "today", "yesterday",
 }
@@ -696,8 +696,70 @@ def _ddg_instant_api(query: str):
     return []
 
 
+def _wiki_search_results(query: str, max_results: int = 6):
+    q_clean = re.sub(r"^(?:the|a|an)\s+", "", query.strip().rstrip("?!."), flags=re.I).strip()
+    out = []
+    if q_clean and not q_clean.lower().startswith("current "):
+        for host in ("simple.wikipedia.org", "en.wikipedia.org"):
+            try:
+                slug = urllib.parse.quote(q_clean.replace(" ", "_"))
+                url = "https://" + host + "/api/rest_v1/page/summary/" + slug
+                req = urllib.request.Request(url, headers={"User-Agent": "UnoLM/3.1"})
+                with urllib.request.urlopen(req, timeout=0.9) as resp:
+                    data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                if data.get("type") != "disambiguation" and data.get("extract"):
+                    return [{"title": str(data.get("title") or q_clean), "body": _clean_web_sentence(str(data.get("extract"))), "href": ""}]
+            except Exception:
+                continue
+    try:
+        q_low = query.strip().lower()
+        role = q_low[8:].strip() if q_low.startswith("current ") else ""
+        q_mw = urllib.parse.quote(f"incumbent {role}" if role else query.strip())
+        url = "https://" + "en." + "wikipedia.org" + f"/w/api.php?action=query&list=search&srsearch={q_mw}&srlimit=15&format=json"
+        req = urllib.request.Request(url, headers={"User-Agent": "UnoLM/3.1"})
+        with urllib.request.urlopen(req, timeout=1.1) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        hits = ((data.get("query") or {}).get("search")) or []
+        if role:
+            hits = sorted(
+                hits,
+                key=lambda x: (
+                    0 if str(x.get("title") or "").lower().startswith(role + " ") else 1,
+                    -int(x.get("size") or 0),
+                ),
+            )
+        for h in hits:
+            title = str(h.get("title") or "").strip()
+            snip = _clean_web_sentence(html.unescape(re.sub(r"<[^>]+>", " ", str(h.get("snippet") or ""))))
+            if not title or not snip:
+                continue
+            first_s = re.split(r"[.!?](?:\s|$)", snip.strip())[0].lower()
+            if role and (title.lower() in (role, q_low) or " of " in title.lower() or "election" in title.lower() or title.lower().startswith("list of ") or "refer specifically to" in first_s):
+                continue
+            # Fetch the single winning article's clean lead sentence (1 request, ~0.2s)
+            try:
+                s_url = "https://" + "en." + "wikipedia.org" + "/api/rest_v1/page/summary/" + urllib.parse.quote(title.replace(" ", "_"))
+                s_req = urllib.request.Request(s_url, headers={"User-Agent": "UnoLM/3.1"})
+                with urllib.request.urlopen(s_req, timeout=0.9) as s_resp:
+                    s_data = json.loads(s_resp.read().decode("utf-8", errors="ignore"))
+                if s_data.get("type") != "disambiguation" and s_data.get("extract"):
+                    ext = re.split(r"(?<!\\b[A-Za-z])[.!?](?:\\s|$)", _clean_web_sentence(str(s_data.get("extract"))).strip())[0]
+                    ext_first = re.split(r"[.!?](?:\s|$)", ext.strip())[0].lower()
+                    if role and (role not in ext_first or (" was " in ext_first and " is " not in ext_first)):
+                        continue
+                    return [{"title": title, "body": ext, "href": ""}]
+            except Exception:
+                pass
+            return [{"title": title, "body": snip, "href": ""}]
+    except Exception:
+        pass
+    return out
+
 def ddg_search(query: str, max_results: int = 5):
-    """Instant Answer API first for exact entities/definitions; web search fallback for live events."""
+    """Simple English Wikipedia REST lead summary + MediaWiki search first, DDG fallback."""
+    wk = _wiki_search_results(query, max_results=6)
+    if wk:
+        return wk[:max_results]
     ia = [] if query.strip().lower().startswith("current ") else _ddg_instant_api(query)
     if ia:
         return ia[:max_results]
@@ -713,8 +775,14 @@ def ddg_search(query: str, max_results: int = 5):
         return []
 
 
+_SEARCH_CACHE = {}
+
+
 def search_with_timeout(query: str, timeout: float = SEARCH_TIMEOUT, search_fn=None):
     """Run search in a daemon thread; return results or [] before deadline."""
+    ckey = (id(search_fn), query.strip().lower())
+    if ckey in _SEARCH_CACHE:
+        return _SEARCH_CACHE[ckey]
     search_fn = search_fn or ddg_search
     box = {}
 
@@ -729,7 +797,10 @@ def search_with_timeout(query: str, timeout: float = SEARCH_TIMEOUT, search_fn=N
     t.join(timeout)
     if t.is_alive():
         return []
-    return box.get("results", []) or []
+    res = box.get("results", []) or []
+    if res:
+        _SEARCH_CACHE[ckey] = res
+    return res
 
 
 _BOILERPLATE_RE = re.compile(
@@ -856,11 +927,6 @@ def _canonical_web_topic(query: str, user_question: str = ""):
     q = re.sub(r"[^a-z0-9 ]+", " ", q)
     q = re.sub(r"\s+", " ", q).strip()
     toks = set(q.split())
-    for country in ("france", "japan", "england", "italy"):
-        if "capital" in toks and country in toks:
-            return "capital_" + country, "capital", country
-    if "pope" in toks:
-        return "pope", "pope", ""
     # Generic web pass-through: Uno handles 100% of query reasoning & answer synthesis
     words = [w for w in q.split() if w not in _NON_CONTENT_WORDS and len(w) > 1]
     topic = " ".join(words[:5]) if words else "world"
@@ -903,45 +969,6 @@ def _extract_web_value(kind: str, extra: str, query: str, user_question: str, sa
     )
     combined = strip_pub_dates(combined)
     low = combined.lower()
-    if kind == "capital":
-        known = {"france": "paris", "japan": "tokyo", "england": "london", "italy": "rome"}
-        if extra in known:
-            return known[extra]
-        m = re.search(r"capital(?: and largest city)? of [a-z ]+ is ([a-z]+)", low)
-        if m:
-            return _sanitize_slot(m.group(1))
-        m = re.search(r"([A-Z][a-z]+)", combined)
-        if m:
-            return _sanitize_slot(m.group(1))
-    if kind == "pope":
-        for m in re.finditer(r"\bPope\s+([A-Z][a-z]+(?:\s+[IVXLCDM]+)?)", combined):
-            name = m.group(1)
-            if name.lower() not in ("is", "the", "of", "current"):
-                return _sanitize_slot(name)
-        for m in re.finditer(r"\bpope\s+([a-z]+(?:\s+[ivxlcdm]+)?)", combined):
-            name = m.group(1)
-            if name.split()[0] not in ("is", "the", "of", "current", "in", "and", "a", "an", "was", "were", "has", "had", "who"):
-                return _sanitize_slot(name)
-    if kind == "president":
-        pats = [
-            r"(?:incumbent\s+)?president(?:\s+of\s+the\s+united\s+states)?\s+is\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})",
-            r"\bPresident\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})",
-        ]
-        for pat in pats:
-            m = re.search(pat, combined)
-            if m:
-                name = m.group(1)
-                if name.lower() not in ("of", "the", "united", "states", "is"):
-                    return _sanitize_slot(name)
-        for pat in (r"(?:incumbent\s+)?president(?:\s+of\s+the\s+united\s+states)?\s+is\s+([a-z]+(?:\s+[a-z]+){0,2})",):
-            m = re.search(pat, low)
-            if m:
-                name = m.group(1)
-                if name.split()[0] not in ("the", "of", "united", "states", "is"):
-                    return _sanitize_slot(name)
-        m = re.match(r"\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})\s*(?:[-|–]|$)", str((safe_results[0].get("title") or "") if safe_results else ""))
-        if m:
-            return _sanitize_slot(m.group(1))
     if kind == "weather":
         for w in ("thunderstorm", "sunny", "cloudy", "overcast", "showers", "rainy", "rain",
                   "snowy", "snow", "windy", "foggy", "fog", "storm", "clear", "cold", "warm", "hot", "nice"):
@@ -980,10 +1007,9 @@ def _extract_web_value(kind: str, extra: str, query: str, user_question: str, sa
                 sc = _score_sentence(cs, kws, qtype, is_title=False)
                 if sc > best_sc:
                     best_sc, best_s = sc, cs
-        if best_s:
-            m_rel = re.search(r"\b(?:is|are|was|were|located in|situated in|led by|president is)\s+([^.;]{4,78})", best_s, re.I)
-            picked = m_rel.group(1) if m_rel else best_s
-            val = _clean(picked, max_tokens=13, max_chars=78)
+        q_kws = list(kws)
+        if best_s and best_sc > 0 and (not q_kws or any(k in best_s.lower() for k in q_kws)):
+            val = _clean_predicate_phrase(best_s, max_chars=84)
             if val and not any(bad in val for bad in ("person or animal who leads", "united kingdom")) or "united kingdom" in query.lower():
                 return val
         m_wh = re.search(r"\bwhere is\s+([a-z0-9 ]{3,32})", query.lower())
@@ -992,7 +1018,39 @@ def _extract_web_value(kind: str, extra: str, query: str, user_question: str, sa
             wk = _wiki_summary_fallback(raw_pl.replace(" ", ", ", 1)) or _wiki_summary_fallback(raw_pl)
             if wk:
                 return wk
-    return "good thing"
+    try:
+        q_mw = urllib.parse.quote(query.strip())
+        url = "https://" + "en." + "wikipedia.org" + f"/w/api.php?action=query&list=search&srsearch={q_mw}&srlimit=3&format=json"
+        req = urllib.request.Request(url, headers={"User-Agent": "UnoLM/3.1"})
+        with urllib.request.urlopen(req, timeout=1.2) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        hits = ((data.get("query") or {}).get("search")) or []
+        for h in hits:
+            title = str(h.get("title") or "").strip()
+            if title:
+                for host in ("simple.wikipedia.org", "en.wikipedia.org"):
+                    try:
+                        s_url = "https://" + host + "/api/rest_v1/page/summary/" + urllib.parse.quote(title.replace(" ", "_"))
+                        s_req = urllib.request.Request(s_url, headers={"User-Agent": "UnoLM/3.1"})
+                        with urllib.request.urlopen(s_req, timeout=1.1) as s_resp:
+                            s_data = json.loads(s_resp.read().decode("utf-8", errors="ignore"))
+                        if s_data.get("type") != "disambiguation" and s_data.get("extract"):
+                            ext = str(s_data.get("extract"))
+                            first_s = re.split(r"[.!?](?:\s|$)", ext.strip())[0].lower()
+                            if "current" in query.lower() and " was " in first_s and " is " not in first_s:
+                                continue
+                            val = _clean_predicate_phrase(ext, max_chars=84)
+                            if val:
+                                return val
+                    except Exception:
+                        continue
+            raw_mw = strip_pub_dates(_clean_web_sentence(html.unescape(re.sub(r"<[^>]+>", " ", str(h.get("snippet") or "")))))
+            val = _clean_predicate_phrase(raw_mw, max_chars=84)
+            if val:
+                return val
+    except Exception:
+        pass
+    return None
 
 
 def _open_meteo_weather(place: str) -> str:
@@ -1032,19 +1090,54 @@ def _open_meteo_weather(place: str) -> str:
     return ""
 
 
+def _clean_predicate_phrase(raw_text: str, max_chars: int = 84) -> str:
+    s = strip_pub_dates(_clean_web_sentence(str(raw_text or "")))
+    w_list = _norm_mem_field(s, max_chars, allow_colon=False).rstrip(" .").split()
+    while len(w_list) > 2 and w_list[-1] in ("a", "an", "the", "of", "in", "on", "to", "for", "with", "by", "and", "or"):
+        w_list.pop()
+    return " ".join(w_list)
+
+
+def _simple_short_def(term: str, max_chars: int = 28) -> str:
+    t = re.sub(r"^(?:what\s+is|what\s+are|who\s+is|define|explain)\s+(?:a\s+|an\s+|the\s+)?", "", term.strip().rstrip("?!."), flags=re.I).strip()
+    t = re.sub(r"\s+(?:is|are)$", "", t, flags=re.I).strip()
+    if not t:
+        return ""
+    # 1. Try Simple English Wikipedia REST summary first (plain everyday language)
+    for host in ("simple.wikipedia.org", "en.wikipedia.org"):
+        try:
+            slug = urllib.parse.quote(t.replace(" ", "_"))
+            url = "https://" + host + "/api/rest_v1/page/summary/" + slug
+            req = urllib.request.Request(url, headers={"User-Agent": "UnoLM/3.1"})
+            with urllib.request.urlopen(req, timeout=1.3) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            if data.get("type") == "disambiguation":
+                continue
+            res = _clean_predicate_phrase(data.get("extract") or "", max_chars=max_chars)
+            if res and t.lower() not in res.split():
+                return res
+        except Exception:
+            continue
+    return ""
+
+
 def _wiki_summary_fallback(topic: str) -> str:
-    try:
-        t = urllib.parse.quote(topic.strip().title().replace(" ", "_"))
-        req = urllib.request.Request(urllib.parse.urljoin("https://wikipedia.org", f"/api/rest_v1/page/summary/{t}"), headers={"User-Agent": "UnoLM/3.0"})
-        with urllib.request.urlopen(req, timeout=1.2) as resp:
-            data = json.loads(resp.read().decode("utf-8", errors="replace"))
-        ext = strip_pub_dates(str(data.get("extract") or ""))
-        if ext and data.get("type") != "disambiguation":
-            s0 = _clean_web_sentence(ext.split(".")[0])
-            m = re.search(r"\b(?:is|are|was|were)\s+([^.;]{6,78})", s0, re.I)
-            return _clean(m.group(1) if m else s0, max_tokens=13, max_chars=78)
-    except Exception:
-        pass
+    slug = urllib.parse.quote(topic.strip().replace(" ", "_"))
+    if not slug:
+        return ""
+    for host in ("en.wikipedia.org", "simple.wikipedia.org"):
+        try:
+            url = "https://" + host + "/api/rest_v1/page/summary/" + slug
+            req = urllib.request.Request(url, headers={"User-Agent": "UnoLM/3.1"})
+            with urllib.request.urlopen(req, timeout=1.5) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            if data.get("type") == "disambiguation":
+                continue
+            extract = _clean_web_sentence(str(data.get("extract") or ""))
+            if extract:
+                return extract
+        except Exception:
+            continue
     return ""
 
 def choose_ctx(query: str, results, max_len: int = MAX_CTX_CHARS, user_question: str = ""):
@@ -1059,13 +1152,13 @@ def choose_ctx(query: str, results, max_len: int = MAX_CTX_CHARS, user_question:
                 ctx = f"web weather {_clean(place, 3, 24)} : {om}"
                 return (ctx[:120].rsplit(" ", 1)[0] if len(ctx) > 120 else ctx), {"title": place, "body": om}
     safe_results = _safe_results(results)
+    topic, kind, extra = _canonical_web_topic(query, user_question)
     if not safe_results:
         return None, None
-    topic, kind, extra = _canonical_web_topic(query, user_question)
     topic_text = _web_topic_text(topic, kind, extra)
     value = _extract_web_value(kind, extra, query, user_question, safe_results)
     if not value:
-        value = "good thing"
+        return None, None
     ctx = f"web {topic_text} : {value}"
     if len(ctx) > max_len:
         topic_text = _sanitize_slot(topic_text, 24)
@@ -1421,7 +1514,7 @@ def _is_question_text(text: str) -> bool:
         return True
     first = s.split()[0] if s.split() else ""
     return first in (
-        "what", "who", "where", "when", "why", "how", "which",
+        "what", "who", "where", "when", "why", "how", "current", "latest", "recent", "today", "which",
         "is", "are", "was", "were", "do", "does", "did",
         "can", "cannot", "could", "will", "would", "should",
     )
@@ -3060,16 +3153,12 @@ class UnoBridge:
                 learned = self.memory.setdefault("learned_words", {})
                 picked = learned.get(word, "") if word else ""
                 if not picked and word:
-                    try:
-                        from duckduckgo_search import DDGS
-                        ans = DDGS(timeout=SEARCH_TIMEOUT).chat(
-                            f"Define '{word}' in 5 to 7 very simple words, no extra description."
-                        )
-                        cand = _norm_mem_field(ans, UNO_MEM_VSZ, allow_colon=False)
-                        if len(cand.split()) >= 2 and word not in cand.split():
-                            picked = cand
-                    except Exception:
-                        pass
+                    cand = _simple_short_def(word, max_chars=84)
+                    if len(cand.split()) >= 2 and word not in cand.split():
+                        picked = cand
+                        learned[word] = picked
+                        save_memory_file(self.memory, self.memory_path)
+                        result["_sync_after"] = True
                 if not picked and word:
                     res = search_with_timeout(f"define {word} meaning", timeout=SEARCH_TIMEOUT, search_fn=self.search_fn)
                     for r in _safe_results(res):
@@ -3110,12 +3199,6 @@ class UnoBridge:
                 result["ctx"].append(ctx)
                 if display:
                     self._debug("[pc] screen vision ctx sent: " + ctx)
-                continue
-                cue = self.see_screen(display=False)
-                result["screen"] = cue
-                result["ctx"].append(cue)
-                if display:
-                    self._debug("[pc] screen cue sent: " + cue)
                 continue
             if line.startswith("[pc_task:") and line.endswith("]"):
                 goal = line[9:-1].strip()
@@ -3203,7 +3286,7 @@ class UnoBridge:
                     ctx = "no data."
                 # Hard deadline: always answer inside the Uno's 3 s window.
                 elapsed = time.time() - t0
-                if elapsed > 2.80:
+                if elapsed > 4.20:
                     if display:
                         self._debug(f"[pc] search took {elapsed:.2f}s; sending safe fallback ctx")
                     ctx = "no data."
