@@ -34,9 +34,9 @@
 #define SEQ_LEN    MODEL_SEQ_LEN
 #define WROW       (D_MODEL / 2)
 #define KV_HALF    (KV_DIM / 2)
-#define MAX_GEN_TOKENS 28
-#define CTX_RESERVE_TOKENS 16
-#define ANS_MAX    159
+#define MAX_GEN_TOKENS 32
+#define CTX_RESERVE_TOKENS 24
+#define ANS_MAX    220
 #define Q_BUF_LEN  64
 #define CTX_BUF_LEN 128
 #define MEM_ADDR 64
