@@ -939,7 +939,7 @@ static int read_norm_line(int c, char *buf, uint8_t maxlen, uint32_t deadline) {
 
 /* Parse a question from UART starting with first (either raw first char or
  * the char after "Q:").  Returns length and sets unsafe. */
-static const char SPEECH_MAP[] PROGMEM = "u\0you\0r\0are\0im\0i am\0dont\0do not\0cant\0cannot\0whats\0what is\0hows\0how is\0whos\0who is\0";
+static const char SPEECH_MAP[] PROGMEM = "u\0you\0feeling\0feel\0r\0are\0im\0i am\0dont\0do not\0cant\0cannot\0whats\0what is\0hows\0how is\0whos\0who is\0";
 static const char *speech_lookup(const char *w, uint8_t wl) {
   const char *p = SPEECH_MAP;
   while (pgm_read_byte(p)) {
@@ -1113,7 +1113,7 @@ static uint8_t trim_tool_line(uint8_t tl) {
 
 static void send_offline_fallback(void) {
   send_mood();
-  uart_puts_P(PSTR("a: i cannot check live information without web access.\n"));
+  uart_puts_P(PSTR("a: i cannot check live without web access.\n"));
 }
 
 static void send_search(const char *query, uint8_t qlen) {
