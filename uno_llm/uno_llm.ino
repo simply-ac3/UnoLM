@@ -90,13 +90,20 @@ static const char NEG_WORDS[] PROGMEM =
 /* On-chip conversational QoL string banks (PROGMEM)                  */
 /* ------------------------------------------------------------------ */
 static const char GREET_REPLIES[] PROGMEM =
-  "hi\0hey\0";
+  "hi\0hey\0yo\0greetings\0hi there\0";
 static const char HELP_TEXT[] PROGMEM =
-  "chat joke\0";
+  "chat joke\0i can help you chat\0";
 static const char JOKES[] PROGMEM =
-  "why did the chicken cross the road? to get to the other side.\0";
+  "why did the chicken cross the road? to get to the other side.\0"
+  "what do you call a fake noodle? an impasta.\0";
 static const char DONT_KNOW[] PROGMEM =
-  "unsure.\0";
+  "unsure.\0"
+  "not sure.\0"
+  "i haven't learned that yet.\0";
+static const char IDENTITY_TEXT[] PROGMEM =
+  "i am uno.\0"
+  "i am an arduino.\0"
+  "your arduino friend.\0";
 
 static inline bool is_word_char(char c) {
   return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');

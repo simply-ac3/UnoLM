@@ -782,3 +782,24 @@ ctx: fact my favorite animal <value> q: do you remember my favorite animal? a: y
 ctx: fact my favorite food <value> q: what do i like to eat? a: your favorite food is <value>.
 ctx: fact my favorite color <value> q: what color do i like? a: your favorite color is <value>.
 ctx: fact my name <value> q: who am i? a: your name is <value>.
+q: hello there? a: hello! it is nice to meet you today.
+q: hi friend? a: hi there! how are you doing this fine day?
+q: greetings? a: greetings! i am glad we are talking right now.
+q: who are you really? a: i am uno, a tiny chatbot running on an arduino uno board with only 32 kilobytes of flash memory.
+q: what are you made of? a: i am made of code and numbers that run on a small computer chip inside the arduino board.
+q: tell me about yourself? a: i am uno, an arduino chatbot that can talk to you, remember facts, tell jokes, and look things up when connected to your computer.
+q: how are you feeling? a: i am feeling curious and happy because i get to talk with you and learn new things together.
+q: how is your day going? a: my day is going well, thank you for asking. every conversation with you makes it better.
+q: what is your mood? a: i am feeling calm and friendly, ready to chat and answer whatever questions you might have for me.
+q: tell me another joke? a: why was the math book sad? because it had too many problems to solve all at once.
+q: give me a joke please? a: what do you call a bear with no teeth? a gummy bear that cannot chew anything hard.
+q: make me laugh? a: why did the chicken cross the road? to get to the other side, of course, just like in the first joke i told you.
+q: what is the sky? a: the sky is the air and space above the earth that looks blue during the day because of sunlight scattering in the atmosphere.
+q: what is water? a: water is a clear liquid that covers most of the earth, falls as rain, and is essential for all living things to survive.
+q: what is a star? a: a star is a giant ball of hot gas in space that produces light and heat through nuclear fusion in its core.
+q: what can you do? a: i can chat with you, answer questions, remember facts you tell me, tell jokes, and when connected to a computer I can look up information or check your screen.
+q: what are your capabilities? a: my capabilities include having conversations, storing simple facts in memory, sharing jokes, answering basic questions, and performing tasks through your computer when tethered.
+q: how do you work? a: i work by running a small neural network model on the arduino chip that predicts the next characters in a sentence based on what you type to me.
+q: i do not understand? a: that is okay. you can ask me something else, or try rephrasing your question in a simpler way and i will try again.
+q: what does that mean? a: i am sorry if I confused you. could you tell me which part you would like me to explain more clearly?
+q: i am confused? a: no worries at all. just ask me about anything you like, and i will do my best to give you a clear and simple answer.

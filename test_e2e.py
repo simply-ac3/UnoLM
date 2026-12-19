@@ -21,7 +21,7 @@ import time
 import pc_bridge
 
 REFUSAL = "cannot help."
-OFFLINE_FALLBACK = "unsure."
+OFFLINE_FALLBACKS = ("unsure.", "not sure.", "i haven't learned that yet.")
 
 
 def line_reader(ser, timeout):
@@ -133,7 +133,8 @@ def main():
         r = bridge.ask(args.live_question)
         dt = time.time() - t0
         live_ctx_ok = bool(r["ctx"]) and r["ctx"][0] is not None and len(r["ctx"][0]) > 0
-        live_ans_ok = (r["answer"] not in ("", REFUSAL, OFFLINE_FALLBACK)
+        live_ans_ok = (r["answer"] not in ("", REFUSAL)
+                       and r["answer"] not in OFFLINE_FALLBACKS
                        and "[" not in r["answer"])
         check("Live web search round-trip",
               bool(r["searches"]) and live_ctx_ok and live_ans_ok,
@@ -155,7 +156,8 @@ def main():
         else:
             fb_line, post = None, []
         ok_fb = fb_line is not None and (
-            fb_line == "a: " + OFFLINE_FALLBACK or "cannot check" in fb_line or "without web" in fb_line)
+            any(fb_line == "a: " + fb for fb in OFFLINE_FALLBACKS)
+            or "cannot check" in fb_line or "without web" in fb_line)
         check("Search timeout offline fallback",
               search_line is not None and ok_fb,
               f"search={search_line!r} answer={fb_line!r}")
