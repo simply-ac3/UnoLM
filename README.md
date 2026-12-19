@@ -56,7 +56,7 @@ Every token is predicted directly on the 8-bit microcontroller using fixed-point
 | :--- | :--- | :--- |
 | **Microcontroller** | ATmega328P (8-bit AVR, 16 MHz) | Arduino Uno Rev 3 |
 | **Compiled Flash** | **31,724 bytes** (98%) | 32,256 bytes max |
-| **Compiled SRAM** | **1,435 bytes** (70%) | 2,048 bytes max |
+| **Compiled SRAM** | **1,496 bytes** (73%) | 2,048 bytes max |
 | **Parameters** | **31,152 parameters** (`w48_l2_d32_ff112`) | 4-bit weights, embeddings & row scales |
 | **Architecture** | 2 layers, `D_MODEL=32`, 8 heads (`hd=4`), `FF=112`, `SEQ_LEN=48` | Shared K/V cache, folded RMSNorm |
 | **Vocabulary** | **320 tokens** (`uint16_t` IDs + 88-byte dynamic slots `<word>`, `<name>`, `<value>`) | 5-bit packed `PROGMEM` bitstream |
