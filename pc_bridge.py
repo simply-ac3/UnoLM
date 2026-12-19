@@ -49,7 +49,7 @@ except ImportError:
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
-REFUSAL_TEXT = "i cannot help with that."
+REFUSAL_TEXT = "cannot help."
 REFUSAL_LINE = "a: " + REFUSAL_TEXT
 UNO_ALPHABET = set("abcdefghijklmnopqrstuvwxyz0123456789 ?:.[]!,")
 SEARCH_TIMEOUT = 1.80          # must stay below the firmware's 3.0 s wait
@@ -1074,13 +1074,13 @@ def _extract_web_value(kind: str, extra: str, query: str, user_question: str, sa
     # --- kind-specific extraction ---
     if kind == "weather":
         for w in ("thunderstorm", "sunny", "cloudy", "overcast", "showers", "rainy", "rain",
-                  "snowy", "snow", "windy", "foggy", "fog", "storm", "clear", "cold", "warm", "hot", "nice"):
+                  "snowy", "snow", "windy", "foggy", "fog", "storm", "clear", "cold", "warm", "hot"):
             if re.search(r"\b" + w + r"\b", low):
                 return _sanitize_slot(w)
         m = re.search(r"(-?\d{1,2})\s*(?:°|degrees?)?\s*c\b", low)
         if m:
             return _sanitize_slot(m.group(1) + " degrees")
-        return "nice"
+        return None
     if kind == "price":
         m = re.search(r"\$\s*([0-9][0-9,]*(?:\.[0-9]+)?)", combined)
         if not m:
@@ -1088,7 +1088,7 @@ def _extract_web_value(kind: str, extra: str, query: str, user_question: str, sa
         if m:
             val = m.group(1).replace(",", "").split(".")[0]
             return _sanitize_slot(val)
-        return "good price" if "price" in VOCAB_WORDS else "good"
+        return None
     if kind == "capital" and extra and safe_results:
         pat = re.compile(r"\b(?:the\s+)?capital\s+(?:of\s+)?" + re.escape(extra) + r"\s+(?:is|are)\s+([a-z0-9 ]{2,30})", re.I)
         m = pat.search(combined)
@@ -1134,14 +1134,7 @@ def _extract_web_value(kind: str, extra: str, query: str, user_question: str, sa
         return None
     if kind == "when" and extra and safe_results:
         extra_words = set(extra.lower().split())
-        # Fallback: search entire combined text for any date (most reliable)
-        m_date = re.search(r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2},?\s+\d{4}\b", raw_combined, re.I)
-        if m_date:
-            return _sanitize_slot(m_date.group(0))
-        m_year = re.search(r"\b\d{4}\b", raw_combined)
-        if m_year:
-            return _sanitize_slot(m_year.group(0))
-        # Sentence-level: look for date near entity name
+        # Sentence-level: look for date near entity name (entity words must be present)
         for raw_s in re.split(r"(?<=[.!?])\s+", raw_combined):
             cs = _clean_web_sentence(raw_s)
             if not cs:
@@ -1154,9 +1147,6 @@ def _extract_web_value(kind: str, extra: str, query: str, user_question: str, sa
                 m_year = re.search(r"\b\d{4}\b", cs)
                 if m_year:
                     return _sanitize_slot(m_year.group(0))
-                val = _clean_predicate_phrase(cs, max_chars=84)
-                if val:
-                    return val
         return None
     if kind == "how_many" and extra and safe_results:
         extra_words = set(extra.lower().split())
@@ -1178,14 +1168,16 @@ def _extract_web_value(kind: str, extra: str, query: str, user_question: str, sa
                         return val
         return None
     if kind == "how_much" and extra and safe_results:
+        extra_words = set(extra.lower().split())
         for r in safe_results[:4]:
             body = strip_pub_dates(str(r.get("body") or r.get("snippet") or ""))
             for raw_s in re.split(r"(?<=[.!?])\s+", body):
                 cs = _clean_web_sentence(raw_s)
                 if not cs:
                     continue
+                cs_words = set(cs.lower().split())
                 m = re.search(r"\$?\s*([0-9][0-9,]*(\.[0-9]+)?)", cs)
-                if m:
+                if m and extra_words & cs_words:
                     return _sanitize_slot(m.group(1).replace(",", ""))
         return None
     if kind == "define" and extra and safe_results:
@@ -1208,7 +1200,7 @@ def _extract_web_value(kind: str, extra: str, query: str, user_question: str, sa
             val = _sanitize_slot(title)
             if val:
                 return val
-        return "good news"
+        return None
 
     # --- generic extraction: score sentences by keyword overlap ---
     if safe_results:

@@ -92,11 +92,11 @@ static const char NEG_WORDS[] PROGMEM =
 static const char GREET_REPLIES[] PROGMEM =
   "hi\0hey\0";
 static const char HELP_TEXT[] PROGMEM =
-  "i chat and joke\0";
+  "chat joke\0";
 static const char JOKES[] PROGMEM =
   "why did the chicken cross the road? to get to the other side.\0";
 static const char DONT_KNOW[] PROGMEM =
-  "not sure.\0";
+  "unsure.\0";
 
 static inline bool is_word_char(char c) {
   return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
@@ -201,7 +201,7 @@ static void tick_state(void) {
   }
 }
 
-/* Full substring scan with word-start boundary (incoming text / lists). */
+/* Full substring scan with word-boundary on both sides (incoming text / lists). */
 static bool scan_list(const char *s, uint8_t len, const char *list) {
   const char *p = list;
   while (pgm_read_byte(p)) {
@@ -211,7 +211,11 @@ static bool scan_list(const char *s, uint8_t len, const char *list) {
       if (i != 0 && is_word_char(s[i - 1])) continue;
       uint8_t j = 0;
       while (j < elen && s[i + j] == (char)pgm_read_byte(p + j)) j++;
-      if (j == elen) return true;
+      if (j == elen) {
+        /* right-side word boundary: next char must not be a word char */
+        if (i + elen < len && is_word_char(s[i + elen])) continue;
+        return true;
+      }
     }
     p += elen + 1;
   }
@@ -1160,7 +1164,7 @@ static uint8_t wait_for_ctx(void) {
 /* ------------------------------------------------------------------ */
 static void send_refusal(void) {
   send_mood();
-  uart_puts_P(PSTR("a: i cannot help with that.\n"));
+  uart_puts_P(PSTR("a: cannot help.\n"));
 }
 
 static void send_answer_head(void) {
@@ -1178,7 +1182,7 @@ static void send_line_answer(const char *s, uint8_t len) {
 
 static void send_fact_ack(void) {
   send_answer_head();
-  uart_puts_P(PSTR("okay. i will remember that.\n"));
+  uart_puts_P(PSTR("okay, remembered.\n"));
 }
 
 static uint8_t trim_tool_line(uint8_t tl) {
