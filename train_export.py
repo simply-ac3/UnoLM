@@ -1030,7 +1030,7 @@ def export_header(model: TinyTransformer, ex: Exponents, out_path: str, meta_pat
 # ---------------------------------------------------------------------------
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--config", default="w48_l2_d32_ff128", choices=sorted(CONFIGS))
+    ap.add_argument("--config", default="w48_l2_d32_ff112", choices=sorted(CONFIGS))
     ap.add_argument("--dataset", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "dataset.txt"))
     ap.add_argument("--out-dir", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "uno_llm"))
     ap.add_argument("--checkpoint-dir", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "checkpoints"))

@@ -21,7 +21,7 @@ import time
 import pc_bridge
 
 REFUSAL = "i cannot help with that."
-OFFLINE_FALLBACK = "i cannot check live information without web access."
+OFFLINE_FALLBACK = "not sure."
 
 
 def line_reader(ser, timeout):

@@ -923,12 +923,91 @@ def _safe_results(results):
 
 
 def _canonical_web_topic(query: str, user_question: str = ""):
-    q = expand_contractions((str(query or "") + " " + str(user_question or "")).lower())
+    # Prefer the original human question for pattern matching; fall back to
+    # the Uno's search query if the question didn't yield a pattern.
+    q = expand_contractions(str(user_question or query or "")).lower()
     q = re.sub(r"[^a-z0-9 ]+", " ", q)
     q = re.sub(r"\s+", " ", q).strip()
-    toks = set(q.split())
-    # Generic web pass-through: Uno handles 100% of query reasoning & answer synthesis
-    words = [w for w in q.split() if w not in _NON_CONTENT_WORDS and len(w) > 1]
+
+    # Stop words that terminate a captured entity name.
+    _STOP = {"the","a","an","is","are","was","were","what","who","where","when",
+             "how","do","does","did","can","could","would","should","tell","me",
+             "of","in","for","at","on","with","by","from","and","or","but","not",
+             "mean","means","meaning","definition","define","tell","about"}
+
+    def _clean_entity(ent: str) -> str:
+        return " ".join(w for w in ent.split() if w not in _STOP).strip()
+
+    # --- specific question patterns: map to a canonical topic + kind ---
+    # capital of X / X capital
+    m = re.search(r"\bcapital\s+(?:of\s+)?([a-z0-9]+(?:\s+[a-z0-9]+){0,3})", q)
+    if m:
+        place = _clean_entity(m.group(1))
+        if place:
+            return f"capital_{place.replace(' ', '_')}", "capital", place
+    m = re.search(r"\b([a-z0-9]+(?:\s+[a-z0-9]+){0,3})\s+capital\b", q)
+    if m:
+        place = _clean_entity(m.group(1))
+        if place:
+            return f"capital_{place.replace(' ', '_')}", "capital", place
+    # weather in/for/at X
+    m = re.search(r"\bweather\s+(?:in|for|at|of)?\s*([a-z0-9]+(?:\s+[a-z0-9]+){0,3})", q)
+    if m:
+        place = _clean_entity(m.group(1))
+        if place:
+            return f"weather_{place.replace(' ', '_')}", "weather", place
+    # who is/was X
+    m = re.search(r"\bwho\s+(?:is|was)\s+([a-z0-9 .' -]{2,40})", q)
+    if m:
+        person = _clean_entity(m.group(1))
+        if person:
+            return f"who_{person.replace(' ', '_')}", "who", person
+    # where is X
+    m = re.search(r"\bwhere\s+is\s+([a-z0-9]+(?:\s+[a-z0-9]+){0,3})", q)
+    if m:
+        place = _clean_entity(m.group(1))
+        if place:
+            return f"where_{place.replace(' ', '_')}", "where", place
+    # when is/was X
+    m = re.search(r"\bwhen\s+(?:is|was)\s+([a-z0-9]+(?:\s+[a-z0-9]+){0,3})", q)
+    if m:
+        thing = _clean_entity(m.group(1))
+        if thing:
+            return f"when_{thing.replace(' ', '_')}", "when", thing
+    # how many X
+    m = re.search(r"\bhow many\s+([a-z0-9]+(?:\s+[a-z0-9]+){0,3})", q)
+    if m:
+        thing = _clean_entity(m.group(1))
+        if thing:
+            return f"howmany_{thing.replace(' ', '_')}", "how_many", thing
+    # how much X
+    m = re.search(r"\bhow much\s+([a-z0-9]+(?:\s+[a-z0-9]+){0,3})", q)
+    if m:
+        thing = _clean_entity(m.group(1))
+        if thing:
+            return f"howmuch_{thing.replace(' ', '_')}", "how_much", thing
+    # define X / what does X mean
+    m = re.search(r"\b(?:define|what\s+does\s+([a-z0-9]+)\s+mean)\b", q)
+    if m:
+        term = _clean_entity(m.group(1) or "")
+        if not term:
+            m2 = re.search(r"\bdefine\s+([a-z0-9]+(?:\s+[a-z0-9]+){0,2})", q)
+            if m2:
+                term = _clean_entity(m2.group(1))
+        if term:
+            return f"define_{term.replace(' ', '_')}", "define", term
+    # price of X
+    m = re.search(r"\bprice\s+(?:of\s+)?([a-z0-9]+(?:\s+[a-z0-9]+){0,3})", q)
+    if m:
+        item = _clean_entity(m.group(1))
+        if item:
+            return f"price_{item.replace(' ', '_')}", "price", item
+
+    # Fall back to the Uno's search query if the question had no pattern.
+    q2 = expand_contractions(str(query or "")).lower()
+    q2 = re.sub(r"[^a-z0-9 ]+", " ", q2)
+    q2 = re.sub(r"\s+", " ", q2).strip()
+    words = [w for w in q2.split() if w not in _NON_CONTENT_WORDS and len(w) > 1]
     topic = " ".join(words[:5]) if words else "world"
     return topic, "generic", ""
 
@@ -953,7 +1032,28 @@ def _web_topic_text(topic: str, kind: str, extra: str) -> str:
         "latest_match_results": "latest match results",
         "latest_election_results": "latest election results",
     }
-    t = mapping.get(topic, topic)
+    if topic in mapping:
+        t = mapping[topic]
+    elif kind == "capital" and extra:
+        t = f"capital {extra}"
+    elif kind == "weather" and extra:
+        t = f"weather {extra}"
+    elif kind == "who" and extra:
+        t = f"who is {extra}"
+    elif kind == "where" and extra:
+        t = f"where is {extra}"
+    elif kind == "when" and extra:
+        t = f"when {extra}"
+    elif kind == "how_many" and extra:
+        t = f"how many {extra}"
+    elif kind == "how_much" and extra:
+        t = f"how much {extra}"
+    elif kind == "define" and extra:
+        t = f"define {extra}"
+    elif kind == "price" and extra:
+        t = f"price of {extra}"
+    else:
+        t = topic
     # keep topic tokens in the known vocabulary/structural alphabet wherever possible
     words = []
     for w in re.findall(r"[a-z0-9]+", t.lower()):
@@ -967,8 +1067,11 @@ def _extract_web_value(kind: str, extra: str, query: str, user_question: str, sa
         (str(r.get("title") or "") + " . " + str(r.get("body") or r.get("snippet") or ""))
         for r in safe_results
     )
+    raw_combined = combined  # preserve before date stripping for 'when' extraction
     combined = strip_pub_dates(combined)
     low = combined.lower()
+
+    # --- kind-specific extraction ---
     if kind == "weather":
         for w in ("thunderstorm", "sunny", "cloudy", "overcast", "showers", "rainy", "rain",
                   "snowy", "snow", "windy", "foggy", "fog", "storm", "clear", "cold", "warm", "hot", "nice"):
@@ -986,6 +1089,117 @@ def _extract_web_value(kind: str, extra: str, query: str, user_question: str, sa
             val = m.group(1).replace(",", "").split(".")[0]
             return _sanitize_slot(val)
         return "good price" if "price" in VOCAB_WORDS else "good"
+    if kind == "capital" and extra and safe_results:
+        pat = re.compile(r"\b(?:the\s+)?capital\s+(?:of\s+)?" + re.escape(extra) + r"\s+(?:is|are)\s+([a-z0-9 ]{2,30})", re.I)
+        m = pat.search(combined)
+        if m:
+            return _sanitize_slot(m.group(1).strip())
+        pat2 = re.compile(r"\b([A-Z][a-z0-9 ]{2,30})\s+(?:is|are)\s+(?:the\s+)?capital\s+(?:of\s+)?" + re.escape(extra), re.I)
+        m2 = pat2.search(combined)
+        if m2:
+            return _sanitize_slot(m2.group(1).strip())
+        for r in safe_results[:3]:
+            body = strip_pub_dates(str(r.get("body") or r.get("snippet") or ""))
+            m3 = re.search(r"\bcapital\s+(?:of\s+)?[a-z0-9 ]{2,30}\s+(?:is|are)\s+([A-Z][a-z0-9 ]{2,30})", body)
+            if m3:
+                return _sanitize_slot(m3.group(1).strip())
+            m4 = re.search(r"\b([A-Z][a-z0-9 ]{2,30})\s+(?:is|are)\s+(?:the\s+)?capital", body)
+            if m4:
+                return _sanitize_slot(m4.group(1).strip())
+        return None
+    if kind == "who" and extra and safe_results:
+        extra_words = set(extra.lower().split())
+        for r in safe_results[:4]:
+            body = strip_pub_dates(str(r.get("body") or r.get("snippet") or ""))
+            for raw_s in re.split(r"(?<=[.!?])\s+", body):
+                cs = _clean_web_sentence(raw_s)
+                if not cs:
+                    continue
+                if extra_words & set(cs.lower().split()) and any(w in cs.lower() for w in ("is", "was", "born", "pope", "president", "leader")):
+                    val = _clean_predicate_phrase(cs, max_chars=84)
+                    if val:
+                        return val
+        return None
+    if kind == "where" and extra and safe_results:
+        for r in safe_results[:4]:
+            body = strip_pub_dates(str(r.get("body") or r.get("snippet") or ""))
+            for raw_s in re.split(r"(?<=[.!?])\s+", body):
+                cs = _clean_web_sentence(raw_s)
+                if not cs:
+                    continue
+                if extra.lower() in cs.lower() and any(w in cs.lower() for w in ("in", "at", "located", "capital", "city", "country")):
+                    val = _clean_predicate_phrase(cs, max_chars=84)
+                    if val:
+                        return val
+        return None
+    if kind == "when" and extra and safe_results:
+        extra_words = set(extra.lower().split())
+        # Fallback: search entire combined text for any date (most reliable)
+        m_date = re.search(r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2},?\s+\d{4}\b", raw_combined, re.I)
+        if m_date:
+            return _sanitize_slot(m_date.group(0))
+        m_year = re.search(r"\b\d{4}\b", raw_combined)
+        if m_year:
+            return _sanitize_slot(m_year.group(0))
+        # Sentence-level: look for date near entity name
+        for raw_s in re.split(r"(?<=[.!?])\s+", raw_combined):
+            cs = _clean_web_sentence(raw_s)
+            if not cs:
+                continue
+            cs_words = set(cs.lower().split())
+            if extra_words & cs_words and any(w in cs.lower() for w in ("in", "on", "was", "is", "dated", "founded", "established", "born")):
+                m_date = re.search(r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2},?\s+\d{4}\b", cs, re.I)
+                if m_date:
+                    return _sanitize_slot(m_date.group(0))
+                m_year = re.search(r"\b\d{4}\b", cs)
+                if m_year:
+                    return _sanitize_slot(m_year.group(0))
+                val = _clean_predicate_phrase(cs, max_chars=84)
+                if val:
+                    return val
+        return None
+    if kind == "how_many" and extra and safe_results:
+        extra_words = set(extra.lower().split())
+        _NUM_WORDS = {"zero","one","two","three","four","five","six","seven","eight","nine","ten",
+                      "eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen",
+                      "eighteen","nineteen","twenty","dozen","hundred","thousand","million","many","several","some","few"}
+        for r in safe_results[:4]:
+            body = strip_pub_dates(str(r.get("body") or r.get("snippet") or ""))
+            for raw_s in re.split(r"(?<=[.!?])\s+", body):
+                cs = _clean_web_sentence(raw_s)
+                if not cs:
+                    continue
+                cs_words = set(cs.lower().split())
+                cs_toks = re.findall(r"[a-z0-9]+", cs.lower())
+                has_num = any(t.isdigit() or t in _NUM_WORDS for t in cs_toks)
+                if has_num and extra_words & cs_words:
+                    val = _clean_predicate_phrase(cs, max_chars=84)
+                    if val:
+                        return val
+        return None
+    if kind == "how_much" and extra and safe_results:
+        for r in safe_results[:4]:
+            body = strip_pub_dates(str(r.get("body") or r.get("snippet") or ""))
+            for raw_s in re.split(r"(?<=[.!?])\s+", body):
+                cs = _clean_web_sentence(raw_s)
+                if not cs:
+                    continue
+                m = re.search(r"\$?\s*([0-9][0-9,]*(\.[0-9]+)?)", cs)
+                if m:
+                    return _sanitize_slot(m.group(1).replace(",", ""))
+        return None
+    if kind == "define" and extra and safe_results:
+        for r in safe_results[:4]:
+            body = strip_pub_dates(str(r.get("body") or r.get("snippet") or ""))
+            for raw_s in re.split(r"(?<=[.!?])\s+", body):
+                cs = _clean_web_sentence(raw_s)
+                if not cs:
+                    continue
+                if extra.lower() in cs.lower() and any(w in cs.lower() for w in ("is", "are", "means", "refers", "term", "word")):
+                    val = _clean_predicate_phrase(cs, max_chars=84)
+                    if val:
+                        return val
+        return None
     if kind == "news":
         if safe_results:
             title = strip_pub_dates(str(safe_results[0].get("title") or ""))
@@ -995,6 +1209,8 @@ def _extract_web_value(kind: str, extra: str, query: str, user_question: str, sa
             if val:
                 return val
         return "good news"
+
+    # --- generic extraction: score sentences by keyword overlap ---
     if safe_results:
         kws, qtype = _question_keywords(query, user_question)
         best_s, best_sc = "", -999.0
@@ -1012,12 +1228,8 @@ def _extract_web_value(kind: str, extra: str, query: str, user_question: str, sa
             val = _clean_predicate_phrase(best_s, max_chars=84)
             if val and not any(bad in val for bad in ("person or animal who leads", "united kingdom")) or "united kingdom" in query.lower():
                 return val
-        m_wh = re.search(r"\bwhere is\s+([a-z0-9 ]{3,32})", query.lower())
-        if m_wh:
-            raw_pl = m_wh.group(1).strip()
-            wk = _wiki_summary_fallback(raw_pl.replace(" ", ", ", 1)) or _wiki_summary_fallback(raw_pl)
-            if wk:
-                return wk
+
+    # --- Wikipedia fallback for any kind ---
     try:
         q_mw = urllib.parse.quote(query.strip())
         url = "https://" + "en." + "wikipedia.org" + f"/w/api.php?action=query&list=search&srsearch={q_mw}&srlimit=3&format=json"
@@ -1091,7 +1303,7 @@ def _open_meteo_weather(place: str) -> str:
 
 
 def _clean_predicate_phrase(raw_text: str, max_chars: int = 84) -> str:
-    s = strip_pub_dates(_clean_web_sentence(str(raw_text or "")))
+    s = _clean_web_sentence(str(raw_text or ""))
     w_list = _norm_mem_field(s, max_chars, allow_colon=False).rstrip(" .").split()
     while len(w_list) > 2 and w_list[-1] in ("a", "an", "the", "of", "in", "on", "to", "for", "with", "by", "and", "or"):
         w_list.pop()
@@ -1165,6 +1377,15 @@ def choose_ctx(query: str, results, max_len: int = MAX_CTX_CHARS, user_question:
         ctx = f"web {topic_text} : {value}"
     if check_safety(ctx)[0] or not ctx.strip():
         return None, None
+    # Answer verification: for generic results only, the extracted value must
+    # touch at least one content word from the user's question.  Kind-specific
+    # extractions (capital/weather/who/etc.) are already targeted by pattern,
+    # so skip the check for them.
+    if kind == "generic":
+        uq_words = set(re.findall(r"[a-z0-9]{3,}", str(user_question or "").lower()))
+        uq_words -= _CTX_STOPWORDS
+        if uq_words and not any(w in value.lower() for w in uq_words):
+            return None, None
     return ctx, safe_results[0]
 
 
@@ -3019,6 +3240,15 @@ class UnoBridge:
                 self.log("pc> " + ans)
             return {"normalized": "/mood", "local": True, "mood_state": dict(ms),
                     "answer": ans, "raw_answers": [ans]}
+        if low == "/help" or low.startswith("/help "):
+            help_text = (
+                "commands: /compact /save /facts /words /forget <key> /mood "
+                "/see_screen /task <goal> /hid <action> /help"
+            )
+            if display:
+                self.log("pc> " + help_text)
+            return {"normalized": "/help", "local": True, "answer": help_text,
+                    "raw_answers": [help_text]}
         if low == "/see_screen" or low.startswith("/see_screen "):
             cue = self.see_screen(display=False)
             if display:
@@ -3112,8 +3342,10 @@ class UnoBridge:
                 #    live PC vitals / clock / Uno age.
                 pre_ctx = recall_fact_ctx(question, self.memory)
                 if pre_ctx is None and re.search(r"\bhow old are you\b", qlow):
-                    days = _uno_age_days(self.memory.get("birthdate", DEFAULT_BIRTHDATE), datetime.datetime.now())
-                    pre_ctx = f"time 09 35 age {days}" 
+                    pre_ctx = build_time_age_ctx(
+                        self.memory.get("birthdate", DEFAULT_BIRTHDATE),
+                        include_date=False,
+                    )
                 if pre_ctx is None and re.search(r"\bwhen were you born\b", qlow):
                     bstr = _format_birthdate_mem(self.memory.get("birthdate", DEFAULT_BIRTHDATE))
                     pre_ctx = f"web date : {bstr[5:] if bstr.startswith('born ') else bstr}" 
@@ -3233,7 +3465,10 @@ class UnoBridge:
                 qlowq = query.lower()
                 # Live PC clock / date / age tuples
                 if qlowq in ("current age", "your age", "age", "uno age"):
-                    from datetime import date; y,m,d=[int(x) for x in str(self.memory.get("birthdate","2026-12-15")).split("-")[:3]]; days = max(0,(date.today()-date(y,m,d)).days); ctx = f"time 09 35 age {days}"
+                    ctx = build_time_age_ctx(
+                        self.memory.get("birthdate", DEFAULT_BIRTHDATE),
+                        include_date=False,
+                    )
                     if display:
                         self._debug(f"[pc] live age ctx sent: {ctx}")
                     self._write_line("CTX:" + ctx)

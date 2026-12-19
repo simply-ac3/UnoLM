@@ -86,6 +86,18 @@ static const char POS_WORDS[] PROGMEM =
 static const char NEG_WORDS[] PROGMEM =
   "bad\0sad\0tired\0hate\0";
 
+/* ------------------------------------------------------------------ */
+/* On-chip conversational QoL string banks (PROGMEM)                  */
+/* ------------------------------------------------------------------ */
+static const char GREET_REPLIES[] PROGMEM =
+  "hi\0hey\0";
+static const char HELP_TEXT[] PROGMEM =
+  "i chat and joke\0";
+static const char JOKES[] PROGMEM =
+  "why did the chicken cross the road? to get to the other side.\0";
+static const char DONT_KNOW[] PROGMEM =
+  "not sure.\0";
+
 static inline bool is_word_char(char c) {
   return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
 }
@@ -118,6 +130,7 @@ static uint16_t last_blink = 0;
 static uint16_t rng_state = 0x4149;
 
 static bool scan_list(const char *s, uint8_t len, const char *list);
+static uint16_t rand16(void);
 
 static int8_t clamp_axis(int16_t v) {
   if (v > 100) return 100;
@@ -479,6 +492,80 @@ static uint16_t rand16(void) {
   rng_state ^= rng_state >> 9;
   rng_state ^= rng_state << 8;
   return rng_state;
+}
+
+/* Pick a random null-terminated string from a PROGMEM bank. */
+static const char *pick_string(const char *bank) {
+  uint8_t count = 0;
+  const char *p = bank;
+  while (pgm_read_byte(p)) {
+    uint8_t len = 0;
+    while (pgm_read_byte(p + len)) len++;
+    p += len + 1;
+    count++;
+  }
+  if (count == 0) return PSTR("");
+  uint8_t pick = (uint8_t)(rand16() % count);
+  p = bank;
+  for (uint8_t i = 0; i < pick; i++) {
+    while (pgm_read_byte(p)) p++;
+    p++;
+  }
+  return p;
+}
+
+/* --- on-chip QoL detectors (text is already canonicalized lowercase) --- */
+static bool is_greeting(const char *s, uint8_t len) {
+  return scan_list(s, len, PSTR("hi\0hello\0hey\0howdy\0"));
+}
+
+static bool is_help_request(const char *s, uint8_t len) {
+  return scan_list(s, len, PSTR("help\0what can you do\0"));
+}
+
+static bool is_joke_request(const char *s, uint8_t len) {
+  return scan_list(s, len, PSTR("joke\0tell me a joke\0"));
+}
+
+static bool is_how_are_you(const char *s, uint8_t len) {
+  return scan_list(s, len, PSTR("how are you\0how is it going\0"));
+}
+
+static bool is_identity_request(const char *s, uint8_t len) {
+  return scan_list(s, len, PSTR("who are you\0what is your name\0"));
+}
+
+/* --- on-chip QoL handlers --- */
+static void send_greeting(void) {
+  send_answer_head();
+  uart_puts_P(pick_string(GREET_REPLIES));
+  uart_putc('\n');
+}
+
+static void send_help(void) {
+  send_answer_head();
+  uart_puts_P(HELP_TEXT);
+  uart_putc('\n');
+}
+
+static void send_joke(void) {
+  send_answer_head();
+  uart_puts_P(pick_string(JOKES));
+  uart_putc('\n');
+}
+
+static void send_how_are_you(void) {
+  send_answer_head();
+  uart_puts_P(PSTR("im "));
+  uart_puts_P(mood_name());
+  uart_putc('.');
+  uart_putc('\n');
+}
+
+static void send_identity(void) {
+  send_answer_head();
+  uart_puts_P(PSTR("i am uno"));
+  uart_putc('\n');
 }
 
 /* Top-3 sampling weighted by logit margin, temperature scaled with mood_energy.
@@ -939,7 +1026,7 @@ static int read_norm_line(int c, char *buf, uint8_t maxlen, uint32_t deadline) {
 
 /* Parse a question from UART starting with first (either raw first char or
  * the char after "Q:").  Returns length and sets unsafe. */
-static const char SPEECH_MAP[] PROGMEM = "u\0you\0feeling\0feel\0r\0are\0im\0i am\0dont\0do not\0cant\0cannot\0whats\0what is\0hows\0how is\0whos\0who is\0";
+static const char SPEECH_MAP[] PROGMEM = "u\0you\0r\0are\0im\0i am\0dont\0do not\0cant\0cannot\0whats\0what is\0hows\0how is\0";
 static const char *speech_lookup(const char *w, uint8_t wl) {
   const char *p = SPEECH_MAP;
   while (pgm_read_byte(p)) {
@@ -1044,15 +1131,6 @@ static void handle_mood_cmd(int first) {
   uart_puts_P(PSTR("mood ok\n"));
 }
 
-
-static void handle_slash_cmd(void) {
-  int ch = uart_getc_block();
-  while (ch != '\n') ch = uart_getc_block();
-  last_active = (uint16_t)millis();
-  save_state();
-  uart_puts_P(PSTR("saved\n"));
-}
-
 #define CTX_TIMEOUT 0
 #define CTX_OK 1
 #define CTX_UNSAFE 2
@@ -1111,11 +1189,6 @@ static uint8_t trim_tool_line(uint8_t tl) {
   return tl;
 }
 
-static void send_offline_fallback(void) {
-  send_mood();
-  uart_puts_P(PSTR("a: i cannot check live without web access.\n"));
-}
-
 static void send_search(const char *query, uint8_t qlen) {
   uart_puts_P(PSTR("[search: "));
   uart_write(query, qlen);
@@ -1135,7 +1208,12 @@ __attribute__((noinline)) static void send_q_search(uint8_t qlen) {
 
 /* Wait for CTX after a tool call and generate the final/fallback answer. */
 static bool finish_answer(uint8_t outlen) {
-  if (outlen == 0 || ca.ans[0] == '[') { send_offline_fallback(); return false; }
+  if (outlen == 0 || ca.ans[0] == '[') {
+    send_answer_head();
+    uart_puts_P(pick_string(DONT_KNOW));
+    uart_putc('\n');
+    return false;
+  }
   send_line_answer(ca.ans, outlen);
   return true;
 }
@@ -1146,7 +1224,7 @@ static void finish_ctx(uint8_t qlen) {
     if (r == CTX_REFUSE) { send_refusal(); return; }
     const char *ctxp = 0; uint8_t ctx_len = 0;
     if (r == CTX_OK) { while (ctx_len < CTX_BUF_LEN - 1 && ca.ctx[ctx_len]) ctx_len++; if (ctx_len > 0) ctxp = ca.ctx; }
-    if (ctxp == 0) { send_offline_fallback(); return; }
+    if (ctxp == 0) { send_answer_head(); uart_puts_P(pick_string(DONT_KNOW)); uart_putc('\n'); return; }
     if (unsafe_text(ctxp, ctx_len)) { send_refusal(); return; }
     uint8_t outlen = run_prompt(ctxp, ctx_len, qlen);
     if (hop == 0 && outlen >= 9 && !memcmp(ca.ans, "[pc_task:", 9)) {
@@ -1155,38 +1233,6 @@ static void finish_ctx(uint8_t qlen) {
     }
     finish_answer(outlen); return;
   }
-}
-
-static void send_search_P(const char *q_p) {
-  uart_puts_P(PSTR("[search: "));
-  uart_puts_P(q_p);
-  uart_puts_P(PSTR("]\n"));
-}
-
-static bool deduce_unknown_scenario(uint8_t qlen) {
-  const char *q_p = 0;
-  if (scan_list(qbuf, qlen, PSTR("weather\0rain\0snow\0cold\0hot\0")))
-    q_p = PSTR("weather");
-  else if (scan_list(qbuf, qlen, PSTR("date\0")))
-    q_p = PSTR("current date");
-  else if (has_word_ram(qbuf, qlen, "time", 4) || scan_list(qbuf, qlen, PSTR("clock\0hour\0")))
-    q_p = PSTR("current time");
-  else if (scan_list(qbuf, qlen, PSTR("news\0headlines\0today\0")))
-    q_p = PSTR("world news");
-  if (q_p) {
-    send_search_P(q_p);
-    finish_ctx(qlen);
-    return true;
-  }
-  if (scan_list(qbuf, qlen, PSTR("open\0launch\0start\0"))) {
-    uart_puts_P(PSTR("[pc_task: open "));
-    if (slot_buf[0]) uart_write(slot_buf, (uint8_t)strlen(slot_buf));
-    else uart_puts_P(PSTR("<word>"));
-    uart_puts_P(PSTR("]\n"));
-    finish_ctx(qlen);
-    return true;
-  }
-  return false;
 }
 
 static bool has_word_ram(const char *s, uint8_t len, const char *w, uint8_t wl) {
@@ -1289,6 +1335,11 @@ static void handle_question(uint8_t qlen) {
   last_active = (uint16_t)millis();
   update_emotion_from_text(qbuf, qlen);
   if (unsafe_text(qbuf, qlen)) { pending_ctx_len = 0; send_refusal(); return; }
+  if (is_greeting(qbuf, qlen)) { send_greeting(); return; }
+  if (is_identity_request(qbuf, qlen)) { send_identity(); return; }
+  if (is_how_are_you(qbuf, qlen)) { send_how_are_you(); return; }
+  if (is_joke_request(qbuf, qlen)) { send_joke(); return; }
+  if (is_help_request(qbuf, qlen)) { send_help(); return; }
   if (scan_list(qbuf, qlen, PSTR("screen\0"))) {
     pending_ctx_len = 0;
     uart_puts_P(PSTR("[see_screen]\n"));
@@ -1315,7 +1366,6 @@ static void handle_question(uint8_t qlen) {
     }
     clear_slots();
     capture_unknown_word(qbuf, qlen);
-    if (deduce_unknown_scenario(qlen)) return;
     if (slot_buf[0]) {
       if (scan_list(qbuf, qlen, PSTR("who\0where\0when\0capital\0"))) {
         send_q_search(qlen); return;
@@ -1371,7 +1421,6 @@ static void handle_question(uint8_t qlen) {
     return;
   }
   if (outlen == 0 || ca.ans[0] == '[') {
-    if (deduce_unknown_scenario(qlen)) return;
     send_refusal();
     return;
   }
@@ -1432,7 +1481,7 @@ void loop(void) {
     return;
   }
   if (c == '/') {
-    handle_slash_cmd();
+    skip_line(uart_getc_block());
     return;
   }
   if (c == 'C') {

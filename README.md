@@ -23,7 +23,7 @@ Every token is predicted directly on the 8-bit microcontroller using fixed-point
 - **On-Chip Unknown-Word Detection, Stemming & Learned-Word Recall:** Detects out-of-vocabulary words on-chip, stems regular plurals, normalizes unknown-word questions into a standard definition prompt, emits `[define: <word>]` when uncached, and recalls learned definitions from EEPROM (`@word` records).
 - **12-Slot Persistent Internal EEPROM Memory:** Stores and recalls up to 12 fixed-slot `key:value` records directly inside the ATmega328P's non-volatile EEPROM using wear-leveled updates. Untethered conversation facts such as "my favorite color is green", "remember that ...", and "i like ..." as well as learned words are captured and recalled entirely on-chip. The optional PC bridge can also upsert synced records via `MEM:<key>:<value>` without wiping untethered facts.
 - **4-Axis On-Chip Emotion Engine:** Tracks and updates mood states across conversational turns, including idle decay and local mood boosts from user text and answered questions. *(The optional PC bridge can send extra `MOOD:+` boosts while tethered.)*
-- **Conversational Replies & Jokes:** Handles everyday greetings, follow-ups, creative sentence generation, and jokes natively on-chip.
+- **Conversational Replies & Jokes:** Handles everyday greetings (`hi`, `hello`, `hey`, `howdy`), identity questions (`who are you`, `what is your name`), mood-aware `how are you` replies, jokes, a `help` capability summary, and a friendly `not sure.` fallback when the model generates nothing — all answered natively on-chip from `PROGMEM` string banks without model inference.
 - **Two-Layer Safety — Layer 1:** On-chip trained refusal weights, `PROGMEM` gating, and a compact leetspeak/deobfuscation scanner run both tethered and untethered.
 - **Offline Tool Awareness:** Recognizes when a request requires live web access and reports that it is offline/untethered when no PC bridge supplies context.
 
@@ -32,7 +32,7 @@ Every token is predicted directly on the 8-bit microcontroller using fixed-point
 - **Autonomous Tool Routing:** Decides on-chip when to emit search or definition tool requests; the PC bridge performs the lookup and the Uno synthesizes the final response from returned context tuples.
 - **Disambiguated City/State & International Town Lookups:** Resolves same-name cities and towns across both city-region and region-city query formats.
 - **Live Local Weather:** Retrieves real-time temperature and weather conditions for specific cities, states, and countries.
-- **On-Demand Web Lookup & Topic Sentences:** Searches arbitrary user-requested topics and composes factual sentences from live summaries.
+- **On-Demand Web Lookup & Topic Sentences:** Searches arbitrary user-requested topics and composes factual sentences from live summaries. The PC bridge now canonicalizes question types (`capital of X`, `weather in X`, `who is X`, `where is X`, `when`, `how many`, `define`, `price of X`) and extracts targeted answers from DuckDuckGo/Wikipedia results, with off-topic rejection so irrelevant snippets are not sent to the Uno.
 - **Chip-Initiated Unknown-Word Definitions & Live Summaries:** Responds to chip-issued `[define: <word>]` and `[search: ...]` requests using Simple English & English Wikipedia REST/MediaWiki lead-sentence lookup with DuckDuckGo fallback (plus optional private `GEMINI_API_KEY` env-var support), caching learned words in `uno_memory.json` and syncing them to Uno EEPROM.
 - **Live Date, Year & Exact Day-Age Calculation:** Tracks the current date, year, and exact elapsed days since the model's creation date. *(The Uno has no RTC; the bridge supplies clock/age context from the PC clock.)*
 
@@ -56,7 +56,7 @@ Every token is predicted directly on the 8-bit microcontroller using fixed-point
 | :--- | :--- | :--- |
 | **Microcontroller** | ATmega328P (8-bit AVR, 16 MHz) | Arduino Uno Rev 3 |
 | **Compiled Flash** | **32,256 bytes** (100%) | 32,256 bytes max |
-| **Compiled SRAM** | **1,439 bytes** (70%) | 2,048 bytes max |
+| **Compiled SRAM** | **1,435 bytes** (70%) | 2,048 bytes max |
 | **Parameters** | **31,152 parameters** (`w48_l2_d32_ff112`) | 4-bit weights, embeddings & row scales |
 | **Architecture** | 2 layers, `D_MODEL=32`, 8 heads (`hd=4`), `FF=112`, `SEQ_LEN=48` | Shared K/V cache, folded RMSNorm |
 | **Vocabulary** | **320 tokens** (`uint16_t` IDs + 88-byte dynamic slots `<word>`, `<name>`, `<value>`) | 5-bit packed `PROGMEM` bitstream |
@@ -77,5 +77,5 @@ cp uno_memory.example.json uno_memory.json
 .venv/bin/python pc_bridge.py --port /dev/ttyACM0
 ```
 
-*(In the interactive REPL, type `clear` or `cls` to clear the terminal locally, or `exit` / `quit` to exit.)*
+*(In the interactive REPL, type `clear` or `cls` to clear the terminal locally, or `exit` / `quit` to exit. Type `/help` to list available PC bridge commands.)*
 (note: torch is only required for training the model)
