@@ -1021,20 +1021,32 @@ static void handle_mem_cmd(void) {
 #define CTX_REFUSE 3
 
 static uint8_t wait_for_ctx(void) {
-  uint32_t deadline = millis() + 10000UL;
+  uint32_t deadline = millis() + 100000UL;
   for (;;) {
-    int c = uart_getc_until(deadline);
-    if (c < 0) return CTX_TIMEOUT;
-    int n = read_norm_line(c, ca.ctx, CTX_BUF_LEN, deadline);
-    if (n < 0) return CTX_TIMEOUT;
-    if (n == 0) continue;
-    if (n >= 4 && !memcmp(ca.ctx, "ctx:", 4)) {
+    if ((int32_t)(millis() - deadline) >= 0) return CTX_TIMEOUT;
+    if (!(UCSR0A & _BV(RXC0))) continue;
+    int c = UDR0;
+    if (c == '\n') continue;
+    uint8_t len = 0;
+    ca.ctx[len++] = (char)c;
+    for (;;) {
+      if ((int32_t)(millis() - deadline) >= 0) return CTX_TIMEOUT;
+      if (!(UCSR0A & _BV(RXC0))) break;
+      int ch = UDR0;
+      if (ch == '\n') break;
+      if (ch != '\'') {
+        char n = norm_char((char)ch);
+        if (len < CTX_BUF_LEN - 1 && (n != ' ' || len > 0)) ca.ctx[len++] = n;
+      }
+    }
+    ca.ctx[len] = 0;
+    if (len == 0) continue;
+    if (len >= 4 && !memcmp(ca.ctx, "ctx:", 4)) {
       uint8_t off = 4;
-      uint8_t len = (uint8_t)(n - off);
-      for (uint8_t i = 0; i < len; i++) ca.ctx[i] = ca.ctx[off + i];
-      ca.ctx[len] = 0;
-      if (len == 6 && !memcmp(ca.ctx, "refuse", 6)) return CTX_REFUSE;
-      
+      uint8_t nlen = (uint8_t)(len - off);
+      for (uint8_t i = 0; i < nlen; i++) ca.ctx[i] = ca.ctx[off + i];
+      ca.ctx[nlen] = 0;
+      if (nlen == 6 && !memcmp(ca.ctx, "refuse", 6)) return CTX_REFUSE;
       return CTX_OK;
     }
   }
