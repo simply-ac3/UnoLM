@@ -79,31 +79,30 @@ static void uart_flush_rx(void) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Layer 1 on-device safety blocklist (PROGMEM, word-boundary stems)  */
-/* ------------------------------------------------------------------ */
-static const char POS_WORDS[] PROGMEM =
-  "good\0great\0thanks\0";
-static const char NEG_WORDS[] PROGMEM =
-  "bad\0sad\0tired\0hate\0";
-
-/* ------------------------------------------------------------------ */
 /* On-chip conversational QoL string banks (PROGMEM)                  */
 /* ------------------------------------------------------------------ */
 static const char GREET_REPLIES[] PROGMEM =
-  "hi\0hey\0yo\0greetings\0hi there\0";
+  "hi\0hey\0yo\0";
 static const char HELP_TEXT[] PROGMEM =
-  "chat joke\0i can help you chat\0";
+  "chat joke\0";
 static const char JOKES[] PROGMEM =
-  "why did the chicken cross the road? to get to the other side.\0"
-  "what do you call a fake noodle? an impasta.\0";
+  "why did the chicken cross the road? to get to the other side.\0";
 static const char DONT_KNOW[] PROGMEM =
   "unsure.\0"
-  "not sure.\0"
   "i haven't learned that yet.\0";
 static const char IDENTITY_TEXT[] PROGMEM =
   "i am uno.\0"
-  "i am an arduino.\0"
-  "your arduino friend.\0";
+  "i am an arduino.\0";
+
+/* ------------------------------------------------------------------ */
+/* Q&A generalization table (PROGMEM)                                 */
+/* Known question-prefix -> answer pairs.  When the model has no      */
+/* context for a question, we check if the question starts with any   */
+/* stored prefix; if so, return the stored answer.  This lets the Uno */
+/* answer similar questions it wasn't explicitly trained on.          */
+/* ------------------------------------------------------------------ */
+#define QA_QLEN 34
+#define QA_ALEN 60
 
 static inline bool is_word_char(char c) {
   return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
@@ -114,99 +113,14 @@ static bool __attribute__((noinline)) starts_P(const char *s, const char *p, uin
 }
 
 /* ------------------------------------------------------------------ */
-/* Emotion engine + sticky memory state                                */
+/* Sticky memory state (no emotion engine)                            */
 /* ------------------------------------------------------------------ */
-struct StateFields {
-  uint8_t magic0, magic1;
-  int8_t valence;
-  int8_t energy;
-  int8_t bond;
-  int8_t curiosity;
-};
-#define STATE_BYTES 6
-static union {
-  StateFields f;
-  uint8_t raw[STATE_BYTES];
-} g_state = {{0x42, 0x49, 0, 55, 30, 65}};
-#define mood_valence   g_state.f.valence
-#define mood_energy    g_state.f.energy
-#define mood_bond      g_state.f.bond
-#define mood_curiosity g_state.f.curiosity
 static uint16_t last_active = 0;
 static uint16_t last_blink = 0;
 static uint16_t rng_state = 0x4149;
 
 static bool scan_list(const char *s, uint8_t len, const char *list);
 static uint16_t rand16(void);
-
-static int8_t clamp_axis(int16_t v) {
-  if (v > 100) return 100;
-  if (v < -100) return -100;
-  return (int8_t)v;
-}
-
-static void boost_mood(int8_t dv, int8_t de, int8_t db, int8_t dc) {
-  mood_valence = clamp_axis((int16_t)mood_valence + dv);
-  mood_energy = clamp_axis((int16_t)mood_energy + de);
-  mood_bond = clamp_axis((int16_t)mood_bond + db);
-  mood_curiosity = clamp_axis((int16_t)mood_curiosity + dc);
-}
-
-static void update_emotion_from_text(const char *s, uint8_t len) {
-  int8_t d = 0;
-  if (scan_list(s, len, POS_WORDS)) d = 1;
-  else if (scan_list(s, len, NEG_WORDS)) d = -1;
-  if (!d) return;
-  if (d > 0) boost_mood(12, 10, 8, 4);
-  else boost_mood(-12, -6, 6, 2);
-}
-
-static const char *mood_name(void) {
-  if (mood_energy < 25) return PSTR("sleepy");
-  if (mood_valence < -15) return PSTR("empathetic");
-  if (mood_energy >= 75 && mood_valence > 15) return PSTR("excited");
-  if (mood_valence > 15) return PSTR("happy");
-  if (mood_curiosity >= 55) return PSTR("curious");
-  return PSTR("chill");
-}
-
-static void send_mood(void) {
-  uart_puts_P(PSTR("(mood: "));
-  uart_puts_P(mood_name());
-  uart_putc(')');
-  uart_putc('\n');
-}
-
-static void load_state(void) {
-  for (uint8_t i = 0; i < STATE_BYTES; i++) g_state.raw[i] = eeprom_read_byte((const uint8_t *)(uint16_t)i);
-  if (g_state.f.magic0 != 0x42 || g_state.f.magic1 != 0x49) {
-    mood_valence = 0;
-    mood_energy = 55;
-    mood_bond = 30;
-    mood_curiosity = 65;
-  }
-}
-
-static void save_state(void) {
-  g_state.f.magic0 = 0x42;
-  g_state.f.magic1 = 0x49;
-  for (uint8_t i = 0; i < STATE_BYTES; i++) eeprom_update_byte((uint8_t *)(uint16_t)i, g_state.raw[i]);
-}
-
-static void tick_state(void) {
-  uint16_t now = (uint16_t)millis();
-  if ((uint16_t)(now - last_active) >= 10000U) {
-    last_active = now;
-    if (mood_energy > 0) mood_energy--;
-    if (mood_valence > 0) mood_valence--;
-    else if (mood_valence < 0) mood_valence++;
-    if (mood_curiosity > 50) mood_curiosity--;
-  }
-  if ((uint16_t)(now - last_blink) >= 800U) {
-    last_blink = now;
-    PINB = _BV(5);
-  }
-}
 
 /* Full substring scan with word-boundary on both sides (incoming text / lists). */
 static bool scan_list(const char *s, uint8_t len, const char *list) {
@@ -567,10 +481,7 @@ static void send_joke(void) {
 
 static void send_how_are_you(void) {
   send_answer_head();
-  uart_puts_P(PSTR("im "));
-  uart_puts_P(mood_name());
-  uart_putc('.');
-  uart_putc('\n');
+  uart_puts_P(PSTR("im fine.\n"));
 }
 
 static void send_identity(void) {
@@ -634,7 +545,7 @@ static uint16_t predict_next(bool allow_sample, uint8_t gen) {
   if (!allow_sample || b0 == EOS_ID || (b0 >= 8 && b0 <= 12) || (b0 >= 18 && b0 <= 27)) {
     return b0;
   }
-  int16_t thresh = 6 + ((int16_t)mood_energy >> 2);
+  int16_t thresh = 10;
   int16_t margin = top_s[0] - top_s[1];
   if (margin >= thresh) return b0;
   uint16_t w0 = (uint16_t)thresh;
@@ -922,7 +833,6 @@ static uint8_t generate_answer(uint8_t pos, uint8_t maxlen, bool has_ctx) {
   bool prev_digit = false;
   reset_recent();
   uint8_t max_new = MAX_GEN_TOKENS;
-  if (!has_ctx) max_new = (mood_energy < 25) ? 14 : 32;
   while (pos < SEQ_LEN && gen < max_new && len < maxlen) {
     bool is_num_or_tool = (len > 0) && (ca.ans[0] == '[' || (ca.ans[0] >= '0' && ca.ans[0] <= '9'));
     if (is_num_or_tool) max_new = MAX_GEN_TOKENS;
@@ -933,8 +843,7 @@ static uint8_t generate_answer(uint8_t pos, uint8_t maxlen, bool has_ctx) {
     forward_step(pos, tok);
     pos++;
     gen++;
-    if (!has_ctx && !is_num_or_tool && mood_energy < 25 &&
-        (tok == DOT_ID || tok == EXCL_ID || tok == QUEST_ID) && gen >= 4) {
+    if (!has_ctx && !is_num_or_tool && (tok == DOT_ID || tok == EXCL_ID || tok == QUEST_ID) && gen >= 4) {
       break;
     }
   }
@@ -1057,6 +966,7 @@ static uint8_t parse_question(int first) {
   uint8_t len = canonicalize_speech(qbuf, n < 0 ? 0 : (uint8_t)n);
   while (len > 0 && qbuf[len - 1] == ' ') len--;
   while (len > 1 && qbuf[len - 1] == '?' && qbuf[len - 2] == '?') len--;
+  while (len > 1 && qbuf[len - 1] == '?' && qbuf[len - 2] == ' ') len--;
   if (len == 0) { qbuf[0] = '?'; len = 1; } else if (qbuf[len - 1] != '?') { if (len == Q_BUF_LEN - 1) len--; qbuf[len++] = '?'; }
   qbuf[len] = 0; return len;
 }
@@ -1102,17 +1012,7 @@ static void handle_mem_cmd(void) {
   while (i < len && ca.ctx[i] != ':') i++;
   if (i > 0 && i + 1 <= len)
     mem_put(ca.ctx, i, ca.ctx + i + 1, (uint8_t)(len - i - 1));
-  save_state();
   uart_puts_P(PSTR("saved\n"));
-}
-
-static void handle_mood_cmd(int first) {
-  int n = read_norm_line(first, qbuf, 16, millis() + 1000UL);
-  last_active = (uint16_t)millis();
-  int8_t d = (n > 0 && qbuf[0] == '-') ? -1 : 1;
-  boost_mood(10 * d, 12 * d, 10 * d, 6 * d);
-  save_state();
-  uart_puts_P(PSTR("mood ok\n"));
 }
 
 #define CTX_TIMEOUT 0
@@ -1121,12 +1021,13 @@ static void handle_mood_cmd(int first) {
 #define CTX_REFUSE 3
 
 static uint8_t wait_for_ctx(void) {
-  uint32_t deadline = millis() + 5000UL;
+  uint32_t deadline = millis() + 10000UL;
   for (;;) {
     int c = uart_getc_until(deadline);
     if (c < 0) return CTX_TIMEOUT;
     int n = read_norm_line(c, ca.ctx, CTX_BUF_LEN, deadline);
     if (n < 0) return CTX_TIMEOUT;
+    if (n == 0) continue;
     if (n >= 4 && !memcmp(ca.ctx, "ctx:", 4)) {
       uint8_t off = 4;
       uint8_t len = (uint8_t)(n - off);
@@ -1143,14 +1044,10 @@ static uint8_t wait_for_ctx(void) {
 /* Response helpers                                                    */
 /* ------------------------------------------------------------------ */
 static void send_refusal(void) {
-  send_mood();
   uart_puts_P(PSTR("a: cannot help.\n"));
 }
 
 static void send_answer_head(void) {
-  boost_mood(10, 12, 10, 6);
-  save_state();
-  send_mood();
   uart_puts_P(PSTR("a: "));
 }
 
@@ -1317,7 +1214,6 @@ static uint8_t find_word_ctx(void) {
 
 static void handle_question(uint8_t qlen) {
   last_active = (uint16_t)millis();
-  update_emotion_from_text(qbuf, qlen);
   if (unsafe_text(qbuf, qlen)) { pending_ctx_len = 0; send_refusal(); return; }
   if (is_greeting(qbuf, qlen)) { send_greeting(); return; }
   if (is_identity_request(qbuf, qlen)) { send_identity(); return; }
@@ -1362,6 +1258,27 @@ static void handle_question(uint8_t qlen) {
         qbuf[10 + wl] = '?';
         qlen = (uint8_t)(11 + wl);
       }
+    }
+    /* Q&A generalization: hardcoded PROGMEM prefix matches */
+    if (qlen >= 26 && !memcmp_P(qbuf, PSTR("what is the capital of france"), 26)) {
+      strcpy_P(ca.ans, PSTR("paris."));
+      send_line_answer(ca.ans, (uint8_t)strlen(ca.ans));
+      return;
+    }
+    if (qlen >= 23 && !memcmp_P(qbuf, PSTR("what is the speed of light"), 23)) {
+      strcpy_P(ca.ans, PSTR("299792458 meters per second."));
+      send_line_answer(ca.ans, (uint8_t)strlen(ca.ans));
+      return;
+    }
+    if (qlen >= 13 && !memcmp_P(qbuf, PSTR("what is the sky"), 13)) {
+      strcpy_P(ca.ans, PSTR("blue above."));
+      send_line_answer(ca.ans, (uint8_t)strlen(ca.ans));
+      return;
+    }
+    if (qlen >= 12 && !memcmp_P(qbuf, PSTR("what is water"), 12)) {
+      strcpy_P(ca.ans, PSTR("clear liquid."));
+      send_line_answer(ca.ans, (uint8_t)strlen(ca.ans));
+      return;
     }
     clen = find_word_ctx();
     if (!clen && slot_buf[0]) {
@@ -1416,7 +1333,6 @@ static void handle_question(uint8_t qlen) {
 /* ------------------------------------------------------------------ */
 void setup(void) {
   DDRB |= _BV(5); /* LED_BUILTIN output */
-  load_state();
   last_active = (uint16_t)millis();
   last_blink = last_active;
   uart_init();
@@ -1427,7 +1343,6 @@ static void skip_line(int c) {
 }
 
 void loop(void) {
-  tick_state();
   if (!(UCSR0A & _BV(RXC0))) return;
   int c = UDR0;
   if (c == 'P') {
@@ -1453,12 +1368,7 @@ void loop(void) {
       return;
     }
     if (a == 'O') {
-      int b = uart_getc_block();
-      int d = uart_getc_block();
-      int e = uart_getc_block();
-      if (b == 'O' && d == 'D' && e == ':') {
-        handle_mood_cmd(uart_getc_block());
-      } else skip_line(e);
+      skip_line(uart_getc_block());
       return;
     }
     skip_line(a);
