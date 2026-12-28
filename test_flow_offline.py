@@ -127,7 +127,10 @@ class FakeUno(threading.Thread):
         out = self.sim.generate_text(prompt, max_new=32) or ""
         out = out.strip()
         if slot:
-            out = out.replace(slot[0], slot[1])
+            # Firmware substitutes whichever slot placeholder the model
+            # emitted (<name>, <value> or <word>) with the active raw slot.
+            for ph in ("<name>", "<value>", "<word>"):
+                out = out.replace(ph, slot[1])
         if unkword:
             out = out.replace("<word>", unkword)
         return out
@@ -501,6 +504,31 @@ def main():
         if not ok:
             failures.append(("/forget", loc["answer"], uno.facts, []))
         expect("what is my name?", "i do not remember that.")
+
+        # Fact keyed like a person: fact contexts are trained with <value>,
+        # but a who-is question makes the model emit <name>; the Uno must
+        # substitute the active slot instead of leaking a literal placeholder.
+        expect("remember donald trump is president", "okay, remembered.")
+        expect("who is donald trump?", "president.")
+        expect("who is trump?", "president.")
+        # /forget can also clear an EEPROM-only record missing from PC memory.
+        uno.facts["test person"] = "inventor"
+        loc = br.ask("/forget test person", display=False)
+        time.sleep(0.1)
+        ok = "test person" not in uno.facts and "sent uno forget" in loc["answer"]
+        print(("[PASS] " if ok else "[FAIL] ") + "/forget EEPROM-only fact -> " + repr(loc["answer"]))
+        totals.append(ok)
+        if not ok:
+            failures.append(("/forget eeprom-only", loc["answer"], uno.facts, []))
+        loc = br.ask("/forget donald trump", display=False)
+        time.sleep(0.1)
+        ok = "donald trump" not in uno.facts and "forgot fact:donald trump" in loc["answer"]
+        print(("[PASS] " if ok else "[FAIL] ") + "/forget fact + EEPROM -> " + repr(loc["answer"]))
+        totals.append(ok)
+        if not ok:
+            failures.append(("/forget fact", loc["answer"], uno.facts, []))
+        expect("who is donald trump?", "i cannot check live information without web access.",
+               search="donald trump")
 
         # live tuple tools
         expect("what time is it?", startswith="the time is ", ctx_has="web time : ", search="current time")

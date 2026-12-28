@@ -633,7 +633,9 @@ static uint8_t count_tokens_ram(const char *s, uint8_t len) {
 static uint8_t append_token_text(uint16_t tok, uint8_t len, uint8_t maxlen,
                                  bool *prev_digit) {
   if (tok == PAD_ID || tok == UNK_ID) return len;
-  if (slot_tok != SLOT_NONE && tok == slot_tok && slot_buf[0]) {
+  if (slot_tok != SLOT_NONE && slot_buf[0] &&
+      (tok == slot_tok || tok == VOCAB_NAME_ID || tok == VOCAB_VALUE_ID ||
+       tok == VOCAB_WORD_ID)) {
     if (tok >= 13 && len > 0 && len < maxlen) ca.ans[len++] = ' ';
     for (uint8_t i = 0; slot_buf[i]; i++)
       if (len < maxlen) ca.ans[len++] = slot_buf[i];

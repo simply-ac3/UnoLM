@@ -4781,26 +4781,39 @@ class UnoBridge:
                         "answer": "usage: /forget <key>",
                         "raw_answers": ["usage: /forget <key>"]}
             removed = []
+            uno_keys = []
             facts = self.memory.setdefault("facts", {})
             for k in list(facts.keys()):
                 if k.lower() == key or key in k.lower():
                     facts.pop(k, None)
                     removed.append("fact:" + k)
                     mk = _norm_mem_field(k, UNO_MEM_KSZ, allow_colon=False)
-                    if mk:
-                        self._write_line("!mdel:" + mk)
+                    if mk and mk not in uno_keys:
+                        uno_keys.append(mk)
             learned = self.memory.setdefault("learned_words", {})
             for k in list(learned.keys()):
                 if k.lower() == key or key in k.lower():
                     learned.pop(k, None)
                     removed.append("word:" + k)
                     wk = _norm_mem_field("@" + k, UNO_MEM_KSZ, allow_colon=False)
-                    if wk:
-                        self._write_line("!mdel:" + wk)
+                    if wk and wk not in uno_keys:
+                        uno_keys.append(wk)
+            # Also clear an EEPROM-only record with this exact key: old facts
+            # can exist on the Uno even when the PC memory index has none.
+            mk = _norm_mem_field(key, UNO_MEM_KSZ, allow_colon=False)
+            if mk and mk not in uno_keys:
+                uno_keys.append(mk)
+            for mk in uno_keys:
+                self._write_line("!mdel:" + mk)
             save_memory_file(self.memory, self.memory_path)
-            if removed:
+            if uno_keys:
                 time.sleep(0.05)
-            ans = ("forgot " + ", ".join(removed)) if removed else ("not found: " + key)
+            if removed:
+                ans = "forgot " + ", ".join(removed)
+            elif uno_keys:
+                ans = "not in pc memory; sent uno forget: " + key
+            else:
+                ans = "not found: " + key
             if display:
                 self.log("pc> " + ans)
             return {"normalized": "/forget", "local": True, "removed": removed,
