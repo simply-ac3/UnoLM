@@ -307,6 +307,66 @@ hardware tests):
 - `pc_bridge.py --ask` one-shot CLI works with the auto-detected macOS serial port (`/dev/cu.usbmodem*`).
 - Linux compatibility is covered by the simulated platform unit checks and code audit above; no physical Linux host/container was available in this workspace for an end-to-end board run.
 
+### Vocabulary scaling study (512 / 768 / 1024 tokens — not adopted)
+
+After the 344-token build, nested curated vocabularies of 512, 768 and 1024
+tokens were evaluated (keeping all 344 base tokens and adding common English
+words, names/places, question phrasing, technical terms and health words). On a
+150-question probe (836 alphabetic tokens, 277 unique), token UNK dropped
+steadily:
+
+| Vocabulary | 344 | 512 | 768 | 1024 |
+| :--- | ---: | ---: | ---: | ---: |
+| Probe UNK tokens | 190/836 (22.7%) | 114/836 (13.6%) | 74/836 (8.9%) | 51/836 (6.1%) |
+| Unique OOV probe words | 148 | 95 | 62 | 40 |
+
+At 512 tokens the legacy 1,580-row dataset has no real-word OOV left (the
+remaining out-of-vocabulary tokens are intentional placeholders such as
+`zyxw`/`qwer` plus ordinal fragments). Every larger-vocabulary config keeps the
+same on-chip architecture (2 layers, 3-bit linear weights and token embeddings,
+2-bit codebook positions, bias-free, `seq_len=48`); only `d_model`/`d_ff` trade
+against flash.
+
+Each config was trained on the same 1,580-row dataset with the fixed
+1,423-train / 157-val split (300 float + 1,000 QAT epochs). The table reports
+hardware-faithful integer-simulator held-out exact, train-split fit, and
+compiled flash/SRAM:
+
+| Vocabulary | Best flash-feasible config | Held-out sim exact | Train fit (1,423 rows) | Flash used (free) | SRAM |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 344 (release config) | d32 / ff256 | 102/157 (65.0%) | 1,290/1,423 (90.7%) | 32,086 B (170 B) | 1,610 B |
+| 512 | d32 / ff192 | 93/157 (59.2%) | 1,083/1,423 (76.1%) | 31,732 B (524 B) | 1,610 B |
+| 512 | d24 / ff320 | 91/157 (57.9%) | 1,073/1,423 (75.4%) | 31,794 B (462 B) | 1,594 B |
+| 768 | d32 / ff96 | 92/157 (58.6%) | 1,063/1,423 (74.7%) | 31,390 B (866 B) | 1,610 B |
+| 768 | d32 / ff104 | 83/157 (52.9%) | 1,055/1,423 (74.1%) | 31,782 B (474 B) | 1,610 B |
+| 1024 | d24 / ff128 | 77/157 (49.0%) | 887/1,423 (62.3%) | 31,894 B (362 B) | 1,594 B |
+
+Other screened builds landed lower still: 512 d24/ff256 84/157; 768 d24/ff224
+83/157 and d24/ff192 82/157; 1024 d16/ff320 69/157. `d_model=32` gave the best
+accuracy at each vocabulary size (at 768, d24/ff224 scored 83/157 vs 92/157 for
+d32/ff96), and no practical d32/1024 build fits in flash. The shipped 344
+release model was then retrained on all 1,580 rows (see the main benchmark
+table above).
+
+Training the added words on extended datasets (1,784 train rows for 512, 2,299
+for 768, 2,929 for 1,024; scored on the legacy 157-row slice plus new held-out
+rows) did not close the gap:
+
+- 512 d32/ff192: 98/157 legacy val (25/34 new val; 123/191 combined), legacy
+  train fit 1,176/1,423 (82.6%), 49/56 hardware-free flow tests.
+- A 512 d32/ff192 full-data fit (1,975 rows, 400 float + 1,600 QAT epochs)
+  plateaued at 1,577/1,975 (79.8%, integer simulator) and 45/56 flow tests,
+  versus 1,521/1,580 (96.27%) and 56/56 for the 344-token release.
+- 768 d32/ff96: 82/157 legacy val (120/241 combined), legacy train fit
+  946/1,423 (66.5%).
+- 1024 d24/ff128: 72/157 legacy val (143/308 combined), legacy train fit
+  776/1,423 (54.5%).
+
+The extra vocabulary reduced UNK sharply, but under the fixed 32 KB / 2 KB
+budget every larger vocabulary traded away offline-QA recall and overall
+accuracy. **The 344-token build is therefore kept as the release**; the studied
+configs remain in `train_export.py` for reproduction.
+
 ### Honest limitations
 
 - **Small vocabulary & small model.** 344 tokens (318 words) and 49.9K parameters
@@ -318,8 +378,10 @@ hardware tests):
   realistic generalization number (context/search intents generalize well because
   the dataset contains placeholder templates; offline QA is largely
   memorization-bound, and 8 `i am <oov-emotion>` rows collide on the same token
-  pattern under the 344-token vocabulary). A larger-vocabulary feasibility study
-  (512/768/1024 tokens) is the next planned step.
+  pattern under the 344-token vocabulary). A 512/768/1024-token scaling study
+  (see above) cut UNK sharply but lost 6–16 held-out points on the fixed split
+  and much of the offline-QA training fit under the 32 KB flash limit, so the
+  344-token build was kept.
 - **QAT vs integer tie sensitivity.** PyTorch QAT mirrors quantization but uses
   floating-point RMSNorm/rounding, while the Uno uses fixed-point integer math.
   They land close (1522 vs 1521 exact of 1,580 rows) but near-tied logits can

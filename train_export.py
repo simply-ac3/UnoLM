@@ -201,6 +201,20 @@ CONFIGS = {
     # Same 49,920 params, 3-bit weights/embeddings + compressed position table (flash saver for vocab growth).
     "w48_l2_d32_ff256_q3p2": Config(name="w48_l2_d32_ff256_q3p2", d_model=32, n_layers=2, n_heads=8, head_dim=4, kv_dim=4, d_ff=256, seq_len=48, qbits=3, emb_qbits=3, pos_qbits=2, bias=False),
     "w48_l2_d32_ff256_q3p1": Config(name="w48_l2_d32_ff256_q3p1", d_model=32, n_layers=2, n_heads=8, head_dim=4, kv_dim=4, d_ff=256, seq_len=48, qbits=3, emb_qbits=3, pos_qbits=1, bias=False),
+    # ---- vocabulary scaling study (q3 linear/token, 2-bit codebook positions) ----
+    "w48_l2_d32_ff192_q3p2": Config(name="w48_l2_d32_ff192_q3p2", d_model=32, n_layers=2, n_heads=8, head_dim=4, kv_dim=4, d_ff=192, seq_len=48, qbits=3, emb_qbits=3, pos_qbits=2, bias=False),
+    "w48_l2_d32_ff160_q3p2": Config(name="w48_l2_d32_ff160_q3p2", d_model=32, n_layers=2, n_heads=8, head_dim=4, kv_dim=4, d_ff=160, seq_len=48, qbits=3, emb_qbits=3, pos_qbits=2, bias=False),
+    "w48_l2_d32_ff96_q3p2": Config(name="w48_l2_d32_ff96_q3p2", d_model=32, n_layers=2, n_heads=8, head_dim=4, kv_dim=4, d_ff=96, seq_len=48, qbits=3, emb_qbits=3, pos_qbits=2, bias=False),
+    "w48_l2_d32_ff104_q3p2": Config(name="w48_l2_d32_ff104_q3p2", d_model=32, n_layers=2, n_heads=8, head_dim=4, kv_dim=4, d_ff=104, seq_len=48, qbits=3, emb_qbits=3, pos_qbits=2, bias=False),
+    "w48_l2_d24_ff320_q3p2": Config(name="w48_l2_d24_ff320_q3p2", d_model=24, n_layers=2, n_heads=6, head_dim=4, kv_dim=4, d_ff=320, seq_len=48, qbits=3, emb_qbits=3, pos_qbits=2, bias=False),
+    "w48_l2_d24_ff256_q3p2": Config(name="w48_l2_d24_ff256_q3p2", d_model=24, n_layers=2, n_heads=6, head_dim=4, kv_dim=4, d_ff=256, seq_len=48, qbits=3, emb_qbits=3, pos_qbits=2, bias=False),
+    "w48_l2_d24_ff224_q3p2": Config(name="w48_l2_d24_ff224_q3p2", d_model=24, n_layers=2, n_heads=6, head_dim=4, kv_dim=4, d_ff=224, seq_len=48, qbits=3, emb_qbits=3, pos_qbits=2, bias=False),
+    "w48_l2_d24_ff192_q3p2": Config(name="w48_l2_d24_ff192_q3p2", d_model=24, n_layers=2, n_heads=6, head_dim=4, kv_dim=4, d_ff=192, seq_len=48, qbits=3, emb_qbits=3, pos_qbits=2, bias=False),
+    "w48_l2_d24_ff128_q3p2": Config(name="w48_l2_d24_ff128_q3p2", d_model=24, n_layers=2, n_heads=6, head_dim=4, kv_dim=4, d_ff=128, seq_len=48, qbits=3, emb_qbits=3, pos_qbits=2, bias=False),
+    "w48_l2_d24_ff96_q3p2": Config(name="w48_l2_d24_ff96_q3p2", d_model=24, n_layers=2, n_heads=6, head_dim=4, kv_dim=4, d_ff=96, seq_len=48, qbits=3, emb_qbits=3, pos_qbits=2, bias=False),
+    "w48_l2_d16_ff352_q3p2": Config(name="w48_l2_d16_ff352_q3p2", d_model=16, n_layers=2, n_heads=4, head_dim=4, kv_dim=4, d_ff=352, seq_len=48, qbits=3, emb_qbits=3, pos_qbits=2, bias=False),
+    "w48_l2_d16_ff320_q3p2": Config(name="w48_l2_d16_ff320_q3p2", d_model=16, n_layers=2, n_heads=4, head_dim=4, kv_dim=4, d_ff=320, seq_len=48, qbits=3, emb_qbits=3, pos_qbits=2, bias=False),
+    "w48_l2_d16_ff256_q3p2": Config(name="w48_l2_d16_ff256_q3p2", d_model=16, n_layers=2, n_heads=4, head_dim=4, kv_dim=4, d_ff=256, seq_len=48, qbits=3, emb_qbits=3, pos_qbits=2, bias=False),
 }
 
 
@@ -1215,12 +1229,18 @@ def main():
     ap.add_argument("--verbose-misses", action="store_true")
     ap.add_argument("--torch-threads", type=int, default=8)
     ap.add_argument("--val-frac", type=float, default=0.0)
+    ap.add_argument("--val-file", default=None,
+                    help="optional separate validation dataset file (train on --dataset only)")
     args = ap.parse_args()
 
     torch.set_num_threads(args.torch_threads)
     cfg = CONFIGS[args.config]
     rows, skipped = parse_dataset(args.dataset, cfg.seq_len)
-    if args.val_frac > 0:
+    if args.val_file:
+        val_rows, vskipped = parse_dataset(args.val_file, cfg.seq_len)
+        train_rows = list(rows)
+        print(f"val file: {len(val_rows)} usable rows, {vskipped} skipped")
+    elif args.val_frac > 0:
         train_rows, val_rows = split_rows(rows, val_frac=args.val_frac, seed=args.seed)
     else:
         train_rows, val_rows = list(rows), list(rows)
