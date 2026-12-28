@@ -2,7 +2,7 @@ import warnings
 warnings.filterwarnings('ignore', category=RuntimeWarning)
 #!/usr/bin/env python3
 """
-pc_bridge.py -- PC terminal bridge for UNO-LLM.
+pc_bridge.py -- PC/Mac terminal bridge for UnoLM v4.0.
 
 Responsibilities:
   * Layer 2 safety filter (deobfuscating NFKC/leetspeak filter) on user
@@ -60,6 +60,8 @@ except ImportError:
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
+UNOLM_VERSION = "4.0"
+USER_AGENT = "UnoLM/" + UNOLM_VERSION
 REFUSAL_TEXT = "cannot help."
 REFUSAL_LINE = "a: " + REFUSAL_TEXT
 UNO_ALPHABET = set("abcdefghijklmnopqrstuvwxyz0123456789 ?:.[]!,")
@@ -800,7 +802,7 @@ def _ddg_instant_api(query: str):
         try:
             q = urllib.parse.quote(cand)
             url = "https://api." + "duckduckgo.com" + f"/?q={q}&format=json&no_html=1&skip_disambig=1"
-            req = urllib.request.Request(url, headers={"User-Agent": "UnoLM/3.0"})
+            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
             with urllib.request.urlopen(req, timeout=0.75) as resp:
                 data = json.loads(resp.read().decode("utf-8", errors="replace"))
             heading = (data.get("Heading") or cand).strip()
@@ -828,7 +830,7 @@ def _wiki_search_results(query: str, max_results: int = 6):
             try:
                 slug = urllib.parse.quote(q_clean.replace(" ", "_"))
                 url = "https://" + host + "/api/rest_v1/page/summary/" + slug
-                req = urllib.request.Request(url, headers={"User-Agent": "UnoLM/3.1"})
+                req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
                 with urllib.request.urlopen(req, timeout=0.9) as resp:
                     data = json.loads(resp.read().decode("utf-8", errors="ignore"))
                 if data.get("type") != "disambiguation" and data.get("extract"):
@@ -840,7 +842,7 @@ def _wiki_search_results(query: str, max_results: int = 6):
         role = q_low[8:].strip() if q_low.startswith("current ") else ""
         q_mw = urllib.parse.quote(f"incumbent {role}" if role else query.strip())
         url = "https://" + "en." + "wikipedia.org" + f"/w/api.php?action=query&list=search&srsearch={q_mw}&srlimit=15&format=json"
-        req = urllib.request.Request(url, headers={"User-Agent": "UnoLM/3.1"})
+        req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
         with urllib.request.urlopen(req, timeout=1.1) as resp:
             data = json.loads(resp.read().decode("utf-8", errors="ignore"))
         hits = ((data.get("query") or {}).get("search")) or []
@@ -863,7 +865,7 @@ def _wiki_search_results(query: str, max_results: int = 6):
             # Fetch the single winning article's clean lead sentence (1 request, ~0.2s)
             try:
                 s_url = "https://" + "en." + "wikipedia.org" + "/api/rest_v1/page/summary/" + urllib.parse.quote(title.replace(" ", "_"))
-                s_req = urllib.request.Request(s_url, headers={"User-Agent": "UnoLM/3.1"})
+                s_req = urllib.request.Request(s_url, headers={"User-Agent": USER_AGENT})
                 with urllib.request.urlopen(s_req, timeout=0.9) as s_resp:
                     s_data = json.loads(s_resp.read().decode("utf-8", errors="ignore"))
                 if s_data.get("type") != "disambiguation" and s_data.get("extract"):
@@ -1370,7 +1372,7 @@ def _extract_web_value(kind: str, extra: str, query: str, user_question: str, sa
     try:
         q_mw = urllib.parse.quote(query.strip())
         url = "https://" + "en." + "wikipedia.org" + f"/w/api.php?action=query&list=search&srsearch={q_mw}&srlimit=3&format=json"
-        req = urllib.request.Request(url, headers={"User-Agent": "UnoLM/3.1"})
+        req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
         with urllib.request.urlopen(req, timeout=1.2) as resp:
             data = json.loads(resp.read().decode("utf-8", errors="ignore"))
         hits = ((data.get("query") or {}).get("search")) or []
@@ -1380,7 +1382,7 @@ def _extract_web_value(kind: str, extra: str, query: str, user_question: str, sa
                 for host in ("simple.wikipedia.org", "en.wikipedia.org"):
                     try:
                         s_url = "https://" + host + "/api/rest_v1/page/summary/" + urllib.parse.quote(title.replace(" ", "_"))
-                        s_req = urllib.request.Request(s_url, headers={"User-Agent": "UnoLM/3.1"})
+                        s_req = urllib.request.Request(s_url, headers={"User-Agent": USER_AGENT})
                         with urllib.request.urlopen(s_req, timeout=1.1) as s_resp:
                             s_data = json.loads(s_resp.read().decode("utf-8", errors="ignore"))
                         if s_data.get("type") != "disambiguation" and s_data.get("extract"):
@@ -1459,7 +1461,7 @@ def _simple_short_def(term: str, max_chars: int = 28) -> str:
         try:
             slug = urllib.parse.quote(t.replace(" ", "_"))
             url = "https://" + host + "/api/rest_v1/page/summary/" + slug
-            req = urllib.request.Request(url, headers={"User-Agent": "UnoLM/3.1"})
+            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
             with urllib.request.urlopen(req, timeout=1.3) as resp:
                 data = json.loads(resp.read().decode("utf-8", errors="ignore"))
             if data.get("type") == "disambiguation":
@@ -1491,7 +1493,7 @@ def _wiki_summary_fallback(topic: str) -> str:
     for host in ("en.wikipedia.org", "simple.wikipedia.org"):
         try:
             url = "https://" + host + "/api/rest_v1/page/summary/" + slug
-            req = urllib.request.Request(url, headers={"User-Agent": "UnoLM/3.1"})
+            req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
             with urllib.request.urlopen(req, timeout=1.5) as resp:
                 data = json.loads(resp.read().decode("utf-8", errors="ignore"))
             if data.get("type") == "disambiguation":
@@ -3991,7 +3993,7 @@ class UnoBridge:
 # CLI
 # ---------------------------------------------------------------------------
 def main():
-    ap = argparse.ArgumentParser(description="PC bridge for UNO-LLM")
+    ap = argparse.ArgumentParser(description=f"PC bridge for UnoLM v{UNOLM_VERSION}")
     ap.add_argument("--port", default=None,
                     help="serial port (default: auto-detect; e.g. /dev/cu.usbmodem1101 "
                          "on macOS or /dev/ttyACM0 on Linux; env UNO_PORT overrides)")
@@ -4011,7 +4013,7 @@ def main():
                 res = bridge.ask(q)
                 print()
             return
-        print(f"UNO-LLM bridge ready on {port}. Type a question, or 'exit'/'quit'.")
+        print(f"UnoLM v{UNOLM_VERSION} bridge ready on {port}. Type a question, or 'exit'/'quit'.")
         print("Commands: /compact /save /see_screen /task <goal> /hid <action>")
         print("Layer 2 safety filter active; DuckDuckGo SafeSearch strict.")
         while True:

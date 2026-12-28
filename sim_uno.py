@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-sim_uno.py -- bit-exact integer reference model of the AVR firmware.
+sim_uno.py -- bit-exact integer reference model of the UnoLM v4.0 AVR firmware.
 
 It parses the generated model_weights.h so that the Python simulation uses the
 exact same packed 3-bit (or 4-bit) weights/embeddings, exponents and softmax

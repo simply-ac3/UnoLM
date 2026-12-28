@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-shot Linux dev setup for UnoLM (Debian/Ubuntu, Arch, Fedora, openSUSE).
+# One-shot Linux dev setup for UnoLM v4.0 (Debian/Ubuntu, Arch, Fedora, openSUSE).
 # Creates .venv with Python requirements, installs the Arduino AVR core via
 # arduino-cli when available, compiles the sketch, and prints optional desktop
 # helper install commands for the current distro.

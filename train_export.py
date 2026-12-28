@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-train_export.py -- train the tiny word-level Transformer for UNO-LLM,
+train_export.py -- train the tiny word-level Transformer for UnoLM v4.0,
 quantization-aware fine-tune it to 3-bit weights/embeddings, and export
 model_weights.h (PROGMEM arrays) for the Arduino Uno R3 firmware.
 
@@ -1169,6 +1169,7 @@ def export_header(model: TinyTransformer, ex: Exponents, out_path: str, meta_pat
         f.write("\n".join(out) + "\n")
 
     meta = {
+        "version": "4.0",
         "config": asdict(cfg), "exponents": ex.to_dict(),
         "packed_bytes": total_packed, "embed_bytes": embed_bytes(cfg),
         "embed_scale_bytes": embed_scale_bytes(cfg),

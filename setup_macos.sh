@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-shot macOS dev setup for UnoLM.
+# One-shot macOS dev setup for UnoLM v4.0.
 # Installs Homebrew system tools, Python deps in .venv, the Arduino AVR core,
 # and does a compile check of the sketch.
 set -euo pipefail

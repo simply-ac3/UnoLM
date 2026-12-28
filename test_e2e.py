@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-test_e2e.py -- automated unit + end-to-end checks for the UnoLM hybrid system.
+test_e2e.py -- automated unit + end-to-end checks for the UnoLM v4.0 hybrid system.
 
 Covers:
   * PC-side unit checks (safety filter, snippet filtering, DDG parser, memory

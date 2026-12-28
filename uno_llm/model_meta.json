@@ -1,4 +1,5 @@
 {
+  "version": "4.0",
   "config": {
     "name": "w48_l2_d32_ff256_q3",
     "vocab": 320,

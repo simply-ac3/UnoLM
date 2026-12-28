@@ -1,4 +1,6 @@
-# UnoLM — a 49,152-Parameter 3-Bit Experimental Embedded Assistant on an Arduino Uno R3
+# UnoLM v4.0 — a 49,152-Parameter 3-Bit Experimental Embedded Assistant on an Arduino Uno R3
+
+**Release:** UnoLM **v4.0** (experimental).
 
 **UnoLM** runs the entire assistant model — understanding, reply generation, tool
 decisions, tool-result interpretation, memory decisions and final wording — on an
@@ -21,10 +23,24 @@ answer.
 
 ---
 
+## What's in v4.0
+
+- **New model build:** 49,152-parameter `w48_l2_d32_ff256_q3` — 2 layers, `d_model=32`, 8 heads, `d_ff=256`, `seq_len=48`, 320-token vocabulary, 3-bit linear weights/token embeddings/position embeddings, bias-free, int8 activations/KV cache. This replaces the earlier v3 31K-parameter 4-bit build.
+- **On-chip greedy decoding:** pure argmax decoding with no sampling/repetition-penalty mismatch between training, simulator and Uno firmware.
+- **Slot-based grounding and tools:** model-generated `[search:]`, `[pc_task:]`, `[hid:]`, `[see_screen]`, `[define:]` and `[mem:]`; PC returns raw tuples (`web …`, `fact …`, `did …`, `no data.`) and the Uno interprets them and words the answer. `<name>`, `<value>` and `<word>` slots substitute raw text on-chip.
+- **Memory ownership stays on-chip:** Uno captures/recalls 12-slot EEPROM facts, requests PC memory candidates when needed, judges which record applies, and falls back to `no data.` (“i do not remember that.”) when nothing matches. `/forget` deletes PC records and sends `!mdel:<key>` to the Uno.
+- **Physical/OS tools:** live Wikipedia/DuckDuckGo/Open-Meteo search, screen cues, PC tasks/reminders, and HID actions with allowlists, confirmation gates and on-chip + PC safety layers.
+- **Cross-platform bridge:** macOS support (screencapture, cliclick, osascript/lsappinfo, terminal-notifier, vm_stat/pmset, brew) and Linux support (grim/spectacle/scrot, xdotool/ydotool, kdotool/xprop/qdbus/gdbus, notify-send/zenity/kdialog, /proc+/sys vitals, pacman/apt-get/dnf/zypper/apk), with Wayland-aware screen/HID selection.
+- **Curated 870-row dataset and honest tests:** `test_e2e.py` (unit + real hardware), `test_flow_offline.py` (hardware-free flow), `sim_uno.py` bit-exact simulator; 29/29 unit checks, 32/32 offline flows, 40/40 real Uno checks, 25/25 hardware-vs-simulator parity.
+- **Removed legacy baggage:** old emotion engine/string-bank shortcuts and the stale `pc_bridge.py.bak`/`checkpoints_word.pt` artifacts (which contained local temp paths) are gone.
+
+---
+
 ## Architecture
 
 | Item | Value |
 | :--- | :--- |
+| Release | **UnoLM v4.0** (experimental embedded assistant; not production-ready) |
 | Target | Arduino Uno R3, ATmega328P @ 16 MHz (32,256 B usable flash, 2,048 B SRAM) |
 | Config | `w48_l2_d32_ff256_q3` |
 | Layers / width / heads | 2 layers, `d_model = 32`, 8 heads, `head_dim = 4`, `kv_dim = 4` |
@@ -155,7 +171,7 @@ question plus answer fit in the 48-token window.
 | `test_e2e.py` | PC unit tests plus full hardware E2E suite (`--unit-only` runs PC checks without a board) |
 | `test_flow_offline.py` | Hardware-free flow suite: real `pc_bridge` wired to `sim_uno` through a firmware-equivalent serial loop |
 | `Brewfile`, `requirements.txt`, `setup_macos.sh`, `setup_linux.sh` | macOS and Linux dev setup |
-| `uno_memory.example.json` | Example PC memory JSON |
+| `uno_memory.example.json` | Generic example PC memory JSON (never commit the live `uno_memory.json`; it is gitignored) |
 
 ---
 
@@ -209,7 +225,10 @@ On Linux add your user to the serial group if opening `/dev/ttyACM*` fails:
 
 `gen_vocab.py` regenerates `uno_llm/vocab.h` from its single vocabulary list;
 `train_export.py` and `sim_uno.py` both parse that header, so vocabulary changes
-stay in sync across training, simulation and firmware.
+stay in sync across training, simulation and firmware. The bridge prints
+`UnoLM v4.0 bridge ready ...` on startup and uses `UnoLM/4.0` as its HTTP
+User-Agent. `uno_memory.json` is local runtime state (facts + learned words) and
+is gitignored; do not stage it.
 
 **macOS notes:** the Uno appears as `/dev/cu.usbmodem*` or `/dev/cu.usbserial*`
 (auto-detected; pass `--port` or set `UNO_PORT`). `/dev/tty.*` is mapped to its

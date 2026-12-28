@@ -1,5 +1,5 @@
 /*
- * uno_llm.ino -- UNO-LLM: a 49,152-parameter 3-bit Transformer with tool
+ * uno_llm.ino -- UnoLM v4.0: a 49,152-parameter 3-bit Transformer with tool
  * calling, slot-based context grounding, EEPROM facts and on-device safety
  * on an Arduino Uno R3 (ATmega328P, 16 MHz, 32 KB flash, 2 KB SRAM).
  *
