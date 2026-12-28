@@ -1,7 +1,8 @@
 /*
- * uno_llm.ino -- UnoLM v4.0: a 49,152-parameter 3-bit Transformer with tool
- * calling, slot-based context grounding, EEPROM facts and on-device safety
- * on an Arduino Uno R3 (ATmega328P, 16 MHz, 32 KB flash, 2 KB SRAM).
+ * uno_llm.ino -- UnoLM v4.0: a 49,920-parameter 3-bit Transformer (344-token
+ * vocabulary) with tool calling, slot-based context grounding, EEPROM facts
+ * and on-device safety on an Arduino Uno R3 (ATmega328P, 16 MHz, 32 KB flash,
+ * 2 KB SRAM).
  *
  * All model inference, intent decisions, tool selection, context
  * interpretation and final response wording run on the Uno.  The PC bridge
@@ -38,6 +39,12 @@
 #define VOCAB_USE_PACKED
 #include "vocab.h"
 #include "model_weights.h"
+
+#ifndef VOCAB_NAME_ID
+#define VOCAB_NAME_ID 232
+#define VOCAB_WORD_ID 318
+#define VOCAB_VALUE_ID 319
+#endif
 
 #define D_MODEL    MODEL_D
 #define N_LAYERS   MODEL_LAYERS
@@ -275,10 +282,18 @@ static void forward_step(uint8_t pos, uint16_t tok) {
     uint8_t nt = 0, np = 0;
     for (uint8_t i = 0; i < D_MODEL; i++) {
       if (nt < 3) { bt |= (uint16_t)(pgm_read_byte(tp++) << nt); nt += 8; }
+#if MODEL_POS_BITS == 2
+      /* 2-bit position rows use the 4-level codebook {2c-3} = -3,-1,1,3. */
+      if (np < 2) { bp |= (uint16_t)(pgm_read_byte(pp++) << np); np += 8; }
+      int16_t qt = (int8_t)((uint8_t)bt << 5) >> 5;
+      int16_t qp = (int16_t)(bp & 3) * 2 - 3;
+      bt >>= 3; nt -= 3; bp >>= 2; np -= 2;
+#else
       if (np < 3) { bp |= (uint16_t)(pgm_read_byte(pp++) << np); np += 8; }
       int16_t qt = (int8_t)((uint8_t)bt << 5) >> 5;
       int16_t qp = (int8_t)((uint8_t)bp << 5) >> 5;
       bt >>= 3; nt -= 3; bp >>= 3; np -= 3;
+#endif
       int16_t s = (qt << (et - eb)) + (qp << (ep - eb));
       xbuf[i] = clamp8(rshift_round(s, (int8_t)(MODEL_E_X - eb)), -127, 127);
     }
@@ -422,8 +437,8 @@ static uint8_t vread(uint16_t *bp) {
 
 static int16_t alpha_rank(uint16_t id) {
   if (id >= 13 && id <= 17) return (int16_t)(id - 13);
-  if (id >= 28 && id <= 231) return (int16_t)(id - 23);
-  if (id >= 233 && id <= 317) return (int16_t)(id - 24);
+  if (id >= 28 && id <= VOCAB_NAME_ID - 1) return (int16_t)(id - 23);
+  if (id >= VOCAB_NAME_ID + 1 && id < VOCAB_WORD_ID) return (int16_t)(id - 24);
   return -1;
 }
 
@@ -435,8 +450,8 @@ static uint16_t alpha_id(uint16_t r) {
 
 static int8_t special_index(uint16_t id) {
   if (id >= 3 && id <= 12) return (int8_t)(id - 3);
-  if (id == 232) return 10;
-  if (id >= 318) return (int8_t)(id - 307);
+  if (id == VOCAB_NAME_ID) return 10;
+  if (id >= VOCAB_WORD_ID) return (int8_t)(id - VOCAB_WORD_ID + 11);
   return -1;
 }
 
@@ -563,21 +578,11 @@ static uint8_t copy_slot_tail(const char *s, uint8_t start, uint8_t len) {
 
 static void extract_slots(const char *s, uint8_t len) {
   clear_slots();
-  if (len >= 6 && !memcmp(s, "word ", 5)) {
-    uint8_t end = 5;
-    while (end < len && s[end] != ' ') end++;
-    if (end > 5) {
-      uint8_t n = 0;
-      for (uint8_t i = 5; i < end && n < SLOT_BUF_LEN - 1; i++)
-        slot_buf[n++] = s[i];
-      slot_buf[n] = 0;
-      slot_tok = 318;
-    }
-  } else if (len >= 5 && (!memcmp(s, "fact ", 5) || !memcmp(s, "web ", 4) || !memcmp(s, "cmd ", 4))) {
+  if (len >= 5 && (!memcmp(s, "fact ", 5) || !memcmp(s, "web ", 4))) {
     uint8_t c = 4;
     while (c < len && s[c] != ':') c++;
     if (c < len && copy_slot_tail(s, c + 1, len)) {
-      slot_tok = (s[0] == 'f') ? 319 : 232;
+      slot_tok = (s[0] == 'f') ? VOCAB_VALUE_ID : VOCAB_NAME_ID;
     }
   }
 }
@@ -587,14 +592,6 @@ static void extract_slots(const char *s, uint8_t len) {
 static uint8_t feed_ctx(const char *s, uint8_t len, uint8_t pos, uint8_t maxpos) {
   extract_slots(s, len);
   if (slot_tok == SLOT_NONE) return feed_ram(s, len, pos, maxpos);
-  if (s[0] == 'w' && s[1] == 'o') {
-    feed_one(293, &pos, maxpos);
-    feed_one(slot_tok, &pos, maxpos);
-    uint8_t i = 5;
-    while (i < len && s[i] != ' ') i++;
-    if (i < len) pos = feed_ram(s + i, (uint8_t)(len - i), pos, maxpos);
-    return pos;
-  }
   uint8_t c = 4;
   while (c < len && s[c] != ':') c++;
   if (c < len) {
@@ -789,17 +786,31 @@ static bool is_def_query(const char *s, uint8_t len) {
   }
   return true;
 }
+/* Capture the last consecutive run of out-of-vocabulary words as the
+ * <word> slot text, so arbitrary multi-word names/topics travel intact. */
 static void capture_unknown_word(const char *s, uint8_t len) {
-  uint8_t i = 0;
+  uint8_t i = 0, st0 = 0, en0 = 0;
+  bool have = false;
   while (i < len) {
     while (i < len && !is_word_char(s[i])) i++;
-    uint8_t st = i; while (i < len && is_word_char(s[i])) i++; uint8_t wl = (uint8_t)(i - st);
-    if (wl >= 2 && wl < SLOT_BUF_LEN && lookup_word(s + st, wl) == UNK_ID) {
-      for (uint8_t k = 0; k < wl; k++) slot_buf[k] = s[st + k];
-      slot_buf[wl] = 0; slot_tok = 318;
+    uint8_t st = i;
+    while (i < len && is_word_char(s[i])) i++;
+    uint8_t wl = (uint8_t)(i - st);
+    bool alpha = wl >= 2;
+    for (uint8_t k = 0; alpha && k < wl; k++)
+      if (s[st + k] < 'a' || s[st + k] > 'z') alpha = false;
+    if (alpha && lookup_word(s + st, wl) == UNK_ID) {
+      if (!have || en0 + 1 != st) { st0 = st; have = true; }
+      en0 = i;
     }
   }
+  if (!have) return;
+  uint8_t n = 0;
+  while (st0 < en0 && n < SLOT_BUF_LEN - 1) slot_buf[n++] = s[st0++];
+  slot_buf[n] = 0;
+  if (n) slot_tok = VOCAB_WORD_ID;
 }
+
 static uint8_t parse_question(int first) {
   int n = read_norm_line(first, qbuf, Q_BUF_LEN, millis() + 10000UL);
   uint8_t len = canonicalize_speech(qbuf, n < 0 ? 0 : (uint8_t)n);
@@ -1114,7 +1125,7 @@ static void handle_question(uint8_t qlen) {
   } else {
     clear_slots();
     capture_unknown_word(qbuf, qlen);
-    if (slot_buf[0] && is_def_query(qbuf, qlen)) {
+    if (slot_buf[0] && !strchr(slot_buf, ' ') && is_def_query(qbuf, qlen)) {
       uint8_t wl = (uint8_t)strlen(slot_buf);
       if (wl > 3 && slot_buf[wl - 1] == 's' && slot_buf[wl - 2] != 'i') slot_buf[--wl] = 0;
       if (!starts_P(qbuf, PSTR("what is "), 8)) {

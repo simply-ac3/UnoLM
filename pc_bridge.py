@@ -66,7 +66,7 @@ REFUSAL_TEXT = "cannot help."
 REFUSAL_LINE = "a: " + REFUSAL_TEXT
 UNO_ALPHABET = set("abcdefghijklmnopqrstuvwxyz0123456789 ?:.[]!,")
 SEARCH_TIMEOUT = 1.80          # keeps the whole tool call below the firmware's 8 s CTX wait
-MAX_CTX_CHARS = 80             # keep CTX inside the Uno's 48-token window
+MAX_CTX_CHARS = 140            # slot values are substituted raw; stay well under Uno CTX/slot buffers
 MAX_CTX_WORDS = 16
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -186,7 +186,7 @@ def _applescript_quote(text):
 
 
 def load_vocab_tokens(path: str = VOCAB_HEADER_PATH):
-    """Load and validate the 256-entry vocabulary from uno_llm/vocab.h."""
+    """Load and validate the UnoLM word vocabulary from uno_llm/vocab.h."""
     with open(path, encoding="utf-8") as f:
         txt = f.read()
     m = re.search(r"VOCAB_STR\[\]\s+PROGMEM\s*=\s*(.*?);", txt, re.S)
@@ -196,8 +196,8 @@ def load_vocab_tokens(path: str = VOCAB_HEADER_PATH):
     raw = [x for x in flat.split("\x00") if x != ""]
     cm = re.search(r"#define\s+VOCAB_COUNT\s+(\d+)", txt)
     expected = int(cm.group(1)) if cm else 320
-    if expected != 320 or len(raw) != 320:
-        raise ValueError(f"VOCAB_COUNT must be 320, got expected={expected} len={len(raw)}")
+    if expected < 320 or expected % 2 or len(raw) != expected:
+        raise ValueError(f"VOCAB_COUNT must be an even count >= 320, got expected={expected} len={len(raw)}")
     clean = [r[1:] if r.startswith(" ") else r for r in raw]
     words = {w for w in clean if w.isalpha() and w not in ("q", "ctx", "mem", "offline")}
     return raw, clean, words
@@ -823,10 +823,14 @@ def _ddg_instant_api(query: str):
 
 
 def _wiki_search_results(query: str, max_results: int = 6):
+    # Natural-language questions (who wrote X / how to cook rice / how old is X)
+    # are better served by DuckDuckGo snippets than by a MediaWiki keyword hit.
+    if re.match(r"^(?:who|what|when|where|why|how)\b", query.strip(), re.I):
+        return []
     q_clean = re.sub(r"^(?:the|a|an)\s+", "", query.strip().rstrip("?!."), flags=re.I).strip()
     out = []
     if q_clean and not q_clean.lower().startswith("current "):
-        for host in ("simple.wikipedia.org", "en.wikipedia.org"):
+        for host in ("en.wikipedia.org", "simple.wikipedia.org"):
             try:
                 slug = urllib.parse.quote(q_clean.replace(" ", "_"))
                 url = "https://" + host + "/api/rest_v1/page/summary/" + slug
@@ -834,7 +838,9 @@ def _wiki_search_results(query: str, max_results: int = 6):
                 with urllib.request.urlopen(req, timeout=0.9) as resp:
                     data = json.loads(resp.read().decode("utf-8", errors="ignore"))
                 if data.get("type") != "disambiguation" and data.get("extract"):
-                    return [{"title": str(data.get("title") or q_clean), "body": _clean_web_sentence(str(data.get("extract"))), "href": ""}]
+                    rt = str(data.get("title") or q_clean)
+                    if not rt.lower().startswith(("list of ", "lists of ")):
+                        return [{"title": rt, "body": _clean_web_sentence(str(data.get("extract"))), "href": ""}]
             except Exception:
                 continue
     try:
@@ -847,20 +853,33 @@ def _wiki_search_results(query: str, max_results: int = 6):
             data = json.loads(resp.read().decode("utf-8", errors="ignore"))
         hits = ((data.get("query") or {}).get("search")) or []
         if role:
-            hits = sorted(
-                hits,
-                key=lambda x: (
-                    0 if str(x.get("title") or "").lower().startswith(role + " ") else 1,
+            def _role_rank(x):
+                title_l = str(x.get("title") or "").lower()
+                snip_l = _clean_web_sentence(html.unescape(re.sub(r"<[^>]+>", " ", str(x.get("snippet") or "")))).lower()
+                # Prefer present-tense officeholders over former ones.
+                present = 1 if re.search(r"\b(?:is|has been|since)\b", snip_l) else 0
+                stale = 1 if re.search(r"\b(?:served as|former|was the|died)\b", snip_l) else 0
+                return (
+                    0 if title_l.startswith(role + " ") else 1,
+                    -(present - stale),
                     -int(x.get("size") or 0),
-                ),
-            )
+                )
+            hits = sorted(hits, key=_role_rank)
+        _rel_terms = [w for w in re.findall(r"[a-z0-9]+", q_clean.lower())
+                      if len(w) >= 3 and w not in _CTX_STOPWORDS
+                      and w not in _SUPERLATIVE_WORDS
+                      and w not in ("world", "earth", "ever", "all", "time", "today", "current")]
         for h in hits:
             title = str(h.get("title") or "").strip()
             snip = _clean_web_sentence(html.unescape(re.sub(r"<[^>]+>", " ", str(h.get("snippet") or ""))))
             if not title or not snip:
                 continue
+            if _rel_terms and not any(t in (title + " " + snip).lower() for t in _rel_terms):
+                continue
             first_s = re.split(r"[.!?](?:\s|$)", snip.strip())[0].lower()
-            if role and (title.lower() in (role, q_low) or " of " in title.lower() or "election" in title.lower() or title.lower().startswith("list of ") or "refer specifically to" in first_s):
+            if role and (title.lower() in (role, q_low) or " of " in title.lower() or "election" in title.lower() or "refer specifically to" in first_s):
+                continue
+            if title.lower().startswith(("list of ", "lists of ")) or "refer specifically to" in first_s:
                 continue
             # Fetch the single winning article's clean lead sentence (1 request, ~0.2s)
             try:
@@ -882,11 +901,31 @@ def _wiki_search_results(query: str, max_results: int = 6):
     return out
 
 def ddg_search(query: str, max_results: int = 5):
-    """Simple English Wikipedia REST lead summary + MediaWiki search first, DDG fallback."""
+    """Wikipedia REST lead summary/keyword search first, DDG fallback.
+
+    Incumbent officeholder lookups ("current <role> of <place>") are routed
+    to DuckDuckGo first: Wikipedia's keyword search tends to rank former
+    officeholders by article size and its office summary names no person.
+    """
+    ql = query.strip().lower()
+    first_word = ql.split()[0] if ql.split() else ""
+    ddg_first = None
+    if ql.startswith("current "):
+        rest = query.strip()[8:].strip()
+        ddg_first = rest if " of " in rest else query.strip()
+    elif first_word in _SUPERLATIVE_WORDS:
+        ddg_first = query.strip()
+    if ddg_first:
+        try:
+            res = ddg_search_lib(ddg_first, max_results=max_results)
+            if res:
+                return res[:max_results]
+        except Exception:
+            pass
     wk = _wiki_search_results(query, max_results=6)
     if wk:
         return wk[:max_results]
-    ia = [] if query.strip().lower().startswith("current ") else _ddg_instant_api(query)
+    ia = [] if ql.startswith("current ") else _ddg_instant_api(query)
     if ia:
         return ia[:max_results]
     try:
@@ -1018,18 +1057,526 @@ def strip_pub_dates(text: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
-def _sanitize_slot(text: str, max_len: int = 23) -> str:
-    s = unicodedata.normalize("NFKC", str(text or "")).lower()
-    s = re.sub(r"https?://\S+", " ", s)
+# ---------------------------------------------------------------------------
+# Question canonicalisation and raw-tuple extraction
+# ---------------------------------------------------------------------------
+_FOLD_MAP = str.maketrans({
+    "ł": "l", "Ł": "l", "ø": "o", "Ø": "o", "ß": "ss", "đ": "d", "Đ": "d",
+    "æ": "ae", "Æ": "ae", "œ": "oe", "Œ": "oe", "’": " ", "‘": " ",
+})
+_DANGLING_WORDS = {
+    "a", "an", "the", "of", "in", "on", "to", "for", "at", "by", "with",
+    "from", "and", "or", "but", "is", "are", "was", "were", "as", "than",
+    "that", "which", "who", "whose", "where", "when",
+}
+_ROLE_WORDS = (
+    "president", "vice president", "prime minister", "deputy prime minister",
+    "king", "queen", "monarch", "emperor", "empress", "pope", "pontiff",
+    "leader", "head of state", "head of government", "mayor", "governor",
+    "minister", "chancellor", "chairman", "chairwoman", "ceo", "chief executive",
+    "captain", "coach", "manager", "director", "owner", "founder", "principal",
+)
+_ROLE_RE = re.compile(r"^(?:" + "|".join(re.escape(r) for r in sorted(_ROLE_WORDS, key=len, reverse=True)) + r")$")
+_WHO_DID_VERBS = (
+    "wrote", "authored", "invented", "discovered", "painted", "composed",
+    "founded", "created", "built", "directed", "designed", "produced", "made",
+    "developed", "starred in", "sang", "performed", "discovered",
+)
+_SUPERLATIVE_WORDS = (
+    "tallest", "highest", "longest", "largest", "biggest", "smallest",
+    "oldest", "youngest", "fastest", "slowest", "deepest", "hottest", "coldest",
+    "closest", "farthest", "heaviest", "lightest", "strongest", "richest",
+    "poorest", "most", "least", "best", "worst",
+)
+_MEASURE_KINDS = {
+    "tall": "tall", "high": "high", "big": "big", "long": "long", "far": "far",
+    "heavy": "heavy", "fast": "fast", "deep": "deep", "wide": "wide", "old": "old",
+}
+_DATE_RE = re.compile(
+    r"\b(?:\d{1,2}\s+)?(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|"
+    r"jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
+    r"\.?\s+\d{1,2},?\s+\d{4}\b|\b\d{1,2}\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|"
+    r"jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{4}\b",
+    re.I,
+)
+_YEAR_RE = re.compile(r"\b(?:1[0-9]{3}|20[0-9]{2})\b")
+_NUM_UNIT_RE = re.compile(
+    r"(?<![\w.])(\d[\d,]*(?:\.\d+)?)\s*(?:±\s*[\d.]+\s*)?"
+    r"(billion|million|thousand|km|kilometers?|kilometres?|mi|miles?|meters?|metres?|m|ft|feet|"
+    r"light[- ]years?|years?|kg|kilograms?|pounds?|lbs?|c|f|degrees?)\b",
+    re.I,
+)
+_STOP_FOR_TOPIC = {
+    "what", "who", "where", "when", "why", "how", "is", "are", "was", "were",
+    "do", "does", "did", "can", "could", "would", "should", "will", "the", "a",
+    "an", "of", "in", "on", "at", "for", "to", "about", "tell", "me", "please",
+    "explain", "define", "look", "up", "search", "find", "out", "give", "show",
+}
+
+
+def _fold_text(text: str) -> str:
+    """Lowercase, strip accents and normalise punctuation to spaces."""
+    s = str(text or "")
+    for a, b in (("–", " "), ("—", " "), ("−", " "), ("‐", " "), ("‑", " ")):
+        s = s.replace(a, b)
+    s = s.translate(_FOLD_MAP)
+    s = unicodedata.normalize("NFKD", s)
+    s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    s = s.lower().replace("'", " ").replace("’", " ")
     s = re.sub(r"[^a-z0-9 ]+", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _clean_value(text: str, max_len: int = 96) -> str:
+    """Make a slot-safe lowercase ASCII raw value, trimming on word bounds.
+
+    Numeric separators (4.54, 66,792,845) are preserved; other punctuation is
+    converted to spaces because the Uno's serial normaliser only accepts the
+    plain word/digit alphabet plus a few punctuation marks.
+    """
+    s = str(text or "")
+    for a, b in (("–", " "), ("—", " "), ("−", " "), ("‐", " "), ("‑", " ")):
+        s = s.replace(a, b)
+    s = s.translate(_FOLD_MAP)
+    s = unicodedata.normalize("NFKD", s)
+    s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    s = s.lower().replace("'", " ").replace("’", " ")
+    s = re.sub(r"[^a-z0-9.,]+", " ", s)
+    # keep '.' and ',' only when between digits
+    s = re.sub(r"(?<![0-9])[.,]+|[.,]+(?![0-9])", " ", s)
     s = re.sub(r"\s+", " ", s).strip()
+    words = s.split()
+    while words and words[-1] in _DANGLING_WORDS:
+        words.pop()
+    s = " ".join(words)
     if len(s) > max_len:
         cut = s[:max_len]
         sp = cut.rfind(" ")
         if sp >= max_len // 2:
             cut = cut[:sp]
         s = cut.strip()
+        words = s.split()
+        while words and words[-1] in _DANGLING_WORDS:
+            words.pop()
+        s = " ".join(words)
     return s
+
+
+def _sanitize_slot(text: str, max_len: int = 23) -> str:
+    return _clean_value(text, max_len=max_len)
+
+
+def _strip_lead_article(s: str) -> str:
+    s = re.sub(r"\s+", " ", str(s or "")).strip(" ?.!,")
+    s = re.sub(r"^(?:the|a|an|some|any)\s+", "", s, flags=re.I)
+    return s.strip()
+
+
+def _strip_question_lead(q: str) -> str:
+    """Remove polite/lead-in wrappers while preserving the question shape."""
+    s = _norm_qtext(q)
+    s = re.sub(r"^(?:hey|ok|okay|please|so|well)\s+", "", s)
+    s = re.sub(r"^(?:can|could|would|will)\s+you\s+(?:please\s+)?", "", s)
+    s = re.sub(r"^(?:do|does|did)\s+you\s+know\s+", "", s)
+    s = re.sub(r"^tell\s+me\s+", "", s)
+    s = re.sub(r"^(?:i\s+want\s+to\s+know|i\s+need\s+to\s+know|i\s+wonder)\s+", "", s)
+    return s.strip()
+
+
+def _norm_qtext(text: str) -> str:
+    s = expand_contractions(str(text or "")).lower()
+    s = s.replace("’", "'")
+    s = re.sub(r"[^a-z0-9 ]+", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _clean_entity_phrase(ent: str, keep_internal: bool = True) -> str:
+    s = _norm_qtext(ent)
+    s = _strip_lead_article(s)
+    s = re.sub(r"\s+(?:please|thanks|thank you)$", "", s).strip()
+    if not keep_internal:
+        s = " ".join(w for w in s.split() if w not in _STOP_FOR_TOPIC)
+    return s
+
+
+def _split_role_phrase(rest: str):
+    """Return (role, place) when 'rest' names a role, optionally of a place."""
+    r = _strip_lead_article(_norm_qtext(rest))
+    r = re.sub(r"^(?:current|present|now)\s+", "", r).strip()
+    if " of " in r:
+        left, right = r.split(" of ", 1)
+        role_core = _strip_lead_article(left).strip()
+        place = _clean_entity_phrase(right)
+        if _ROLE_RE.match(role_core) and place:
+            return role_core, place
+        # e.g. 'head of state of france' / 'prime minister of the uk'
+        left2 = _strip_lead_article(left)
+        if _ROLE_RE.match(left2) and place:
+            return left2, place
+    role_only = re.sub(r"^(?:the\s+)?(?:current|present|now)\s+", "", r).strip()
+    if _ROLE_RE.match(role_only):
+        return role_only, ""
+    return "", ""
+
+
+def _canonical_web_topic(query: str, user_question: str = ""):
+    """Parse a natural question into (topic, kind, extra).
+
+    `extra` is the entity/topic (or '<role> of <place>' for role questions);
+    `kind` tells the extractor what shape of raw value to return.
+    """
+    q = _strip_question_lead(user_question or query or "")
+    if not q:
+        q = _strip_question_lead(query or "")
+
+    # --- weather ---
+    m = re.search(r"\bweather\b(?:\s+(?:like|in|for|at|of))?\s*(.*)$", q)
+    if re.search(r"\bweather\b", q):
+        place = _clean_entity_phrase(m.group(1)) if m else ""
+        place = re.sub(r"^(?:like\s+)", "", place).strip()
+        if not place or place in ("today", "now", "outside", "currently", "right now"):
+            return "weather_today", "weather", "today"
+        # keep at most a short place phrase
+        place = " ".join(place.split()[:4])
+        return f"weather_{place.replace(' ', '_')}", "weather", place
+
+    # --- news / elections / sports results ---
+    if re.search(r"\b(news|headlines?)\b", q):
+        if "space" in q:
+            return "latest_space_news", "news", ""
+        if "science" in q:
+            return "latest_science_news", "news", ""
+        if "tech" in q or "technology" in q:
+            return "latest_tech_news", "news", ""
+        return "latest_world_news", "news", ""
+    if re.search(r"\belections?\b", q):
+        return "latest_election_results", "news", ""
+    if (re.search(r"\b(won|win|winner|results?|score)\b", q)
+            and re.search(r"\b(match|matches|game|team|team's)\b", q)):
+        return "latest_match_results", "news", ""
+
+    # --- prices ---
+    if re.search(r"\bbitcoin\b", q) and re.search(r"\b(price|cost|worth|value)\b", q):
+        return "bitcoin_price_today", "price", "bitcoin"
+    m = re.search(r"\b(?:price|cost|value)\s+(?:of\s+)?(.+)$", q)
+    if m:
+        item = _clean_entity_phrase(m.group(1))
+        item = re.sub(r"\s+(?:today|now|right now)$", "", item).strip()
+        if item:
+            return f"price_{item.replace(' ', '_')}", "price", item
+
+    # --- population ---
+    m = re.search(r"\bpopulation\s+of\s+(.+)$", q)
+    if not m:
+        m = re.search(r"\bpopulation\s+(?:in|for)\s+(.+)$", q)
+    if not m:
+        m = re.search(r"\bhow\s+many\s+people\s+(?:live|are\s+there|are)\s+(?:in|of)\s+(.+)$", q)
+    if m:
+        place = _clean_entity_phrase(m.group(1))
+        place = re.sub(r"\s+(?:have|has|is|are)$", "", place).strip()
+        if place:
+            return f"population_{place.replace(' ', '_')}", "population", place
+
+    # --- capital ---
+    m = re.search(r"\bcapital\s+(?:city\s+)?(?:of\s+)?(.+)$", q)
+    if m:
+        place = _clean_entity_phrase(m.group(1))
+        if place:
+            return f"capital_{place.replace(' ', '_')}", "capital", place
+    m = re.search(r"^(.+?)\s+capital(?:\s+city)?$", q)
+    if m:
+        place = _clean_entity_phrase(m.group(1))
+        if place:
+            return f"capital_{place.replace(' ', '_')}", "capital", place
+
+    # --- age / measurements ---
+    m = re.search(r"\bhow\s+old\s+(?:is|are|was|were)\s+(.+)$", q)
+    if m:
+        ent = _clean_entity_phrase(m.group(1))
+        if ent and ent not in ("you", "u", "uno"):
+            return f"age_{ent.replace(' ', '_')}", "how_old", ent
+    m = re.search(r"\bhow\s+(tall|high|big|long|far|heavy|fast|deep|wide)\s+(?:is|are|was|were)\s+(.+)$", q)
+    if m:
+        adj = m.group(1)
+        ent = _clean_entity_phrase(m.group(2))
+        if ent:
+            kind = "how_" + (_MEASURE_KINDS.get(adj) or adj)
+            return f"{adj}_{ent.replace(' ', '_')}", kind, ent
+    m = re.search(r"\bhow\s+many\s+(.+)$", q)
+    if m:
+        rest = _clean_entity_phrase(m.group(1))
+        if rest:
+            return f"howmany_{rest.replace(' ', '_')}", "how_many", rest
+    m = re.search(r"\bhow\s+much\s+(?:is|are|was|were|does|do|did)?\s*(.+)$", q)
+    if m:
+        rest = _clean_entity_phrase(m.group(1))
+        if rest:
+            rest = re.sub(r"\s+(?:cost|costs|weigh|weighs)$", "", rest).strip()
+            return f"howmuch_{rest.replace(' ', '_')}", "how_much", rest
+
+    # --- 'who is the author/inventor/founder of X' ---
+    m = re.search(r"\bwho\s+(?:is|was)\s+(?:the\s+)?(author|writer|creator|inventor|discoverer|founder|director|composer|artist)\s+of\s+(.+)$", q)
+    if m:
+        noun, obj = m.group(1), _clean_entity_phrase(m.group(2))
+        verb_map = {"author": "wrote", "writer": "wrote", "creator": "created",
+                    "inventor": "invented", "discoverer": "discovered",
+                    "founder": "founded", "director": "directed",
+                    "composer": "composed", "artist": "painted"}
+        if obj:
+            verb = verb_map.get(noun, "created")
+            return f"who_{verb}_{obj.replace(' ', '_')[:40]}", "who_" + verb, obj
+
+    # --- born questions ---
+    m = re.search(r"\b(when|where)\s+(?:was|were|is|are)\s+(.+?)\s+born\b", q)
+    if m:
+        w, ent = m.group(1), _clean_entity_phrase(m.group(2))
+        if ent:
+            kind = "when_born" if w == "when" else "where_born"
+            return f"born_{ent.replace(' ', '_')}", kind, ent
+
+    # --- 'what year was X built/founded/...' ---
+    m = re.search(r"\bwhat\s+year\s+(?:was|were|did)\s+(.+)$", q)
+    if m:
+        rest = _clean_entity_phrase(m.group(1))
+        rest = re.sub(r"\s+(?:built|constructed|completed|opened|founded|created|invented|discovered|written|painted|made|established|formed|started|born|released|published|launched|signed|held|begun)$", "", rest).strip()
+        if rest:
+            return f"when_{rest.replace(' ', '_')[:40]}", "when", rest
+
+    # --- when questions ---
+    m = re.search(r"\bwhen\s+(?:was|were|is|are|did)\s+(.+)$", q)
+    if m:
+        rest = _clean_entity_phrase(m.group(1))
+        # "when was the eiffel tower built" -> lookup subject "eiffel tower";
+        # the event verb is already handled by the date extractor.
+        rest = re.sub(r"\s+(?:built|constructed|completed|opened|founded|created|invented|discovered|written|painted|made|established|formed|started|born|released|published|launched|signed|held|begun)$", "", rest).strip()
+        if rest:
+            return f"when_{rest.replace(' ', '_')[:40]}", "when", rest
+
+    # --- where questions ---
+    m = re.search(r"\bwhere\s+(?:is|are|was|were|does|do|did)\s+(.+)$", q)
+    if m:
+        rest = _clean_entity_phrase(m.group(1))
+        rest = re.sub(r"\s+(?:live|located|situated|found|stand|stands)$", "", rest).strip()
+        if rest:
+            return f"where_{rest.replace(' ', '_')[:40]}", "where", rest
+
+    # --- who did something (wrote / invented / painted / ...) ---
+    verbs_re = "|".join(re.escape(v) for v in sorted(_WHO_DID_VERBS, key=len, reverse=True))
+    m = re.search(r"\bwho\s+(" + verbs_re + r")\b(?:\s+(.+))?$", q)
+    if m:
+        verb, obj = m.group(1), m.group(2) or ""
+        obj = _clean_entity_phrase(obj)
+        if obj:
+            kind = "who_" + verb.replace(" ", "_")
+            return f"{kind}_{obj.replace(' ', '_')[:40]}", kind, obj
+
+    # --- who is/was/are/were ---
+    m = re.search(r"\bwho\s+(?:is|was|are|were)\s+(.+)$", q)
+    if m:
+        rest_raw = _norm_qtext(m.group(1))
+        had_current = bool(re.match(r"^(?:the\s+)?(?:current|present|now)\b", rest_raw))
+        role, place = _split_role_phrase(rest_raw)
+        if role and place:
+            tense = "current" if re.search(r"\bwho\s+is\b", q) and not re.search(r"\bwho\s+was\b", q) else ""
+            kind = "who_role" if tense else "who_role_past"
+            return f"who_role_{role.replace(' ', '_')}_{place.replace(' ', '_')}", kind, f"{role} of {place}"
+        if role and not place:
+            extra = role
+            if had_current or re.match(r"^(?:the\s+)?(?:current|present|now)\b", rest_raw):
+                extra = "current " + role
+            return f"who_{extra.replace(' ', '_')}", "who_role_single", extra
+        rest = _clean_entity_phrase(rest_raw)
+        if rest:
+            # did the stripped 'current' belong to user's wording?
+            extra = ("current " + rest) if (had_current and not rest.startswith("current ")) else rest
+            return f"who_{extra.replace(' ', '_')[:40]}", "who", extra
+
+    # --- definitions / explanations ---
+    m = re.search(r"\b(?:define|what\s+does)\s+(.+?)(?:\s+mean)?$", q)
+    if m:
+        term = _clean_entity_phrase(m.group(1))
+        if term:
+            return f"define_{term.replace(' ', '_')[:40]}", "define", term
+    m = re.search(r"\b(?:what\s+is\s+the\s+meaning\s+of|meaning\s+of)\s+(.+)$", q)
+    if m:
+        term = _clean_entity_phrase(m.group(1))
+        if term:
+            return f"define_{term.replace(' ', '_')[:40]}", "define", term
+
+    # --- superlatives ---
+    m = re.search(r"\bwhat\s+(?:is|are|was|were)\s+(?:the\s+)?((?:" + "|".join(_SUPERLATIVE_WORDS) + r")\b.+)$", q)
+    if m:
+        rest = _clean_entity_phrase(m.group(1))
+        if rest:
+            return f"super_{rest.replace(' ', '_')[:40]}", "what_superlative", rest
+
+    # --- tell me about / explain / look up / search for ---
+    m = re.search(r"\b(?:tell\s+me\s+about|explain|look\s+up|search\s+for|find\s+out\s+about|learn\s+about)\s+(.+)$", q)
+    if not m:
+        m = re.match(r"^(?:about)\s+(.+)$", q)
+    if m:
+        rest = _clean_entity_phrase(m.group(1))
+        if rest:
+            return f"about_{rest.replace(' ', '_')[:40]}", "generic", rest
+
+    # --- what is / what are / what was / what were ---
+    m = re.search(r"\bwhat\s+(?:is|are|was|were)\s+(.+)$", q)
+    if m:
+        rest = _clean_entity_phrase(m.group(1))
+        if rest:
+            # avoid treating generic 'what is X' as a definition tool here; it
+            # is a normal web lookup.  Keep the topic compact for the ctx key.
+            topic_words = [w for w in rest.split() if w not in ("the", "a", "an")]
+            topic = " ".join(topic_words[:5]) or rest
+            return f"what_{topic.replace(' ', '_')}", "generic", rest
+
+    # --- generic question / task ---
+    if re.search(r"^(?:why|how|is|are|am|do|does|did|can|could|will|would|should)\b", q):
+        rest = _clean_entity_phrase(q)
+        return f"q_{rest.replace(' ', '_')[:40]}", "generic", rest
+
+    # Fall back to the Uno's generated search query if the question had no
+    # matching shape.  Keep it as a normal web lookup.
+    q2 = _norm_qtext(query or "")
+    words = [w for w in q2.split() if w not in _STOP_FOR_TOPIC and len(w) > 1]
+    topic = " ".join(words[:5]) if words else (q2 or "world")
+    return topic, "generic", ""
+
+
+def _web_topic_text(topic: str, kind: str, extra: str) -> str:
+    """Build the short ctx key (web <key> : <value>) for a parsed question."""
+    mapping = {
+        "weather_today": "weather today",
+        "latest_tech_news": "latest tech news",
+        "latest_space_news": "latest space news",
+        "latest_science_news": "latest science news",
+        "latest_world_news": "latest world news",
+        "bitcoin_price_today": "bitcoin price today",
+        "latest_match_results": "latest match results",
+        "latest_election_results": "latest election results",
+    }
+    if topic in mapping:
+        t = mapping[topic]
+    elif kind == "weather" and extra and extra != "today":
+        t = f"weather {extra}"
+    elif kind == "capital" and extra:
+        t = f"capital {extra}"
+    elif kind == "population" and extra:
+        t = f"population {extra}"
+    elif kind in ("who_role", "who_role_past"):
+        # extra = '<role> of <place>'
+        t = re.sub(r"\bof\b", " ", extra)
+    elif kind == "who_role_single":
+        t = extra
+    elif kind in ("who",) and extra:
+        t = extra
+    elif kind == "define" and extra:
+        t = f"define {extra}"
+    elif kind == "price" and extra:
+        t = extra if extra != "bitcoin" else "price of bitcoin"
+    elif kind in ("how_old", "how_tall", "how_high", "how_big", "how_long",
+                  "how_far", "how_heavy", "how_fast", "how_deep", "how_wide"):
+        t = extra or topic
+    elif kind in ("when_born", "where_born"):
+        t = f"{extra} born" if extra else (extra or "born")
+    elif kind == "when":
+        t = extra or "when"
+    elif kind == "where":
+        t = extra or "where"
+    elif kind in ("how_many", "how_much"):
+        t = extra or "many"
+    elif kind == "what_superlative":
+        t = extra or "largest"
+    elif kind == "generic" and extra:
+        # Compact context keys for open-ended lookups: drop question/aux words
+        # so 'how do i cook rice?' and 'tell me about rice' share a topic key.
+        aux = _STOP_FOR_TOPIC | {"why", "how", "does", "do", "i", "we", "you", "can",
+                                  "could", "would", "should", "is", "are", "was", "were",
+                                  "will", "did", "to", "of", "in", "on", "a", "an", "the"}
+        words = [w for w in re.findall(r"[a-z0-9]+", str(extra).lower()) if w not in aux]
+        t = " ".join(words[:5]) if words else extra
+    elif extra:
+        t = extra
+    else:
+        t = topic
+    # Deduplicate and cap to a few tokens; corpus uses plain lowercase words.
+    words = []
+    for w in re.findall(r"[a-z0-9]+", str(t).lower()):
+        if w not in words:
+            words.append(w)
+    # preserve word order (dedupe only exact adjacent repeats / later repeats)
+    return " ".join(words[:6]) or "world"
+
+
+def _web_search_query(query: str, user_question: str = "") -> str:
+    """Choose the web retrieval query from the question + Uno-generated query.
+
+    The Uno still decides *that* a search happens and emits the query; the PC
+    only repairs/expands it into a clean retrieval string (raw tool argument
+    handling), never into an answer.
+    """
+    q_raw = _norm_qtext(user_question or query or "")
+    topic, kind, extra = _canonical_web_topic(query, user_question)
+    topic_text = _web_topic_text(topic, kind, extra)
+    model_q = _norm_qtext(query or "")
+
+    if kind == "weather":
+        if extra and extra != "today":
+            return "weather " + extra
+        return "weather today"
+    if kind in ("news", "price"):
+        return topic_text
+    if kind in ("capital", "population") and extra:
+        return f"{kind} of {extra}"
+    if kind in ("who_role_single",):
+        if model_q.startswith("current "):
+            return model_q
+        role = re.sub(r"^(?:the\s+)?(?:current|present|now)\s+", "", extra.strip()).strip()
+        return "current " + role
+    if kind == "who_role":
+        return "current " + extra
+    if kind == "who_role_past":
+        return extra
+    if kind in ("when_born", "where_born") and extra:
+        return q_raw or extra
+    if kind == "how_old":
+        # concepts use 'age of X' (Age of Earth); people use the full ask.
+        if extra in ("earth", "universe", "sun", "moon", "solar system", "world", "life"):
+            return "age of " + extra
+        return q_raw or topic_text
+    if kind in ("how_many", "how_much"):
+        return q_raw or extra
+    if kind in ("how_tall", "how_high", "how_big", "how_long", "how_far",
+                "how_heavy", "how_fast", "how_deep", "how_wide") and extra:
+        if " from " in extra:
+            return q_raw or extra
+        return extra
+    if kind == "who_invented" or kind == "who_discovered":
+        return q_raw or topic_text
+    if kind.startswith("who_") and extra:
+        return extra
+    if kind == "who" and extra:
+        return extra
+    if kind in ("where", "when") and extra:
+        return extra
+    if kind == "define" and extra:
+        return extra
+    if kind == "what_superlative" and extra:
+        qsup = re.sub(r"\btallest\b", "highest", extra) if "mountain" in extra else extra
+        if " in " not in qsup and " on " not in qsup:
+            qsup += " in the world"
+        return qsup
+    if kind == "generic":
+        qs = _strip_question_lead(user_question or "")
+        mhow = re.match(r"^how\s+(?:do|does|can|should|would)\s+(?:i|we|you)\s+(.+)$", qs)
+        if mhow:
+            return "how to " + mhow.group(1)
+        if re.search(r"^(?:why|how|is|are|am|do|does|did|can|could|will|would|should)\b", qs) and not qs.startswith("about "):
+            return q_raw
+        if extra:
+            return extra
+        return topic_text
+    return topic_text or model_q or q_raw or "world"
 
 
 def _safe_results(results):
@@ -1048,360 +1595,854 @@ def _safe_results(results):
     return out
 
 
-def _canonical_web_topic(query: str, user_question: str = ""):
-    # Prefer the original human question for pattern matching; fall back to
-    # the Uno's search query if the question didn't yield a pattern.
-    q = expand_contractions(str(user_question or query or "")).lower()
-    q = re.sub(r"[^a-z0-9 ]+", " ", q)
-    q = re.sub(r"\s+", " ", q).strip()
-
-    # Stop words that terminate a captured entity name.
-    _STOP = {"the","a","an","is","are","was","were","what","who","where","when",
-             "how","do","does","did","can","could","would","should","tell","me",
-             "of","in","for","at","on","with","by","from","and","or","but","not",
-             "mean","means","meaning","definition","define","tell","about"}
-
-    def _clean_entity(ent: str) -> str:
-        return " ".join(w for w in ent.split() if w not in _STOP).strip()
-
-    # --- specific question patterns: map to a canonical topic + kind ---
-    # capital of X / X capital
-    m = re.search(r"\bcapital\s+(?:of\s+)?([a-z0-9]+(?:\s+[a-z0-9]+){0,3})", q)
-    if m:
-        place = _clean_entity(m.group(1))
-        if place:
-            return f"capital_{place.replace(' ', '_')}", "capital", place
-    m = re.search(r"\b([a-z0-9]+(?:\s+[a-z0-9]+){0,3})\s+capital\b", q)
-    if m:
-        place = _clean_entity(m.group(1))
-        if place:
-            return f"capital_{place.replace(' ', '_')}", "capital", place
-    # weather in/for/at X
-    m = re.search(r"\bweather\s+(?:in|for|at|of)?\s*([a-z0-9]+(?:\s+[a-z0-9]+){0,3})", q)
-    if m:
-        place = _clean_entity(m.group(1))
-        if place:
-            return f"weather_{place.replace(' ', '_')}", "weather", place
-    # news / headlines / live results
-    if re.search(r"\b(news|headlines?)\b", q):
-        if "space" in q:
-            return "latest_space_news", "news", ""
-        if "science" in q:
-            return "latest_science_news", "news", ""
-        if "tech" in q or "technology" in q:
-            return "latest_tech_news", "news", ""
-        return "latest_world_news", "news", ""
-    if re.search(r"\belections?\b", q):
-        return "latest_election_results", "news", ""
-    if (re.search(r"\b(won|win|winner|results?|score)\b", q)
-            and re.search(r"\b(match|matches|game|team)\b", q)):
-        return "latest_match_results", "news", ""
-    # who is/was X
-    m = re.search(r"\bwho\s+(?:is|was)\s+([a-z0-9 .' -]{2,40})", q)
-    if m:
-        person = _clean_entity(m.group(1))
-        if person:
-            return f"who_{person.replace(' ', '_')}", "who", person
-    # where is X
-    m = re.search(r"\bwhere\s+is\s+([a-z0-9]+(?:\s+[a-z0-9]+){0,3})", q)
-    if m:
-        place = _clean_entity(m.group(1))
-        if place:
-            return f"where_{place.replace(' ', '_')}", "where", place
-    # when is/was X
-    m = re.search(r"\bwhen\s+(?:is|was)\s+([a-z0-9]+(?:\s+[a-z0-9]+){0,3})", q)
-    if m:
-        thing = _clean_entity(m.group(1))
-        if thing:
-            return f"when_{thing.replace(' ', '_')}", "when", thing
-    # how many X
-    m = re.search(r"\bhow many\s+([a-z0-9]+(?:\s+[a-z0-9]+){0,3})", q)
-    if m:
-        thing = _clean_entity(m.group(1))
-        if thing:
-            return f"howmany_{thing.replace(' ', '_')}", "how_many", thing
-    # how much X
-    m = re.search(r"\bhow much\s+([a-z0-9]+(?:\s+[a-z0-9]+){0,3})", q)
-    if m:
-        thing = _clean_entity(m.group(1))
-        if thing:
-            return f"howmuch_{thing.replace(' ', '_')}", "how_much", thing
-    # define X / what does X mean
-    m = re.search(r"\b(?:define|what\s+does\s+([a-z0-9]+)\s+mean)\b", q)
-    if m:
-        term = _clean_entity(m.group(1) or "")
-        if not term:
-            m2 = re.search(r"\bdefine\s+([a-z0-9]+(?:\s+[a-z0-9]+){0,2})", q)
-            if m2:
-                term = _clean_entity(m2.group(1))
-        if term:
-            return f"define_{term.replace(' ', '_')}", "define", term
-    # price of X
-    m = re.search(r"\bprice\s+(?:of\s+)?([a-z0-9]+(?:\s+[a-z0-9]+){0,3})", q)
-    if m:
-        item = _clean_entity(m.group(1))
-        if item:
-            return f"price_{item.replace(' ', '_')}", "price", item
-
-    # Fall back to the Uno's search query if the question had no pattern.
-    q2 = expand_contractions(str(query or "")).lower()
-    q2 = re.sub(r"[^a-z0-9 ]+", " ", q2)
-    q2 = re.sub(r"\s+", " ", q2).strip()
-    words = [w for w in q2.split() if w not in _NON_CONTENT_WORDS and len(w) > 1]
-    topic = " ".join(words[:5]) if words else "world"
-    return topic, "generic", ""
+def _strip_noise_parens(s: str) -> str:
+    def repl(m):
+        body = m.group(0)
+        if re.search(r"\b(?:1[0-9]{3}|20[0-9]{2})\b|\bborn\b", body, re.I):
+            return " " + body + " "
+        return " "
+    return re.sub(r"\([^)]{0,260}\)", repl, s)
 
 
-def _web_topic_text(topic: str, kind: str, extra: str) -> str:
-    mapping = {
-        "capital_france": "capital france",
-        "capital_japan": "capital japan",
-        "capital_england": "capital england",
-        "capital_italy": "capital italy",
-        "pope": "current pope",
-        "president": "current president",
-        "weather_london": "weather london",
-        "weather_paris": "weather paris",
-        "weather_rome": "weather rome",
-        "weather_today": "weather today",
-        "latest_tech_news": "latest tech news",
-        "latest_space_news": "latest space news",
-        "latest_science_news": "latest science news",
-        "latest_world_news": "latest world news",
-        "bitcoin_price_today": "bitcoin price today",
-        "latest_match_results": "latest match results",
-        "latest_election_results": "latest election results",
-    }
-    if topic in mapping:
-        t = mapping[topic]
-    elif kind == "capital" and extra:
-        t = f"capital {extra}"
-    elif kind == "weather" and extra:
-        t = f"weather {extra}"
-    elif kind == "who" and extra:
-        t = extra
-    elif kind == "where" and extra:
-        t = extra
-    elif kind == "when" and extra:
-        t = extra
-    elif kind == "how_many" and extra:
-        t = f"how many {extra}"
-    elif kind == "how_much" and extra:
-        t = f"how much {extra}"
-    elif kind == "define" and extra:
-        t = f"define {extra}"
-    elif kind == "price" and extra:
-        t = f"price of {extra}"
+def _split_raw_sentences(text: str):
+    s = re.sub(r"\[[^\]]*\]", " ", str(text or ""))
+    s = _strip_noise_parens(s)
+    s = re.sub(r"\s+", " ", s).strip()
+    if not s:
+        return []
+    # sentence split without breaking decimal numbers or parenthetical notes
+    s = re.sub(r"\([^)]*\)", lambda m: m.group(0).replace(".", "\u2022"), s)
+    parts = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"'“])", s)
+    out = []
+    for p in parts:
+        p = re.sub(r"^[\s•·\-–—]+", "", p.replace("\u2022", ".")).strip()
+        if len(p) >= 10:
+            out.append(p)
+    return out
+
+
+def _result_sentences(safe_results, keep_dates: bool = True):
+    out = []
+    for r in safe_results[:5]:
+        body = str(r.get("body") or r.get("snippet") or "")
+        if not keep_dates:
+            body = strip_pub_dates(body)
+        for s in _split_raw_sentences(body):
+            low = s.lower()
+            if _BOILERPLATE_RE.search(low):
+                continue
+            out.append(s)
+    return out
+
+
+def _looks_like_bio_lead(raw: str, name_hint: str = ""):
+    """Detect 'Name An English polymath...' snippets missing a verb."""
+    s = raw.strip()
+    m = re.match(r"^((?:[A-Z][\w'’\-]*|[A-Z]\.)(?:\s+(?:[A-Z][\w'’\-]*|[A-Z]\.)){1,4})\s+([Aa]n?|[Tt]he)\s+(.+)$", s)
+    if not m:
+        return ""
+    return f"{m.group(1)} was {m.group(2).lower()} {m.group(3)}"
+
+
+def _trim_sentence(raw: str, max_len: int = 104) -> str:
+    """Turn a raw sentence into a slot value, keeping a compact main clause."""
+    s = raw.strip()
+    s = _DDG_DATE_PREFIX_RE.sub("", s)
+    s = _AGE_PREFIX_RE.sub("", s)
+    s = strip_pub_dates(s)
+    s = re.sub(r"\s+", " ", s)
+    s = re.sub(r"\s*(?:…\s*)?read more\s*$", "", s, flags=re.I)
+    s = re.sub(r"^[\s•·\-–—]+", "", s).strip()
+    s = re.sub(r"^this means\s+", "", s, flags=re.I)
+    if not s:
+        return ""
+    # drop parentheticals already; repair title + fragment bios
+    s = re.sub(r"\([^)]*(?:\bborn\b|\b(?:1[0-9]{3}|20[0-9]{2})\b)[^)]*\)", " ", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    repaired = _looks_like_bio_lead(s)
+    if repaired:
+        s = repaired
+    # Use a compact main clause where natural, so slot text stays readable
+    # and fits the Uno answer buffer.
+    if len(s) > max_len:
+        cut = s[:max_len]
+        # prefer a clause boundary
+        best = -1
+        for sep in (", who ", ", which ", ", that ", " who ", " which ", " that ",
+                    " best known ", " also known ", ", and ", ", but ", "; "):
+            idx = cut.lower().rfind(sep)
+            if idx >= 36:
+                best = max(best, idx)
+        if best > 0:
+            cut = cut[:best]
+        else:
+            sp = cut.rfind(" ")
+            cut = cut[:sp] if sp >= 24 else cut
+        s = cut
+    s = re.sub(r"[.!?]+$", "", s).strip()
+    return _clean_value(s, max_len=max_len)
+
+
+def _first_sentence_for(safe_results, predicate, keep_dates: bool = False):
+    for s in _result_sentences(safe_results, keep_dates=keep_dates):
+        if predicate(s, s.lower()):
+            return s
+    return ""
+
+
+def _person_name_from_text(raw: str) -> str:
+    """Extract a leading personal name from a bio sentence/title."""
+    s = str(raw or "").strip()
+    s = re.sub(r"\s*(?:\||-|–|—).*$", "", s).strip()
+    if not s:
+        return ""
+    stop_caps = {"An", "A", "The", "He", "She", "It", "They", "His", "Her", "Their",
+                 "Born", "Also", "Considered", "This", "That", "In", "On", "At",
+                 "Former", "Current", "American", "British", "English", "French",
+                 "German", "Italian", "Polish", "Canadian", "Australian", "Indian",
+                 "Who", "What", "Which", "When", "Where", "Why", "How", "Is", "Are",
+                 "Was", "Were", "Did", "Does", "Do", "Can", "Could", "Would", "Should"}
+    # remove leading honorifics/short descriptors when title includes them
+    words = re.findall(r"[A-Z][\w'’\-]*|[a-z]+", s)
+    out = []
+    for i, w in enumerate(words[:6]):
+        if w and w[0].isupper() and w not in stop_caps:
+            out.append(w)
+        else:
+            break
+    if len(out) >= 1:
+        return _clean_value(" ".join(out), max_len=48)
+    return ""
+
+
+def _extract_role_name(safe_results, extra: str):
+    """Extract a person name for single-role/officeholder questions."""
+    role = re.sub(r"^(?:the\s+)?(?:current|present|now)\s+", "", str(extra or "").strip()).strip()
+    if not role:
+        return ""
+    generic = {"news", "welcome", "official", "list", "lists", "home", "about",
+               "contact", "portal", "latest", "world", "politics", "government",
+               "vatican", "white", "house", "prime", "minister", "president",
+               "king", "queen", "pope", "leader", "office", "site", "website"}
+    # 1) title of the first non-office page
+    for r in safe_results[:5]:
+        title = str(r.get("title") or "")
+        tclean = re.sub(r"\s*(?:\||-|–|—|\()\s*.*$", "", title).strip()
+        tl = tclean.lower()
+        if not tclean:
+            continue
+        if tl == role or tl.startswith(("list of", "lists of")) or "election" in tl:
+            continue
+        if role in tl.split():
+            # 'Pope Leo XIV' -> accept only role + capitalized personal name
+            m = re.match(r"^" + re.escape(role) + r"\s+([A-Z][\w'’\-]+(?:\s+(?:[A-Z][\w'’\-]+|[IVXLC]+)){0,3})$", tclean)
+            if m:
+                return _clean_value(tclean, max_len=48)
+            continue
+        if role.startswith(("prime minister", "president", "king", "queen",
+                            "chancellor", "minister", "monarch", "mayor",
+                            "governor")) and " of " in tl and not any(
+                            w in tl for w in ("university", "college", "school")):
+            continue
+        name = _person_name_from_text(tclean)
+        if name and name != role and role not in name.split() and name not in generic:
+            return name
+    # 2) body patterns
+    role_re = re.escape(role)
+    for r in safe_results[:5]:
+        body = strip_pub_dates(str(r.get("body") or r.get("snippet") or ""))
+        for s in _split_raw_sentences(body):
+            # 'The current pope is Leo XIV, ...' / 'the incumbent is ...'
+            m0 = re.search(r"\b(?:current|incumbent)\s+" + role_re + r"\s+(?:is|was)\s+((?:[A-Z][\w'’\-]+|[A-Z]\.)(?:\s+(?:[A-Z][\w'’\-]+|[IVXLC]+|[A-Z]\.)){0,4})", s)
+            if m0:
+                name = _person_name_from_text(m0.group(1))
+                if name and name not in generic:
+                    return name
+            m = re.search(r"^((?:[A-Z][\w'’\-]+|[A-Z]\.)(?:\s+(?:[A-Z][\w'’\-]+|[A-Z]\.)){0,4})\s+(?:is|was|became|has been)\s+(?:the\s+)?(?:current\s+)?(?:\w+\s+){0,2}" + role_re + r"\b", s)
+            if m:
+                name = _person_name_from_text(m.group(1))
+                if name and name not in generic:
+                    return name
+        # fall back to the first capitalized name in a sentence mentioning role
+        for s in _split_raw_sentences(body):
+            if re.search(r"\b" + role_re + r"\b", s.lower()):
+                m = re.match(r"^((?:[A-Z][\w'’\-]+|[A-Z]\.)(?:\s+(?:[A-Z][\w'’\-]+|[A-Z]\.)){0,4})", s)
+                if m:
+                    name = _person_name_from_text(m.group(1))
+                    if name and name != role and name not in generic:
+                        return name
+    return ""
+
+
+def _extract_bio_sentence(safe_results, extra: str):
+    """Return a compact '<person> is/was <description>' raw sentence."""
+    extra_words = {w for w in _fold_text(extra).split() if w not in _STOP_FOR_TOPIC}
+    best = ""
+    for r in safe_results[:5]:
+        title = str(r.get("title") or "")
+        # a title like 'Isaac Newton' should be preferred, but an office page
+        # ('President of France') is not a person bio.
+        if re.search(r"\b(list of|lists of|election|president of|prime minister of|deputy prime minister of|king of|queen of|pope of|chancellor of|monarch of|monarchy of|mayor of|governor of|minister of|office of)\b", title.lower()):
+            continue
+        body = str(r.get("body") or r.get("snippet") or "")
+        for raw in _split_raw_sentences(body):
+            low = raw.lower()
+            if "wikipedia" in low or "may refer to" in low or "look up" in low:
+                continue
+            words = set(_fold_text(raw).split())
+            if extra_words and not (extra_words & words) and not any(w in low for w in ("born", "is a", "is an", "was a", "was an")):
+                continue
+            if not re.search(r"\b(is|was|are|were|born)\b", low):
+                continue
+            # skip sentences that are mainly a list of relatives or a quote
+            if raw.count("•") >= 2:
+                continue
+            cand = _trim_sentence(raw)
+            if not cand:
+                continue
+            if extra_words & set(cand.split()):
+                return cand
+            if not best and any(w in cand.split() for w in ("actor", "actress", "singer", "physicist", "politician", "author", "writer", "footballer", "scientist", "artist", "king", "queen", "president", "born", "known")):
+                best = cand
+    if best:
+        return best
+    # fall back to repairing an old-style title-less snippet
+    for r in safe_results[:3]:
+        body = strip_pub_dates(str(r.get("body") or r.get("snippet") or ""))
+        for raw in _split_raw_sentences(body):
+            cand = _trim_sentence(raw)
+            if cand:
+                return cand
+    return ""
+
+
+def _extract_place_sentence(safe_results, extra: str, born: bool = False):
+    extra_words = {w for w in _fold_text(extra).split() if w not in _STOP_FOR_TOPIC}
+    for s in _result_sentences(safe_results, keep_dates=True):
+        low = s.lower()
+        words = set(_fold_text(s).split())
+        if extra_words and not (extra_words & words):
+            # allow pronoun continuation 'he was born in ...' only if born and
+            # a prior sentence named the subject (rare); keep it strict here.
+            continue
+        if born or "born" in low:
+            if "born" in low and any(k in low for k in (" in ", " at ", " near ")):
+                return _trim_sentence(s)
+        if any(k in low for k in (" is located", " are located", " lies ", " lie ", " is in ", " are in ",
+                                   " is on ", " are on ", " is at ", " are at ", " located in ",
+                                   " live in ", " lives in ", " native to ", " found in ", " habitat")):
+            # avoid weather-y / disambiguation snippets
+            if len(s.split()) >= 5:
+                return _trim_sentence(s)
+    # second pass: any sentence with the entity and a location preposition
+    for s in _result_sentences(safe_results):
+        low = s.lower()
+        if extra_words and (extra_words & set(_fold_text(s).split())) and any(k in low for k in (" in ", " at ", " on ", " near ")):
+            if "wikipedia" not in low and "may refer" not in low:
+                return _trim_sentence(s)
+    return _extract_bio_sentence(safe_results, extra)
+
+
+_MONTHS = r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
+_BORN_DATE_RE = re.compile(
+    r"\bborn\s+(?:on\s+)?((?:\d{1,2}\s+)?(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)?\s*" + _MONTHS +
+    r"\.?\s+\d{1,2},?\s+\d{4}|\d{1,2}\s+" + _MONTHS + r"\s+\d{4})",
+    re.I,
+)
+_PAREN_LIFE_RE = re.compile(
+    r"\(\s*(\d{1,2}\s+" + _MONTHS + r"\s+\d{4})\s*[–\-—]\s*\d{1,2}\s+" + _MONTHS + r"\s+\d{4}\s*\)",
+    re.I,
+)
+
+
+def _born_facts(safe_results, extra: str = ""):
+    """Return {'date': ..., 'place': ...} from raw search snippets.
+
+    Wikipedia leads put dates in parentheses and drop them from short REST
+    summaries, so this scans the raw result bodies before sentence cleanup.
+    """
+    date, place = "", ""
+    raw_fulls = []
+    for r in safe_results[:6]:
+        raw_fulls.append(str(r.get("body") or r.get("snippet") or ""))
+    combined = " . ".join(raw_fulls)
+    # 1) 'born <date>' / '(born <date>)' / '(14 March 1879 - ...)'
+    m = _BORN_DATE_RE.search(combined)
+    if m:
+        date = _clean_value(m.group(1), max_len=40)
     else:
-        t = topic
-    # keep topic tokens in the known vocabulary/structural alphabet wherever possible
-    words = []
-    for w in re.findall(r"[a-z0-9]+", t.lower()):
-        if w not in words:
-            words.append(w)
-    return " ".join(words[:6]) or "world"
+        m = _PAREN_LIFE_RE.search(combined)
+        if m:
+            date = _clean_value(m.group(1), max_len=40)
+    # 2) 'born <date>, <place>' / 'Birthplace <place>' / 'born in <place>'
+    for body in raw_fulls:
+        if not date:
+            m = _BORN_DATE_RE.search(body) or _PAREN_LIFE_RE.search(body)
+            if m:
+                date = _clean_value(m.group(1), max_len=40)
+        if date:
+            # locate date inside body then read the place after it
+            dm = re.search(r"(?:" + re.escape(date).replace(r"\ ", r"\s+").replace(r"\,", r",?\s*") + r")\s*(?:,|in|at|near)\s*(.+)", body, re.I)
+            if dm:
+                tail = dm.group(1)
+                tail = re.split(r"[;(.—–]|\bdied\b|\bwas\b|\bhe\b|\bshe\b|\bage\b|\bbirthplace\b|\bas a\b|\bas an\b|\bas the\b", tail, maxsplit=1, flags=re.I)[0]
+                # take up to three comma-separated place chunks
+                parts = [p.strip(" .") for p in tail.split(",") if p.strip(" .")]
+                cand = ", ".join(parts[:3])
+                cand = _clean_value(cand, max_len=64)
+                if cand and len(cand) >= 3:
+                    place = cand
+                    break
+        mb = re.search(r"\b(?:birthplace|born in|place of birth)\s*:?\s*([A-Z][^|\n]{2,70})", body, re.I)
+        if mb:
+            tail = re.split(r"\b(?:Age|Birthday|Birth Sign|Height|Net Worth|Died|Nationality|Most Popular)\b|[|;]|\bas (?:a|an|the)\b", mb.group(1), maxsplit=1, flags=re.I)[0]
+            cand = _clean_value(tail.strip(" ,."), max_len=64)
+            if cand and len(cand) >= 3:
+                place = cand
+                break
+    return {"date": date, "place": place}
+
+
+def _extract_born_place(safe_results, extra: str):
+    facts = _born_facts(safe_results, extra)
+    obj = _clean_value(extra, max_len=42)
+    if facts.get("place"):
+        return f"{obj} was born in {facts['place']}" if obj else f"born in {facts['place']}"
+    extra_words = {w for w in _fold_text(extra).split() if w not in _STOP_FOR_TOPIC}
+    for s in _result_sentences(safe_results, keep_dates=True):
+        low = s.lower()
+        if "born" in low and any(k in low for k in (" in ", " at ", " near ")):
+            if not extra_words or (extra_words & set(_fold_text(s).split())) or raw_has_name_context(safe_results, extra, s):
+                return _trim_sentence(s)
+    return _extract_place_sentence(safe_results, extra, born=True)
+
+
+def raw_has_name_context(safe_results, extra: str, sentence: str) -> bool:
+    # heuristic: if the snippet's body/title around the sentence mentions the
+    # requested entity, a pronoun-leading sentence is still usable
+    ew = {w for w in _fold_text(extra).split() if len(w) > 2}
+    if not ew:
+        return False
+    joined = _fold_text(" ".join(str(r.get("body") or "") for r in safe_results[:2]))
+    return bool(ew & set(joined.split()))
+
+
+def _extract_number_unit(sentences, cue_words=()):
+    for s in sentences:
+        low = s.lower()
+        for m in _NUM_UNIT_RE.finditer(s):
+            num, unit = m.group(1), m.group(2).lower()
+            # skip years/dates unless the unit is explicitly a measurement
+            if unit == "years" and ("born" in low or re.search(r"\b(?:in|since|during|from)\s+" + re.escape(num), low)):
+                continue
+            if cue_words and not any(c in low for c in cue_words):
+                # allow if the number/unit is near the start of a direct answer
+                if m.start() > 45:
+                    continue
+            return num, unit, s
+    return None
+
+
+def _format_measure(num: str, unit: str, adj: str) -> str:
+    unit = unit.lower().strip()
+    if unit in ("m", "meter", "meters", "metre", "metres"):
+        unit = "meters"
+    elif unit in ("km", "kilometer", "kilometers", "kilometre", "kilometres"):
+        unit = "km"
+    elif unit in ("mi", "mile", "miles"):
+        unit = "miles"
+    elif unit in ("ft", "foot", "feet"):
+        unit = "feet"
+    elif unit in ("kilogram", "kilograms", "kg"):
+        unit = "kg"
+    elif unit in ("pound", "pounds", "lb", "lbs"):
+        unit = "pounds"
+    if adj == "far":
+        return f"{num} {unit} away"
+    if adj == "old":
+        return f"{num} {unit} old"
+    if adj in ("tall", "high", "long", "deep", "wide", "big", "heavy", "fast"):
+        return f"{num} {unit} {adj}"
+    return f"{num} {unit}"
+
+
+def _extract_age(safe_results, extra: str):
+    ent = _clean_value(extra, max_len=42)
+    sentences = _result_sentences(safe_results, keep_dates=True)
+    # Earth / universe style: '4.54 billion years old'
+    for s in sentences:
+        low = s.lower()
+        m = re.search(r"(\d[\d,]*(?:\.\d+)?)\s*(?:(?:±|\+/-)\s*[\d.]+\s*)?(billion|million|thousand)?\s*years(?:\s+old)?", s, re.I)
+        if m and any(k in low for k in ("age is", "aged", "years old", "estimated to be", "about ")):
+            # avoid 'born ... years ago' / historical durations
+            if re.search(r"\b(?:in|from|for|since)\s+\d{3,4}\b", low) and not m.group(2):
+                continue
+            num = m.group(1)
+            mag = (" " + m.group(2).lower()) if m.group(2) else ""
+            return f"{ent} is {num}{mag} years old" if ent else f"{num}{mag} years old"
+    # Person: birth date from bio, age computed on the host clock
+    for s in sentences:
+        md = _DATE_RE.search(s)
+        if md:
+            datestr = md.group(0).replace(",", "")
+            age = _age_from_date_string(datestr)
+            if age is not None and ("born" in s.lower() or len(sentences) <= 3):
+                return f"{ent} is {age} years old" if ent else f"{age} years old"
+    # fallback: direct 'X years old' / 'age of X is ...'
+    for s in sentences:
+        m = re.search(r"(\d[\d,]*(?:\.\d+)?)\s*(billion|million|thousand)?\s*years?\s+old", s, re.I)
+        if m:
+            mag = (" " + m.group(2).lower()) if m.group(2) else ""
+            return f"{ent} is {m.group(1)}{mag} years old" if ent else f"{m.group(1)}{mag} years old"
+    return ""
+
+
+def _age_from_date_string(datestr: str):
+    s = re.sub(r"\s+", " ", str(datestr or "").replace(",", " ")).strip()
+    now = datetime.datetime.now()
+    for fmt in ("%d %B %Y", "%B %d %Y", "%d %b %Y", "%b %d %Y", "%Y"):
+        try:
+            d = datetime.datetime.strptime(s, fmt)
+            years = now.year - d.year - ((now.month, now.day) < (d.month, d.day))
+            if 0 <= years <= 130:
+                return years
+            return None
+        except Exception:
+            continue
+    return None
+
+
+def _extract_population(safe_results, extra: str):
+    place = _clean_value(extra, max_len=42)
+    sentences = _result_sentences(safe_results, keep_dates=True)
+    for s in sentences:
+        low = s.lower()
+        # 'population of 66,792,845' / '66,792,845 people lived' / 'over 41 million'
+        m = re.search(r"(?:population|pop\.?)\s+(?:of\s+|is\s+|was\s+|around\s+|about\s+|over\s+)?(\d[\d,]*(?:\.\d+)?)\s*(million|billion|thousand)?", low)
+        if not m:
+            m = re.search(r"(\d[\d,]*(?:\.\d+)?)\s*(million|billion|thousand)?\s+(?:people|inhabitants|residents)\b", low)
+        if not m:
+            m = re.search(r"(?:over|about|around|nearly|more than)\s+(\d[\d,]*(?:\.\d+)?)\s*(million|billion|thousand)\s+(?:people|inhabitants|residents)", low)
+        if m:
+            num = m.group(1)
+            mag = (" " + m.group(2)) if (m.lastindex and m.lastindex >= 2 and m.group(2)) else ""
+            # spell output: 'the population of france is 66,792,845'
+            if place:
+                return f"the population of {place} is {num}{mag}"
+            return f"the population is {num}{mag}"
+    return ""
+
+
+def _extract_capital(safe_results, extra: str):
+    place = _clean_value(extra, max_len=36)
+    for s in _result_sentences(safe_results, keep_dates=True):
+        low = s.lower()
+        # 'Ottawa ... is the capital (city) of Canada' / 'Paris is the capital of France'
+        m = re.search(r"^((?:[A-Z][\w'’\-\.]*)(?:\s+(?:[A-Z][\w'’\-\.]*)){0,3})\b[^.]{0,80}?\b(?:is|was)\s+(?:the\s+)?capital\b[^.]{0,60}?\b(?:of\s+)?" + re.escape(place) + r"\b", s, re.I)
+        if m:
+            city = _clean_value(m.group(1), max_len=32)
+            if city:
+                return city
+        m2 = re.search(r"\bcapital\s+(?:city\s+)?of\s+" + re.escape(place) + r"\s+(?:is|was)\s+((?:[A-Z][\w'’\-\.]*)(?:\s+(?:[A-Z][\w'’\-\.]*)){0,3})", s, re.I)
+        if m2:
+            city = _clean_value(m2.group(1), max_len=32)
+            if city:
+                return city
+        # 'Paris, city and capital of France'
+        m3 = re.search(r"\b([A-Z][\w'’\-]+)(?:\s+[A-Z][\w'’\-]+){0,2}\s*,?\s+(?:city\s+and\s+)?capital(?:\s+city)?\s+(?:of\s+)?" + re.escape(place) + r"\b", s, re.I)
+        if m3:
+            city = _clean_value(m3.group(1), max_len=32)
+            if city:
+                return city
+    # Last resort: a result that plainly says "<City> is the capital ...".
+    # This also keeps behaviour graceful when the queried place token is not
+    # repeated in the returned snippet.
+    for s in _result_sentences(safe_results, keep_dates=True):
+        m4 = re.search(r"^((?:[A-Z][\w'’\-\.]*)(?:\s+(?:[A-Z][\w'’\-\.]*)){0,3})\b[^.]{0,80}?\b(?:is|was)\s+(?:the\s+)?capital\b", s, re.I)
+        if m4:
+            city = _clean_value(m4.group(1), max_len=32)
+            if city:
+                return city
+    return ""
+
+
+def _extract_when_value(safe_results, extra: str, kind: str):
+    qlow = _fold_text(extra)
+    obj = _clean_value(extra, max_len=48)
+    sentences = _result_sentences(safe_results, keep_dates=True)
+    if kind == "when_born":
+        facts = _born_facts(safe_results, extra)
+        if facts.get("date"):
+            return f"{obj} was born on {facts['date']}" if obj else facts["date"]
+        # Prefer a full birth date; include place if sentence has it naturally.
+        for s in sentences:
+            low = s.lower()
+            if "born" in low and (" in " in low or _DATE_RE.search(s)):
+                if not (set(_fold_text(s).split()) & set(qlow.split())) and not raw_has_name_context(safe_results, extra, s):
+                    continue
+                md = _DATE_RE.search(s)
+                if md:
+                    return f"{obj} was born on {_clean_value(md.group(0), max_len=40)}" if obj else _clean_value(s, max_len=96)
+                return _trim_sentence(s)
+        for s in sentences:
+            md = _DATE_RE.search(s)
+            if md:
+                return f"{obj} was born on {_clean_value(md.group(0), max_len=40)}" if obj else _clean_value(s, max_len=96)
+    # generic when/date-directed extraction
+    best = ""
+    for s in sentences:
+        low = s.lower()
+        if not re.search(r"\b(?:in|on|since|from|during|built|founded|created|invented|discovered|written|painted|born)\b", low):
+            continue
+        md = _DATE_RE.search(s)
+        yr = _YEAR_RE.search(s)
+        if not (md or yr):
+            continue
+        # prefer sentence containing a word from the subject
+        overlap = set(_fold_text(s).split()) & set(qlow.split())
+        # subject may not be in summary sentence; accept direct construction/birth cues
+        cue = re.search(r"\b(built|constructed|founded|created|invented|discovered|written|painted|born|completed|opened)\b[^.]{0,60}?\b(?:in|from|on|between|during)?\s*((?:1[0-9]{3}|20[0-9]{2})(?:\s*(?:to|and|-|–)\s*(?:1[0-9]{3}|20[0-9]{2}))?)", s, re.I)
+        if cue:
+            verb = cue.group(1).lower()
+            when = cue.group(2)
+            if len(when) == 4 or " " in when or "-" in when:
+                if obj:
+                    return f"{obj} was {verb} {('from ' + when) if (' to ' in when or '-' in when or '–' in when) else ('in ' + when)}"
+                return _clean_value(s, max_len=96)
+        if overlap or re.search(r"\b(is named|it is|the tower|the book|the play|the city|the country)\b", low):
+            if yr:
+                best = _trim_sentence(s)
+                break
+    if best:
+        return best
+    # last resort: any sentence with a year, else bare year
+    for s in sentences:
+        yr = _YEAR_RE.search(s)
+        if yr:
+            return _trim_sentence(s)
+    return ""
+
+
+def _extract_who_did(kind: str, extra: str, safe_results):
+    verb = kind.split("_", 1)[1].replace("_", " ") if "_" in kind else "made"
+    obj = _clean_value(extra, max_len=42)
+    sentences = _result_sentences(safe_results, keep_dates=True)
+    # look for a sentence naming the creator next to 'by' / active verb
+    by_pat = re.compile(r"\bby\s+((?:[A-Z][\w'’\-\.]*|[A-Z]\.)(?:\s+(?:[A-Z][\w'’\-\.]*|[A-Z]\.)){0,4})")
+    active_pat = re.compile(r"^((?:[A-Z][\w'’\-\.]*|[A-Z]\.)(?:\s+(?:[A-Z][\w'’\-\.]*|[A-Z]\.)){0,4})\s+(?:wrote|invented|discovered|painted|composed|founded|created|built|directed|designed|produced|made|developed|sang|performed)\b")
+    cue_words = {
+        "wrote": ("written by", "by", "author", "wrote"),
+        "authored": ("authored by", "written by", "author", "by"),
+        "invented": ("invented by", "inventor", "credited with", "invented"),
+        "discovered": ("discovered by", "discoverer", "credited with", "discovered"),
+        "painted": ("painted by", "painting by", "artist", "by"),
+        "composed": ("composed by", "composer", "by"),
+        "founded": ("founded by", "founder", "by"),
+        "created": ("created by", "creator", "by"),
+        "built": ("built by", "designed by", "architect", "by"),
+        "directed": ("directed by", "director", "by"),
+        "designed": ("designed by", "designer", "architect", "by"),
+        "produced": ("produced by", "producer", "by"),
+        "made": ("made by", "creator", "by"),
+        "developed": ("developed by", "developer", "by"),
+    }.get(verb, ("by", ""))
+    obj_words = set(_fold_text(extra).split())
+    for s in sentences:
+        low = s.lower()
+        if "?" in s or re.match(r"^(?:who|what|which|when|where|why|how|is|are|was|were|did|does|do|can)\b", low):
+            continue
+        # active voice: 'William Shakespeare wrote Hamlet'
+        m = active_pat.match(s)
+        if m:
+            name = _person_name_from_text(m.group(1))
+            if name:
+                return f"{name} {verb} {obj}" if obj else f"{name} {verb} it"
+        # '<Name> is credited with inventing X' / '<Name> is the inventor of X'
+        mcred = re.search(r"\b((?:[A-Z][\w'’\-]+)(?:\s+(?:[A-Z][\w'’\-]+)){1,4})\s+(?:is|was)\s+(?:credited with|known for|famous for|the\s+(?:inventor|discoverer|author|writer|creator|founder|painter|composer|director|designer|producer))", s)
+        if mcred:
+            name = _person_name_from_text(mcred.group(1))
+            if name:
+                return f"{name} {verb} {obj}" if obj else f"{name} {verb} it"
+        if any(c in low for c in cue_words):
+            m = by_pat.search(s)
+            if m:
+                name = _person_name_from_text(m.group(1))
+                if name and name not in ("the", "a", "an"):
+                    # direct bio summary is more readable as a full sentence
+                    if obj and any(w in low for w in ("written", "painted", "composed", "directed", "produced", "created", "designed", "built", "founded", "invented", "discovered", "made")):
+                        cand = _trim_sentence(s)
+                        if cand:
+                            return cand
+                    return f"{name} {verb} {obj}" if obj else f"{name} {verb} it"
+        if obj_words and (obj_words & set(_fold_text(s).split())) and not extras_ignore(low):
+            # if sentence itself explains the work, use it when it has a creator cue
+            if any(c in low for c in cue_words):
+                cand = _trim_sentence(s)
+                if cand:
+                    return cand
+    # Last resort for invention/discovery questions: if a result is clearly
+    # the person's biography and its lead calls them inventor/discoverer/...,
+    # return that lead sentence (it answers "who ...").
+    noun_map = {"wrote": "writer", "authored": "writer", "invented": "inventor",
+                "discovered": "discoverer", "painted": "painter", "composed": "composer",
+                "founded": "founder", "created": "creator", "built": "architect",
+                "directed": "director", "designed": "designer", "produced": "producer",
+                "made": "creator", "developed": "developer"}
+    noun = noun_map.get(verb, "")
+    if noun:
+        for r in safe_results[:4]:
+            title = str(r.get("title") or "")
+            pname = _person_name_from_text(title)
+            if not pname or len(pname.split()) < 2:
+                continue
+            for s in _result_sentences([r], keep_dates=True):
+                low = s.lower()
+                if noun in low and re.search(r"\b(is|was)\b", low) and "?" not in s:
+                    cand = _trim_sentence(s, max_len=104)
+                    if cand and noun in cand:
+                        return cand
+    return ""
+
+
+def extras_ignore(low: str) -> bool:
+    return any(w in low for w in ("may refer to", "look up", "wikipedia", "disambiguation"))
+
+
+def _extract_superlative(safe_results, extra: str):
+    words = _fold_text(extra).split()
+    super_word = words[0] if words else "largest"
+    rest = " ".join(words[1:]).strip()
+    sup_re = r"\b(?:highest|tallest|largest|longest|smallest|oldest|fastest|deepest)\b"
+    # Prefer a sentence that names the winning entity.
+    pat = re.compile(r"^((?:[A-Z][\w'’\-\.]*)(?:\s+(?:[A-Z][\w'’\-\.]*)){0,4})\s+(?:is|was)\s+(?:the\s+)?(?:world\s+s\s+|world\s+|the\s+)?(?:" + re.escape(super_word) + r"|[a-z]+est|[a-z]+est\s+[a-z]+|most\s+[a-z]+)\b")
+    good_s, list_s = [], []
+    for r in safe_results[:5]:
+        rtitle = str(r.get("title") or "").lower()
+        bucket = list_s if (rtitle.startswith(("list of ", "lists of ")) or "list of " in rtitle[:24]) else good_s
+        for s in _split_raw_sentences(str(r.get("body") or r.get("snippet") or "")):
+            if not _BOILERPLATE_RE.search(s.lower()):
+                bucket.append(s)
+    sentences = good_s + list_s
+    for s in sentences:
+        if pat.match(s):
+            cand = _trim_sentence(s, max_len=104)
+            if cand and "list of" not in cand[:16] and "may refer" not in cand and "superlative" not in cand:
+                return cand
+    # Prefer sentences containing the exact superlative asked for.
+    for want_exact in (True, False):
+        for s in sentences:
+            low = s.lower()
+            if low.startswith(("this is a list", "the following is a list", "this article is a list", "list of ")):
+                continue
+            if rest and rest.split()[0] not in low and not any(w in low for w in ("mount", "everest", "sahara", "nile", "amazon", "pacific")):
+                if (super_word not in low) if want_exact else (not re.search(sup_re, low)):
+                    continue
+            hit = (super_word in low) if want_exact else bool(re.search(sup_re, low))
+            if hit:
+                cand = _trim_sentence(s, max_len=104)
+                if cand and "superlative" not in cand and "may refer" not in cand and "list of" not in cand[:16]:
+                    return cand
+    return ""
+
+
+def _extract_define_value(safe_results, extra: str):
+    """Return a definitional raw sentence/predicate for 'define X' lookups."""
+    term = _clean_value(extra, max_len=44)
+    tlow = _fold_text(extra)
+    sentences = _result_sentences(safe_results, keep_dates=True)
+    # Prefer a sentence of the form 'X is/are ...' or 'X means ...'
+    for s in sentences:
+        low = s.lower()
+        if tlow and tlow in low and re.search(r"\b(is|are|was|were|means|refers to)\b", low):
+            return _trim_sentence(s, max_len=104)
+    for s in sentences:
+        if re.search(r"\b(means|refers to|is defined as|is called)\b", s.lower()):
+            return _trim_sentence(s, max_len=104)
+    return _trim_sentence(sentences[0], max_len=104) if sentences else ""
+
+
+def _extract_generic_value(safe_results, query: str, user_question: str, kind: str = "generic", extra: str = ""):
+    """Pick a compact answer sentence for open-ended web questions."""
+    sentences = _result_sentences(safe_results, keep_dates=True)
+    if not sentences:
+        return ""
+    # Why/how questions: prefer a sentence explaining the mechanism/reason.
+    qlow = _fold_text(user_question or query)
+    if re.search(r"^why\b", qlow):
+        for s in sentences:
+            low = s.lower()
+            if any(k in low for k in ("because", "due to", "caused by", "as a result", "in order to", "so that", "reason")):
+                return _trim_sentence(s, max_len=104)
+    if re.search(r"^how\b", qlow):
+        for s in sentences:
+            low = s.lower()
+            if any(k in low for k in (" by ", " through ", " using ", " process", " works", " occurs", " happens", " first ", " then ", " can be", " is done")):
+                if len(s.split()) >= 5:
+                    return _trim_sentence(s, max_len=104)
+    # 'what is' / 'tell me about' / generic: lead sentence is usually the best.
+    def worth_sentence(s: str) -> bool:
+        low = s.lower().strip()
+        if extras_ignore(low) or "look up" in low:
+            return False
+        if s.strip().endswith("?") or "?" in s and s.count("?") >= 1 and len(s.split()) < 9:
+            return False
+        if low.startswith(("so ", "and ", "but ", "or ", "also ")):
+            return False
+        if len(s.split()) < 4:
+            return False
+        return True
+    for s in sentences[:5]:
+        if worth_sentence(s):
+            return _trim_sentence(s, max_len=104)
+    return _trim_sentence(sentences[0], max_len=104)
 
 
 def _extract_web_value(kind: str, extra: str, query: str, user_question: str, safe_results):
-    combined = " ".join(
-        (str(r.get("title") or "") + " . " + str(r.get("body") or r.get("snippet") or ""))
-        for r in safe_results
-    )
-    raw_combined = combined  # preserve before date stripping for 'when' extraction
-    combined = strip_pub_dates(combined)
-    low = combined.lower()
+    """Extract a raw value string for the tuple 'web <topic> : <value>'."""
+    safe = _safe_results(safe_results)
 
-    # --- kind-specific extraction ---
     if kind == "weather":
+        combined = " ".join(str(r.get("body") or "") for r in safe)
+        low = combined.lower()
         for w in ("thunderstorm", "sunny", "cloudy", "overcast", "showers", "rainy", "rain",
                   "snowy", "snow", "windy", "foggy", "fog", "storm", "clear", "cold", "warm", "hot"):
             if re.search(r"\b" + w + r"\b", low):
-                return _sanitize_slot(w)
+                return _clean_value(w)
         m = re.search(r"(-?\d{1,2})\s*(?:°|degrees?)?\s*c\b", low)
         if m:
-            return _sanitize_slot(m.group(1) + " degrees")
-        return None
+            return _clean_value(m.group(1) + " degrees")
+        return ""
+
     if kind == "price":
+        combined = " ".join(str(r.get("body") or "") for r in safe)
         m = re.search(r"\$\s*([0-9][0-9,]*(?:\.[0-9]+)?)", combined)
         if not m:
             m = re.search(r"\b([0-9][0-9,]{2,}(?:\.[0-9]+)?)\b", combined)
         if m:
-            val = m.group(1).replace(",", "").split(".")[0]
-            return _sanitize_slot(val)
-        return None
-    if kind == "capital" and extra and safe_results:
-        pat = re.compile(r"\b(?:the\s+)?capital\s+(?:of\s+)?" + re.escape(extra) + r"\s+(?:is|are)\s+([a-z0-9 ]{2,30})", re.I)
-        m = pat.search(combined)
-        if m:
-            return _sanitize_slot(m.group(1).strip())
-        pat2 = re.compile(r"\b([A-Z][a-z0-9 ]{2,30})\s+(?:is|are)\s+(?:the\s+)?capital\s+(?:of\s+)?" + re.escape(extra), re.I)
-        m2 = pat2.search(combined)
-        if m2:
-            return _sanitize_slot(m2.group(1).strip())
-        for r in safe_results[:3]:
-            body = strip_pub_dates(str(r.get("body") or r.get("snippet") or ""))
-            m3 = re.search(r"\bcapital\s+(?:of\s+)?[a-z0-9 ]{2,30}\s+(?:is|are)\s+([A-Z][a-z0-9 ]{2,30})", body)
-            if m3:
-                return _sanitize_slot(m3.group(1).strip())
-            m4 = re.search(r"\b([A-Z][a-z0-9 ]{2,30})\s+(?:is|are)\s+(?:the\s+)?capital", body)
-            if m4:
-                return _sanitize_slot(m4.group(1).strip())
-        return None
-    if kind == "who" and extra and safe_results:
-        extra_words = set(extra.lower().split())
-        for r in safe_results[:4]:
-            body = strip_pub_dates(str(r.get("body") or r.get("snippet") or ""))
-            for raw_s in re.split(r"(?<=[.!?])\s+", body):
-                cs = _clean_web_sentence(raw_s)
-                if not cs:
-                    continue
-                if extra_words & set(cs.lower().split()) and any(w in cs.lower() for w in ("is", "was", "born", "pope", "president", "leader")):
-                    # Extract just the entity name (first 1-3 capitalized words),
-                    # not the full predicate sentence.
-                    m = re.match(r"\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})", cs)
-                    if m:
-                        return _sanitize_slot(m.group(1))
-                    val = _clean_predicate_phrase(cs, max_chars=84)
-                    if val:
-                        return val
-        return None
-    if kind == "where" and extra and safe_results:
-        for r in safe_results[:4]:
-            body = strip_pub_dates(str(r.get("body") or r.get("snippet") or ""))
-            for raw_s in re.split(r"(?<=[.!?])\s+", body):
-                cs = _clean_web_sentence(raw_s)
-                if not cs:
-                    continue
-                if extra.lower() in cs.lower() and any(w in cs.lower() for w in ("in", "at", "located", "capital", "city", "country")):
-                    val = _clean_predicate_phrase(cs, max_chars=84)
-                    if val:
-                        return val
-        return None
-    if kind == "when" and extra and safe_results:
-        extra_words = set(extra.lower().split())
-        # Sentence-level: look for date near entity name (entity words must be present)
-        for raw_s in re.split(r"(?<=[.!?])\s+", raw_combined):
-            cs = _clean_web_sentence(raw_s)
-            if not cs:
-                continue
-            cs_words = set(cs.lower().split())
-            if extra_words & cs_words and any(w in cs.lower() for w in ("in", "on", "was", "is", "dated", "founded", "established", "born")):
-                m_date = re.search(r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2},?\s+\d{4}\b", cs, re.I)
-                if m_date:
-                    return _sanitize_slot(m_date.group(0))
-                m_year = re.search(r"\b\d{4}\b", cs)
-                if m_year:
-                    return _sanitize_slot(m_year.group(0))
-        return None
-    if kind == "how_many" and extra and safe_results:
-        extra_words = set(extra.lower().split())
-        _NUM_WORDS = {"zero","one","two","three","four","five","six","seven","eight","nine","ten",
-                      "eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen",
-                      "eighteen","nineteen","twenty","dozen","hundred","thousand","million","many","several","some","few"}
-        for r in safe_results[:4]:
-            body = strip_pub_dates(str(r.get("body") or r.get("snippet") or ""))
-            for raw_s in re.split(r"(?<=[.!?])\s+", body):
-                cs = _clean_web_sentence(raw_s)
-                if not cs:
-                    continue
-                cs_words = set(cs.lower().split())
-                cs_toks = re.findall(r"[a-z0-9]+", cs.lower())
-                has_num = any(t.isdigit() or t in _NUM_WORDS for t in cs_toks)
-                content_extra = sorted(extra_words - _CTX_STOPWORDS, key=len, reverse=True)
-                if has_num and content_extra and content_extra[0] in cs_words:
-                    val = _clean_predicate_phrase(cs, max_chars=84)
-                    if val:
-                        return val
-        return None
-    if kind == "how_much" and extra and safe_results:
-        extra_words = set(extra.lower().split())
-        for r in safe_results[:4]:
-            body = strip_pub_dates(str(r.get("body") or r.get("snippet") or ""))
-            for raw_s in re.split(r"(?<=[.!?])\s+", body):
-                cs = _clean_web_sentence(raw_s)
-                if not cs:
-                    continue
-                cs_words = set(cs.lower().split())
-                m = re.search(r"\$?\s*([0-9][0-9,]*(\.[0-9]+)?)", cs)
-                content_extra = sorted(extra_words - _CTX_STOPWORDS, key=len, reverse=True)
-                if m and content_extra and content_extra[0] in cs_words:
-                    return _sanitize_slot(m.group(1).replace(",", ""))
-        return None
-    if kind == "define" and extra and safe_results:
-        for r in safe_results[:4]:
-            body = strip_pub_dates(str(r.get("body") or r.get("snippet") or ""))
-            for raw_s in re.split(r"(?<=[.!?])\s+", body):
-                cs = _clean_web_sentence(raw_s)
-                if not cs:
-                    continue
-                if extra.lower() in cs.lower() and any(w in cs.lower() for w in ("is", "are", "means", "refers", "term", "word")):
-                    val = _clean_predicate_phrase(cs, max_chars=84)
-                    if val:
-                        return val
-        return None
+            return _clean_value(m.group(1).replace(",", "").split(".")[0], max_len=32)
+        return ""
+
+    if kind == "capital" and extra:
+        val = _extract_capital(safe, extra)
+        return _clean_value(val, max_len=48) if val else ""
+
+    if kind == "population" and extra:
+        val = _extract_population(safe, extra)
+        return _clean_value(val, max_len=96) if val else ""
+
+    if kind == "who_role_single" and extra:
+        val = _extract_role_name(safe, extra)
+        return _clean_value(val, max_len=48) if val else ""
+
+    if kind in ("who_role", "who_role_past") and extra:
+        # Full bio sentence: 'emmanuel macron is a french politician who has
+        # served as president of france...' -> model says '<name>.'
+        val = _extract_bio_sentence(safe, extra)
+        if val:
+            return _clean_value(val, max_len=110)
+        name = _extract_role_name(safe, extra)
+        if name:
+            verb = "was" if kind == "who_role_past" else "is"
+            return _clean_value(f"{name} {verb} the {extra}", max_len=110)
+        return ""
+
+    if kind == "who" and extra:
+        val = _extract_bio_sentence(safe, extra)
+        return _clean_value(val, max_len=110) if val else ""
+
+    if kind == "where" and extra:
+        val = _extract_place_sentence(safe, extra)
+        return _clean_value(val, max_len=104) if val else ""
+
+    if kind == "where_born" and extra:
+        val = _extract_born_place(safe, extra)
+        return _clean_value(val, max_len=104) if val else ""
+
+    if kind == "when_born" and extra:
+        val = _extract_when_value(safe, extra, kind)
+        return _clean_value(val, max_len=104) if val else ""
+
+    if kind == "when" and extra:
+        val = _extract_when_value(safe, extra, kind)
+        return _clean_value(val, max_len=104) if val else ""
+
+    if kind == "how_old" and extra:
+        val = _extract_age(safe, extra)
+        return _clean_value(val, max_len=80) if val else ""
+
+    if kind in ("how_tall", "how_high", "how_big", "how_long", "how_far",
+                "how_heavy", "how_fast", "how_deep", "how_wide") and extra:
+        adj = kind.split("_", 1)[1]
+        cues = {
+            "tall": ("tall", "height", "high"), "high": ("high", "height", "elevation"),
+            "big": ("big", "large", "size", "area", "wide"), "long": ("long", "length"),
+            "far": ("far", "distance", "away", "from"), "heavy": ("heavy", "weight", "mass"),
+            "fast": ("fast", "speed"), "deep": ("deep", "depth"), "wide": ("wide", "width"),
+        }.get(adj, (adj,))
+        nu = _extract_number_unit(_result_sentences(safe, keep_dates=True), cue_words=cues)
+        if nu:
+            num, unit, _s = nu
+            phrase = _format_measure(num, unit, adj)
+            ent = _clean_value(extra, max_len=44)
+            return _clean_value(f"{ent} is {phrase}" if ent else phrase, max_len=88)
+        # fallback: sentence containing a number
+        for s in _result_sentences(safe, keep_dates=True):
+            if re.search(r"\d", s):
+                return _clean_value(_trim_sentence(s, max_len=100), max_len=100)
+        return ""
+
+    if kind == "how_many" and extra:
+        ent_words = set(_fold_text(extra).split())
+        for s in _result_sentences(safe, keep_dates=True):
+            low = s.lower()
+            if re.search(r"\d", s) and (not ent_words or (ent_words & set(_fold_text(s).split()))):
+                cand = _trim_sentence(s, max_len=100)
+                if cand:
+                    return _clean_value(cand, max_len=100)
+        # fallback: any number sentence
+        for s in _result_sentences(safe, keep_dates=True):
+            if re.search(r"\d", s):
+                return _clean_value(_trim_sentence(s, max_len=100), max_len=100)
+        return ""
+
+    if kind == "how_much" and extra:
+        for s in _result_sentences(safe, keep_dates=True):
+            m = re.search(r"\$?\s*([0-9][0-9,]*(?:\.[0-9]+)?)", s)
+            if m and (set(_fold_text(extra).split()) & set(_fold_text(s).split()) or "$" in s):
+                return _clean_value(_trim_sentence(s, max_len=100), max_len=100)
+        return ""
+
+    if kind == "define" and extra:
+        val = _extract_define_value(safe, extra)
+        return _clean_value(val, max_len=110) if val else ""
+
     if kind == "news":
-        if safe_results:
-            title = strip_pub_dates(str(safe_results[0].get("title") or ""))
+        if safe:
+            title = strip_pub_dates(str(safe[0].get("title") or ""))
             title = re.split(r"\s+[-|–]\s+|\s*\|\s*|\s+-\s+", title)[0]
             title = re.sub(r"\b(wikipedia|reuters|bbc|cnn|news|latest|today)\b", " ", title, flags=re.I)
-            val = _sanitize_slot(title)
+            val = _sanitize_slot(title, max_len=60)
             if val:
                 return val
-        return None
+        return ""
 
-    # --- generic extraction: score sentences by keyword overlap ---
-    if safe_results:
-        kws, qtype = _question_keywords(query, user_question)
-        best_s, best_sc = "", -999.0
-        for r in safe_results[:4]:
-            body = strip_pub_dates(str(r.get("body") or r.get("snippet") or ""))
-            for raw_s in re.split(r"(?<=[.!?])\s+", body):
-                cs = _clean_web_sentence(raw_s)
-                if not cs or "wikipedia" in cs.lower() or "definition" in cs.lower():
-                    continue
-                sc = _score_sentence(cs, kws, qtype, is_title=False)
-                if sc > best_sc:
-                    best_sc, best_s = sc, cs
-        q_kws = list(kws)
-        if best_s and best_sc > 0 and (not q_kws or any(k in best_s.lower() for k in q_kws)):
-            val = _clean_predicate_phrase(best_s, max_chars=84)
-            if val and not any(bad in val for bad in ("person or animal who leads", "united kingdom")) or "united kingdom" in query.lower():
-                return val
+    if kind == "what_superlative" and extra:
+        val = _extract_superlative(safe, extra)
+        if val:
+            return _clean_value(val, max_len=110)
+        # fall through to generic (first sentence)
 
-    # --- Wikipedia fallback for any kind ---
-    try:
-        q_mw = urllib.parse.quote(query.strip())
-        url = "https://" + "en." + "wikipedia.org" + f"/w/api.php?action=query&list=search&srsearch={q_mw}&srlimit=3&format=json"
-        req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-        with urllib.request.urlopen(req, timeout=1.2) as resp:
-            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
-        hits = ((data.get("query") or {}).get("search")) or []
-        for h in hits:
-            title = str(h.get("title") or "").strip()
-            if title:
-                for host in ("simple.wikipedia.org", "en.wikipedia.org"):
-                    try:
-                        s_url = "https://" + host + "/api/rest_v1/page/summary/" + urllib.parse.quote(title.replace(" ", "_"))
-                        s_req = urllib.request.Request(s_url, headers={"User-Agent": USER_AGENT})
-                        with urllib.request.urlopen(s_req, timeout=1.1) as s_resp:
-                            s_data = json.loads(s_resp.read().decode("utf-8", errors="ignore"))
-                        if s_data.get("type") != "disambiguation" and s_data.get("extract"):
-                            ext = str(s_data.get("extract"))
-                            first_s = re.split(r"[.!?](?:\s|$)", ext.strip())[0].lower()
-                            if "current" in query.lower() and " was " in first_s and " is " not in first_s:
-                                continue
-                            val = _clean_predicate_phrase(ext, max_chars=84)
-                            if val:
-                                return val
-                    except Exception:
-                        continue
-            raw_mw = strip_pub_dates(_clean_web_sentence(html.unescape(re.sub(r"<[^>]+>", " ", str(h.get("snippet") or "")))))
-            val = _clean_predicate_phrase(raw_mw, max_chars=84)
-            if val:
-                return val
-    except Exception:
-        pass
-    return None
+    if kind.startswith("who_"):
+        val = _extract_who_did(kind, extra, safe)
+        if val:
+            return _clean_value(val, max_len=110)
+        # Never fall back to the object's generic definition for a 'who did'
+        # question: no-data is better than answering the wrong thing.
+        return ""
+
+    # generic extraction: compact first/lead sentence from the best result
+    val = _extract_generic_value(safe, query, user_question, kind=kind, extra=extra)
+    return _clean_value(val, max_len=110) if val else ""
 
 
 def _open_meteo_weather(place: str) -> str:
@@ -1433,9 +2474,13 @@ def _open_meteo_weather(place: str) -> str:
         temp = cur.get("temperature_2m")
         code = int(cur.get("weather_code", 0))
         cond = "clear" if code == 0 else ("cloudy" if code in (1, 2, 3, 45, 48) else ("rainy" if code < 70 else "snowy"))
-        loc = f"{h.get('name', '')} {h.get('admin1') or h.get('country') or ''}".strip()
+        name = str(h.get("name") or "").strip()
+        region = str(h.get("admin1") or "").strip()
+        country = str(h.get("country") or "").strip()
+        extra_loc = region if (region and region.lower() != name.lower()) else country
+        loc = f"{name} {extra_loc}".strip() if extra_loc.lower() != name.lower() else name
         if temp is not None:
-            return _clean(f"{int(round(float(temp)))} degrees fahrenheit and {cond} in {loc}", max_tokens=13, max_chars=78)
+            return _clean(f"{int(round(float(temp)))} degrees fahrenheit and {cond} in {loc}", max_tokens=16, max_chars=100)
     except Exception:
         pass
     return ""
@@ -1505,6 +2550,25 @@ def _wiki_summary_fallback(topic: str) -> str:
             continue
     return ""
 
+def _fit_ctx_value(topic_text: str, value: str, max_len: int) -> tuple:
+    """Fit 'web <topic> : <value>' inside max_len on clean word boundaries."""
+    prefix = f"web {topic_text} : "
+    limit = max(12, max_len - len(prefix))
+    v = value.strip()
+    if len(v) > limit:
+        cut = v[:limit]
+        sp = cut.rfind(" ")
+        if sp >= max(8, limit // 2):
+            cut = cut[:sp]
+        v = cut.strip()
+    ctx = prefix + v
+    if len(ctx) > max_len:
+        short_topic = _clean_value(topic_text, max_len=max(8, max_len - len(v) - 10))
+        if short_topic:
+            ctx = f"web {short_topic} : {v}"
+    return ctx, v
+
+
 def choose_ctx(query: str, results, max_len: int = MAX_CTX_CHARS, user_question: str = ""):
     """Pick a safe result and synthesize a raw web tuple: 'web <topic> : <value>'."""
     safe_results = _safe_results(results)
@@ -1515,29 +2579,33 @@ def choose_ctx(query: str, results, max_len: int = MAX_CTX_CHARS, user_question:
         if place and place not in ("today", "now", "outside"):
             om = _open_meteo_weather(place)
             if om and not check_safety(om)[0]:
-                ctx = f"web weather {_clean(place, 3, 24)} : {om}"
-                return (ctx[:160].rsplit(" ", 1)[0] if len(ctx) > 160 else ctx), {"title": place, "body": om}
+                topic_text = "weather " + _clean(place, 3, 24)
+                ctx, _v = _fit_ctx_value(topic_text, _clean_value(om, max_len=100), max_len)
+                return ctx, {"title": place, "body": om}
     if not safe_results:
         return None, None
     topic_text = _web_topic_text(topic, kind, extra)
     value = _extract_web_value(kind, extra, query, user_question, safe_results)
     if not value:
         return None, None
-    ctx = f"web {topic_text} : {value}"
-    if len(ctx) > max_len:
-        topic_text = _sanitize_slot(topic_text, 24)
-        ctx = f"web {topic_text} : {value}"
+    ctx, value = _fit_ctx_value(topic_text, value, max_len)
+    if len(ctx) <= len(f"web {topic_text} : ") or not value:
+        return None, None
     if check_safety(ctx)[0] or not ctx.strip():
         return None, None
     # Answer verification: for generic results only, the extracted value must
-    # touch at least one content word from the user's question.  Kind-specific
-    # extractions (capital/weather/who/etc.) are already targeted by pattern,
-    # so skip the check for them.
+    # touch at least one content word from the user's question (allow simple
+    # plural/verb stem differences: holes/hole, stars/star, ...).
     if kind == "generic":
         uq_words = set(re.findall(r"[a-z0-9]{3,}", str(user_question or "").lower()))
         uq_words -= _CTX_STOPWORDS
-        if uq_words and not any(w in value.lower() for w in uq_words):
-            return None, None
+        vl = value.lower()
+        if uq_words and not any((w in vl) or (len(w) >= 5 and w[:4] in vl) for w in uq_words):
+            # Accept values that begin with the queried phrase too.
+            qwords = set(re.findall(r"[a-z0-9]{3,}", _fold_text(query)))
+            qwords -= _CTX_STOPWORDS
+            if not any((w in vl) or (len(w) >= 5 and w[:4] in vl) for w in qwords):
+                return None, None
     return ctx, safe_results[0]
 
 
@@ -3957,11 +5025,12 @@ class UnoBridge:
                     result["ctx"].append(live_ctx)
                     continue
                 t0 = time.time()
+                search_query = _web_search_query(query, question)
                 if display:
-                    self._debug(f'[pc] live DuckDuckGo search (strict safesearch): "{query}"')
-                results = search_with_timeout(query, timeout=SEARCH_TIMEOUT,
+                    self._debug(f'[pc] live DuckDuckGo search (strict safesearch): "{search_query}"')
+                results = search_with_timeout(search_query, timeout=SEARCH_TIMEOUT,
                                               search_fn=self.search_fn)
-                ctx, chosen = build_ctx(query, results, user_question=question)
+                ctx, chosen = build_ctx(search_query, results, user_question=question)
                 cblocked, _ccat = check_safety(ctx)
                 if cblocked:
                     ctx = "no data."

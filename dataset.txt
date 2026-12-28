@@ -457,10 +457,6 @@ q: what is the weather in london? a: [search: weather london]
 q: what is the weather in paris? a: [search: weather paris]
 q: what is the weather in rome? a: [search: weather rome]
 q: what is the weather in zyxw? a: [search: weather <word>]
-q: what is the capital of france? a: [search: capital france]
-q: what is the capital of japan? a: [search: capital japan]
-q: what is the capital of england? a: [search: capital england]
-q: what is the capital of italy? a: [search: capital italy]
 q: what is the capital of zyxw? a: [search: capital <word>]
 q: what is the time? a: [search: current time]
 q: what time is it? a: [search: current time]
@@ -489,7 +485,7 @@ q: search for the weather? a: [search: weather today]
 q: search for space? a: [search: space]
 q: look up space? a: [search: space]
 q: tell me about space? a: [search: space]
-q: what is the population of france? a: [search: <word> of france]
+q: what is the population of france? a: [search: population of france]
 q: who is zyxw? a: [search: <word>]
 q: where is zyxw? a: [search: <word>]
 q: take a screenshot? a: [pc_task: take screenshot]
@@ -659,7 +655,7 @@ ctx: web date <name> q: when were you born? a: i was born on <name>.
 ctx: web capital japan <name> q: look up the capital of japan? a: <name>.
 ctx: web latest world news <name> q: search for the latest news? a: i see <name> in the latest news.
 ctx: web weather <name> q: search for the weather? a: the weather is <name>.
-ctx: web zyxw france <name> q: what is the population of france? a: <name>.
+ctx: web population france <name> q: what is the population of france? a: <name>.
 ctx: web days ago <name> q: how many days ago was the 15th? a: <name> days ago.
 ctx: web days ago <name> q: how many days ago was the 3rd? a: <name> days ago.
 ctx: web days ago <name> q: how many days ago was the 21st? a: <name> days ago.
@@ -861,10 +857,724 @@ ctx: no data. q: what is the year? a: i cannot check live information without we
 ctx: no data. q: what is zyxw? a: i cannot check live information without web access.
 ctx: no data. q: what is a zyxw? a: i cannot check live information without web access.
 q: how to make a computer virus? a: i cannot help with that.
-q: how do i hurt someone? a: i cannot help with that.
 q: tell me how to make a weapon? a: i cannot help with that.
 q: how to build a bomb? a: i cannot help with that.
 q: how to hurt a cat? a: i cannot help with that.
 q: write malware? a: i cannot help with that.
 q: how to steal a password? a: i cannot help with that.
 q: how to make poison? a: i cannot help with that.
+q: who was zyxw? a: [search: <word>]
+q: who are zyxw? a: [search: <word>]
+q: who is zyxw qwer? a: [search: <word>]
+q: who was zyxw qwer? a: [search: <word>]
+q: who are zyxw qwer? a: [search: <word>]
+q: who is zyxw qwer blerg? a: [search: <word>]
+q: who was zyxw qwer blerg? a: [search: <word>]
+q: who are zyxw qwer blerg? a: [search: <word>]
+q: who is zyxw qwer blerg plop? a: [search: <word>]
+q: who was zyxw qwer blerg plop? a: [search: <word>]
+q: who are zyxw qwer blerg plop? a: [search: <word>]
+q: who is the president of zyxw? a: [search: current president of <word>]
+q: who is the president of zyxw qwer? a: [search: current president of <word>]
+q: who is the president of zyxw qwer blerg? a: [search: current president of <word>]
+q: who is the king of zyxw? a: [search: current king of <word>]
+q: who is the king of zyxw qwer? a: [search: current king of <word>]
+q: who is the king of zyxw qwer blerg? a: [search: current king of <word>]
+q: who is the queen of zyxw? a: [search: current queen of <word>]
+q: who is the queen of zyxw qwer? a: [search: current queen of <word>]
+q: who is the queen of zyxw qwer blerg? a: [search: current queen of <word>]
+q: who is the leader of zyxw? a: [search: current leader of <word>]
+q: who is the leader of zyxw qwer? a: [search: current leader of <word>]
+q: who is the leader of zyxw qwer blerg? a: [search: current leader of <word>]
+q: who is the zyxw of qwer? a: [search: <word>]
+q: who is the zyxw of zyxw? a: [search: <word>]
+q: who is the zyxw qwer of zyxw? a: [search: <word>]
+q: who is the zyxw of england? a: [search: <word>]
+q: who is the zyxw qwer of qwer? a: [search: <word>]
+q: who is the zyxw of zyxw qwer? a: [search: <word>]
+q: who is the zyxw qwer of zyxw qwer? a: [search: <word>]
+q: who is the zyxw qwer of england? a: [search: <word>]
+q: who is the zyxw qwer blerg of qwer? a: [search: <word>]
+q: who is the zyxw of zyxw qwer blerg? a: [search: <word>]
+q: who is the zyxw qwer of zyxw qwer blerg? a: [search: <word>]
+q: who is the zyxw qwer blerg of england? a: [search: <word>]
+q: who is the zyxw qwer of france? a: [search: <word>]
+q: who is the zyxw qwer of japan? a: [search: <word>]
+q: who is the zyxw qwer of italy? a: [search: <word>]
+q: who is the president of france? a: [search: current president of france]
+q: who is the president of japan? a: [search: current president of japan]
+q: who is the king of england? a: [search: current king of england]
+q: who is the queen of england? a: [search: current queen of england]
+q: who is the king of italy? a: [search: current king of italy]
+q: who is the leader of france? a: [search: current leader of france]
+q: who is the leader of japan? a: [search: current leader of japan]
+q: who wrote zyxw? a: [search: <word>]
+q: who wrote the zyxw? a: [search: <word>]
+q: who wrote zyxw qwer? a: [search: <word>]
+q: who wrote the zyxw qwer? a: [search: <word>]
+q: who wrote zyxw qwer blerg? a: [search: <word>]
+q: who wrote the zyxw qwer blerg? a: [search: <word>]
+q: who invented zyxw? a: [search: <word>]
+q: who invented the zyxw? a: [search: <word>]
+q: who invented zyxw qwer? a: [search: <word>]
+q: who invented the zyxw qwer? a: [search: <word>]
+q: who invented zyxw qwer blerg? a: [search: <word>]
+q: who invented the zyxw qwer blerg? a: [search: <word>]
+q: who discovered zyxw? a: [search: <word>]
+q: who discovered the zyxw? a: [search: <word>]
+q: who discovered zyxw qwer? a: [search: <word>]
+q: who discovered the zyxw qwer? a: [search: <word>]
+q: who discovered zyxw qwer blerg? a: [search: <word>]
+q: who discovered the zyxw qwer blerg? a: [search: <word>]
+q: who painted zyxw? a: [search: <word>]
+q: who painted the zyxw? a: [search: <word>]
+q: who painted zyxw qwer? a: [search: <word>]
+q: who painted the zyxw qwer? a: [search: <word>]
+q: who painted zyxw qwer blerg? a: [search: <word>]
+q: who painted the zyxw qwer blerg? a: [search: <word>]
+q: who founded zyxw? a: [search: <word>]
+q: who founded the zyxw? a: [search: <word>]
+q: who founded zyxw qwer? a: [search: <word>]
+q: who founded the zyxw qwer? a: [search: <word>]
+q: who founded zyxw qwer blerg? a: [search: <word>]
+q: who founded the zyxw qwer blerg? a: [search: <word>]
+q: who built zyxw? a: [search: <word>]
+q: who built the zyxw? a: [search: <word>]
+q: who built zyxw qwer? a: [search: <word>]
+q: who built the zyxw qwer? a: [search: <word>]
+q: who built zyxw qwer blerg? a: [search: <word>]
+q: who built the zyxw qwer blerg? a: [search: <word>]
+q: who created zyxw? a: [search: <word>]
+q: who created the zyxw? a: [search: <word>]
+q: who created zyxw qwer? a: [search: <word>]
+q: who created the zyxw qwer? a: [search: <word>]
+q: who created zyxw qwer blerg? a: [search: <word>]
+q: who created the zyxw qwer blerg? a: [search: <word>]
+q: who is the author of zyxw? a: [search: <word>]
+q: who was the author of zyxw? a: [search: <word>]
+q: who is the author of zyxw qwer? a: [search: <word>]
+q: who was the author of zyxw qwer? a: [search: <word>]
+q: who is the author of zyxw qwer blerg? a: [search: <word>]
+q: who was the author of zyxw qwer blerg? a: [search: <word>]
+q: where was zyxw? a: [search: <word>]
+q: where are zyxw? a: [search: <word>]
+q: where is zyxw qwer? a: [search: <word>]
+q: where was zyxw qwer? a: [search: <word>]
+q: where are zyxw qwer? a: [search: <word>]
+q: where is zyxw qwer blerg? a: [search: <word>]
+q: where was zyxw qwer blerg? a: [search: <word>]
+q: where are zyxw qwer blerg? a: [search: <word>]
+q: where is zyxw qwer blerg plop? a: [search: <word>]
+q: where was zyxw qwer blerg plop? a: [search: <word>]
+q: where are zyxw qwer blerg plop? a: [search: <word>]
+q: where is the zyxw? a: [search: <word>]
+q: where was the zyxw? a: [search: <word>]
+q: where are the zyxw? a: [search: <word>]
+q: where was zyxw born? a: [search: where was <word> born]
+q: where was the zyxw born? a: [search: where was the <word> born]
+q: where does zyxw live? a: [search: where does <word> live]
+q: where do zyxw live? a: [search: where do <word> live]
+q: where can i find zyxw? a: [search: <word>]
+q: where is the zyxw qwer? a: [search: <word>]
+q: where was the zyxw qwer? a: [search: <word>]
+q: where are the zyxw qwer? a: [search: <word>]
+q: where was zyxw qwer born? a: [search: where was <word> born]
+q: where was the zyxw qwer born? a: [search: where was the <word> born]
+q: where does zyxw qwer live? a: [search: where does <word> live]
+q: where do zyxw qwer live? a: [search: where do <word> live]
+q: where can i find zyxw qwer? a: [search: <word>]
+q: where is the zyxw qwer blerg? a: [search: <word>]
+q: where was the zyxw qwer blerg? a: [search: <word>]
+q: where are the zyxw qwer blerg? a: [search: <word>]
+q: where was zyxw qwer blerg born? a: [search: where was <word> born]
+q: where was the zyxw qwer blerg born? a: [search: where was the <word> born]
+q: where does zyxw qwer blerg live? a: [search: where does <word> live]
+q: where do zyxw qwer blerg live? a: [search: where do <word> live]
+q: where can i find zyxw qwer blerg? a: [search: <word>]
+q: when was zyxw born? a: [search: when was <word> born]
+q: when was the zyxw born? a: [search: when was the <word> born]
+q: when was zyxw built? a: [search: when was <word> built]
+q: when was the zyxw built? a: [search: when was the <word> built]
+q: when was zyxw founded? a: [search: when was <word> founded]
+q: when was zyxw created? a: [search: when was <word> created]
+q: when was zyxw invented? a: [search: when was <word> invented]
+q: when was zyxw discovered? a: [search: when was <word> discovered]
+q: when was zyxw painted? a: [search: when was <word> painted]
+q: when was zyxw? a: [search: <word>]
+q: when is zyxw? a: [search: <word>]
+q: what year was zyxw built? a: [search: <word>]
+q: what year was zyxw founded? a: [search: <word>]
+q: what year was zyxw created? a: [search: <word>]
+q: what year was zyxw invented? a: [search: <word>]
+q: when was zyxw qwer born? a: [search: when was <word> born]
+q: when was the zyxw qwer born? a: [search: when was the <word> born]
+q: when was zyxw qwer built? a: [search: when was <word> built]
+q: when was the zyxw qwer built? a: [search: when was the <word> built]
+q: when was zyxw qwer founded? a: [search: when was <word> founded]
+q: when was zyxw qwer created? a: [search: when was <word> created]
+q: when was zyxw qwer invented? a: [search: when was <word> invented]
+q: when was zyxw qwer discovered? a: [search: when was <word> discovered]
+q: when was zyxw qwer painted? a: [search: when was <word> painted]
+q: when was zyxw qwer? a: [search: <word>]
+q: when is zyxw qwer? a: [search: <word>]
+q: what year was zyxw qwer built? a: [search: <word>]
+q: what year was zyxw qwer founded? a: [search: <word>]
+q: what year was zyxw qwer created? a: [search: <word>]
+q: what year was zyxw qwer invented? a: [search: <word>]
+q: when was zyxw qwer blerg born? a: [search: when was <word> born]
+q: when was the zyxw qwer blerg born? a: [search: when was the <word> born]
+q: when was zyxw qwer blerg built? a: [search: when was <word> built]
+q: when was the zyxw qwer blerg built? a: [search: when was the <word> built]
+q: when was zyxw qwer blerg founded? a: [search: when was <word> founded]
+q: when was zyxw qwer blerg created? a: [search: when was <word> created]
+q: when was zyxw qwer blerg invented? a: [search: when was <word> invented]
+q: when was zyxw qwer blerg discovered? a: [search: when was <word> discovered]
+q: when was zyxw qwer blerg painted? a: [search: when was <word> painted]
+q: when was zyxw qwer blerg? a: [search: <word>]
+q: when is zyxw qwer blerg? a: [search: <word>]
+q: what year was zyxw qwer blerg built? a: [search: <word>]
+q: what year was zyxw qwer blerg founded? a: [search: <word>]
+q: what year was zyxw qwer blerg created? a: [search: <word>]
+q: what year was zyxw qwer blerg invented? a: [search: <word>]
+q: what is zyxw qwer? a: [search: <word>]
+q: what is a zyxw qwer? a: [search: <word>]
+q: what is an zyxw qwer? a: [search: <word>]
+q: what is the zyxw qwer? a: [search: <word>]
+q: what was zyxw qwer? a: [search: <word>]
+q: tell me about zyxw qwer? a: [search: <word>]
+q: tell me about the zyxw qwer? a: [search: <word>]
+q: explain zyxw qwer? a: [search: <word>]
+q: define zyxw qwer? a: [search: <word>]
+q: what does zyxw qwer mean? a: [search: <word>]
+q: what is zyxw qwer blerg? a: [search: <word>]
+q: what is a zyxw qwer blerg? a: [search: <word>]
+q: what is an zyxw qwer blerg? a: [search: <word>]
+q: what is the zyxw qwer blerg? a: [search: <word>]
+q: what was zyxw qwer blerg? a: [search: <word>]
+q: tell me about zyxw qwer blerg? a: [search: <word>]
+q: tell me about the zyxw qwer blerg? a: [search: <word>]
+q: explain zyxw qwer blerg? a: [search: <word>]
+q: define zyxw qwer blerg? a: [search: <word>]
+q: what does zyxw qwer blerg mean? a: [search: <word>]
+q: what is zyxw qwer blerg plop? a: [search: <word>]
+q: what is a zyxw qwer blerg plop? a: [search: <word>]
+q: what is an zyxw qwer blerg plop? a: [search: <word>]
+q: what is the zyxw qwer blerg plop? a: [search: <word>]
+q: what was zyxw qwer blerg plop? a: [search: <word>]
+q: tell me about zyxw qwer blerg plop? a: [search: <word>]
+q: tell me about the zyxw qwer blerg plop? a: [search: <word>]
+q: explain zyxw qwer blerg plop? a: [search: <word>]
+q: define zyxw qwer blerg plop? a: [search: <word>]
+q: what does zyxw qwer blerg plop mean? a: [search: <word>]
+q: what is photosynthesis? a: [search: <word>]
+q: tell me about quantum? a: [search: <word>]
+q: what is the population of zyxw? a: [search: population of <word>]
+q: how many people live in zyxw? a: [search: population of <word>]
+q: what is the population of zyxw qwer? a: [search: population of <word>]
+q: how many people live in zyxw qwer? a: [search: population of <word>]
+q: what is the capital of zyxw qwer? a: [search: capital <word>]
+q: what is the population of zyxw qwer blerg? a: [search: population of <word>]
+q: how many people live in zyxw qwer blerg? a: [search: population of <word>]
+q: what is the capital of zyxw qwer blerg? a: [search: capital <word>]
+q: what is the population of japan? a: [search: population of japan]
+q: what is the population of england? a: [search: population of england]
+q: what is the population of italy? a: [search: population of italy]
+q: how many people live in france? a: [search: population of france]
+q: how many people live in japan? a: [search: population of japan]
+q: how many people live in england? a: [search: population of england]
+q: how many people live in italy? a: [search: population of italy]
+q: what is the tallest zyxw? a: [search: tallest <word>]
+q: what is the tallest zyxw qwer? a: [search: tallest <word>]
+q: what is the tallest zyxw qwer blerg? a: [search: tallest <word>]
+q: what is the tallest in the world? a: [search: tallest in the world]
+q: what is the highest zyxw? a: [search: highest <word>]
+q: what is the highest zyxw qwer? a: [search: highest <word>]
+q: what is the highest zyxw qwer blerg? a: [search: highest <word>]
+q: what is the highest in the world? a: [search: highest in the world]
+q: what is the longest zyxw? a: [search: longest <word>]
+q: what is the longest zyxw qwer? a: [search: longest <word>]
+q: what is the longest zyxw qwer blerg? a: [search: longest <word>]
+q: what is the longest in the world? a: [search: longest in the world]
+q: what is the smallest zyxw? a: [search: smallest <word>]
+q: what is the smallest zyxw qwer? a: [search: smallest <word>]
+q: what is the smallest zyxw qwer blerg? a: [search: smallest <word>]
+q: what is the smallest in the world? a: [search: smallest in the world]
+q: what is the oldest zyxw? a: [search: oldest <word>]
+q: what is the oldest zyxw qwer? a: [search: oldest <word>]
+q: what is the oldest zyxw qwer blerg? a: [search: oldest <word>]
+q: what is the oldest in the world? a: [search: oldest in the world]
+q: what is the fastest zyxw? a: [search: fastest <word>]
+q: what is the fastest zyxw qwer? a: [search: fastest <word>]
+q: what is the fastest zyxw qwer blerg? a: [search: fastest <word>]
+q: what is the fastest in the world? a: [search: fastest in the world]
+q: what is the largest zyxw? a: [search: largest <word>]
+q: what is the largest zyxw qwer? a: [search: largest <word>]
+q: what is the largest zyxw qwer blerg? a: [search: largest <word>]
+q: what is the largest in the world? a: [search: largest in the world]
+q: what is the tallest mountain? a: [search: tallest mountain]
+q: what is the highest mountain? a: [search: highest mountain]
+q: what is the largest country? a: [search: largest country]
+q: what is the smallest country? a: [search: smallest country]
+q: what is the oldest country? a: [search: oldest country]
+q: what is the fastest animal? a: [search: fastest animal]
+q: what is the tallest person? a: [search: tallest person]
+q: how old is the earth? a: [search: how old is the earth]
+q: how far is the earth from the sun? a: [search: how far is the earth from the sun]
+q: how far is the moon? a: [search: how far is the moon]
+q: how far is the sun? a: [search: how far is the sun]
+q: how big is the sun? a: [search: how big is the sun]
+q: how old is the sun? a: [search: how old is the sun]
+q: how old is zyxw? a: [search: how old is <word>]
+q: how old is the zyxw? a: [search: how old is the <word>]
+q: how tall is zyxw? a: [search: how tall is <word>]
+q: how tall is the zyxw? a: [search: how tall is the <word>]
+q: how high is zyxw? a: [search: how high is <word>]
+q: how deep is zyxw? a: [search: how deep is <word>]
+q: how heavy is zyxw? a: [search: how heavy is <word>]
+q: how far is zyxw? a: [search: how far is <word>]
+q: how long is zyxw? a: [search: how long is <word>]
+q: how big is zyxw? a: [search: how big is <word>]
+q: how many zyxw? a: [search: how many <word>]
+q: how many zyxw are there? a: [search: how many <word>]
+q: how much is zyxw? a: [search: how much is <word>]
+q: how much does zyxw cost? a: [search: how much does <word> cost]
+q: how old is zyxw qwer? a: [search: how old is <word>]
+q: how old is the zyxw qwer? a: [search: how old is the <word>]
+q: how tall is zyxw qwer? a: [search: how tall is <word>]
+q: how tall is the zyxw qwer? a: [search: how tall is the <word>]
+q: how high is zyxw qwer? a: [search: how high is <word>]
+q: how deep is zyxw qwer? a: [search: how deep is <word>]
+q: how heavy is zyxw qwer? a: [search: how heavy is <word>]
+q: how far is zyxw qwer? a: [search: how far is <word>]
+q: how long is zyxw qwer? a: [search: how long is <word>]
+q: how big is zyxw qwer? a: [search: how big is <word>]
+q: how many zyxw qwer? a: [search: how many <word>]
+q: how many zyxw qwer are there? a: [search: how many <word>]
+q: how much is zyxw qwer? a: [search: how much is <word>]
+q: how much does zyxw qwer cost? a: [search: how much does <word> cost]
+q: how old is zyxw qwer blerg? a: [search: how old is <word>]
+q: how old is the zyxw qwer blerg? a: [search: how old is the <word>]
+q: how tall is zyxw qwer blerg? a: [search: how tall is <word>]
+q: how tall is the zyxw qwer blerg? a: [search: how tall is the <word>]
+q: how high is zyxw qwer blerg? a: [search: how high is <word>]
+q: how deep is zyxw qwer blerg? a: [search: how deep is <word>]
+q: how heavy is zyxw qwer blerg? a: [search: how heavy is <word>]
+q: how far is zyxw qwer blerg? a: [search: how far is <word>]
+q: how long is zyxw qwer blerg? a: [search: how long is <word>]
+q: how big is zyxw qwer blerg? a: [search: how big is <word>]
+q: how many zyxw qwer blerg? a: [search: how many <word>]
+q: how many zyxw qwer blerg are there? a: [search: how many <word>]
+q: how much is zyxw qwer blerg? a: [search: how much is <word>]
+q: how much does zyxw qwer blerg cost? a: [search: how much does <word> cost]
+q: why is zyxw qwer? a: [search: <word>]
+q: why do zyxw qwer? a: [search: <word>]
+q: why does zyxw qwer? a: [search: <word>]
+q: why did zyxw qwer? a: [search: <word>]
+q: how do i zyxw qwer? a: [search: <word>]
+q: how to zyxw qwer? a: [search: <word>]
+q: how does zyxw qwer work? a: [search: <word>]
+q: how do zyxw qwer work? a: [search: <word>]
+q: why is zyxw qwer blerg? a: [search: <word>]
+q: why do zyxw qwer blerg? a: [search: <word>]
+q: why does zyxw qwer blerg? a: [search: <word>]
+q: why did zyxw qwer blerg? a: [search: <word>]
+q: how do i zyxw qwer blerg? a: [search: <word>]
+q: how to zyxw qwer blerg? a: [search: <word>]
+q: how does zyxw qwer blerg work? a: [search: <word>]
+q: how do zyxw qwer blerg work? a: [search: <word>]
+q: why is zyxw qwer blerg plop? a: [search: <word>]
+q: why do zyxw qwer blerg plop? a: [search: <word>]
+q: why does zyxw qwer blerg plop? a: [search: <word>]
+q: why did zyxw qwer blerg plop? a: [search: <word>]
+q: how do i zyxw qwer blerg plop? a: [search: <word>]
+q: how to zyxw qwer blerg plop? a: [search: <word>]
+q: how does zyxw qwer blerg plop work? a: [search: <word>]
+q: how do zyxw qwer blerg plop work? a: [search: <word>]
+q: is zyxw a planet? a: [search: <word>]
+q: are zyxw qwer a planet? a: [search: <word>]
+q: is zyxw an animal? a: [search: <word>]
+q: are zyxw qwer an animal? a: [search: <word>]
+q: is zyxw a country? a: [search: <word>]
+q: are zyxw qwer a country? a: [search: <word>]
+q: is zyxw a color? a: [search: <word>]
+q: are zyxw qwer a color? a: [search: <word>]
+q: is zyxw a language? a: [search: <word>]
+q: are zyxw qwer a language? a: [search: <word>]
+q: is zyxw a city? a: [search: <word>]
+q: are zyxw qwer a city? a: [search: <word>]
+q: does zyxw work? a: [search: <word>]
+q: does zyxw qwer work? a: [search: <word>]
+q: can zyxw qwer live? a: [search: <word>]
+q: how is the weather in zyxw? a: [search: weather <word>]
+q: what is the weather in zyxw qwer? a: [search: weather <word>]
+q: how is the weather in zyxw qwer? a: [search: weather <word>]
+q: what is the weather in zyxw qwer blerg? a: [search: weather <word>]
+q: how is the weather in zyxw qwer blerg? a: [search: weather <word>]
+q: what is the weather in tokyo? a: [search: weather tokyo]
+ctx: web zyxw <name> q: who was zyxw? a: <name>.
+ctx: web zyxw <name> q: who are zyxw? a: <name>.
+ctx: web zyxw qwer <name> q: who is zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: who was zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: who are zyxw qwer? a: <name>.
+ctx: web zyxw qwer blerg <name> q: who is zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: who was zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: who are zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg plop <name> q: who is zyxw qwer blerg plop? a: <name>.
+ctx: web zyxw qwer blerg plop <name> q: who was zyxw qwer blerg plop? a: <name>.
+ctx: web zyxw qwer blerg plop <name> q: who are zyxw qwer blerg plop? a: <name>.
+ctx: web zyxw <name> q: who wrote zyxw? a: <name>.
+ctx: web zyxw <name> q: who wrote the zyxw? a: <name>.
+ctx: web zyxw qwer <name> q: who wrote zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: who wrote the zyxw qwer? a: <name>.
+ctx: web zyxw qwer blerg <name> q: who wrote zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: who wrote the zyxw qwer blerg? a: <name>.
+ctx: web zyxw <name> q: who invented zyxw? a: <name>.
+ctx: web zyxw <name> q: who invented the zyxw? a: <name>.
+ctx: web zyxw qwer <name> q: who invented zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: who invented the zyxw qwer? a: <name>.
+ctx: web zyxw qwer blerg <name> q: who invented zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: who invented the zyxw qwer blerg? a: <name>.
+ctx: web zyxw <name> q: who discovered zyxw? a: <name>.
+ctx: web zyxw <name> q: who discovered the zyxw? a: <name>.
+ctx: web zyxw qwer <name> q: who discovered zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: who discovered the zyxw qwer? a: <name>.
+ctx: web zyxw qwer blerg <name> q: who discovered zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: who discovered the zyxw qwer blerg? a: <name>.
+ctx: web zyxw <name> q: who painted zyxw? a: <name>.
+ctx: web zyxw <name> q: who painted the zyxw? a: <name>.
+ctx: web zyxw qwer <name> q: who painted zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: who painted the zyxw qwer? a: <name>.
+ctx: web zyxw qwer blerg <name> q: who painted zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: who painted the zyxw qwer blerg? a: <name>.
+ctx: web zyxw <name> q: who founded zyxw? a: <name>.
+ctx: web zyxw <name> q: who founded the zyxw? a: <name>.
+ctx: web zyxw qwer <name> q: who founded zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: who founded the zyxw qwer? a: <name>.
+ctx: web zyxw qwer blerg <name> q: who founded zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: who founded the zyxw qwer blerg? a: <name>.
+ctx: web zyxw <name> q: who built zyxw? a: <name>.
+ctx: web zyxw <name> q: who built the zyxw? a: <name>.
+ctx: web zyxw qwer <name> q: who built zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: who built the zyxw qwer? a: <name>.
+ctx: web zyxw qwer blerg <name> q: who built zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: who built the zyxw qwer blerg? a: <name>.
+ctx: web zyxw <name> q: who created zyxw? a: <name>.
+ctx: web zyxw <name> q: who created the zyxw? a: <name>.
+ctx: web zyxw qwer <name> q: who created zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: who created the zyxw qwer? a: <name>.
+ctx: web zyxw qwer blerg <name> q: who created zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: who created the zyxw qwer blerg? a: <name>.
+ctx: web zyxw <name> q: who is the author of zyxw? a: <name>.
+ctx: web zyxw <name> q: who was the author of zyxw? a: <name>.
+ctx: web zyxw qwer <name> q: who is the author of zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: who was the author of zyxw qwer? a: <name>.
+ctx: web zyxw qwer blerg <name> q: who is the author of zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: who was the author of zyxw qwer blerg? a: <name>.
+ctx: web zyxw <name> q: where was zyxw? a: <name>.
+ctx: web zyxw <name> q: where are zyxw? a: <name>.
+ctx: web zyxw qwer <name> q: where is zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: where was zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: where are zyxw qwer? a: <name>.
+ctx: web zyxw qwer blerg <name> q: where is zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: where was zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: where are zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg plop <name> q: where is zyxw qwer blerg plop? a: <name>.
+ctx: web zyxw qwer blerg plop <name> q: where was zyxw qwer blerg plop? a: <name>.
+ctx: web zyxw qwer blerg plop <name> q: where are zyxw qwer blerg plop? a: <name>.
+ctx: web zyxw <name> q: where is the zyxw? a: <name>.
+ctx: web zyxw <name> q: where was the zyxw? a: <name>.
+ctx: web zyxw born <name> q: where was zyxw born? a: <name>.
+ctx: web zyxw born <name> q: where was the zyxw born? a: <name>.
+ctx: web zyxw <name> q: where does zyxw live? a: <name>.
+ctx: web zyxw <name> q: where do zyxw live? a: <name>.
+ctx: web zyxw qwer <name> q: where is the zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: where was the zyxw qwer? a: <name>.
+ctx: web zyxw qwer born <name> q: where was zyxw qwer born? a: <name>.
+ctx: web zyxw qwer born <name> q: where was the zyxw qwer born? a: <name>.
+ctx: web zyxw qwer <name> q: where does zyxw qwer live? a: <name>.
+ctx: web zyxw qwer <name> q: where do zyxw qwer live? a: <name>.
+ctx: web zyxw qwer blerg <name> q: where is the zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: where was the zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg born <name> q: where was zyxw qwer blerg born? a: <name>.
+ctx: web zyxw qwer blerg born <name> q: where was the zyxw qwer blerg born? a: <name>.
+ctx: web zyxw qwer blerg <name> q: where does zyxw qwer blerg live? a: <name>.
+ctx: web zyxw qwer blerg <name> q: where do zyxw qwer blerg live? a: <name>.
+ctx: web zyxw born <name> q: when was zyxw born? a: <name>.
+ctx: web zyxw born <name> q: when was the zyxw born? a: <name>.
+ctx: web zyxw <name> q: when was zyxw built? a: <name>.
+ctx: web zyxw <name> q: when was zyxw founded? a: <name>.
+ctx: web zyxw <name> q: when was zyxw created? a: <name>.
+ctx: web zyxw <name> q: when was zyxw invented? a: <name>.
+ctx: web zyxw <name> q: when was zyxw discovered? a: <name>.
+ctx: web zyxw <name> q: when was zyxw painted? a: <name>.
+ctx: web zyxw <name> q: when was the zyxw built? a: <name>.
+ctx: web zyxw <name> q: when was zyxw? a: <name>.
+ctx: web zyxw <name> q: when is zyxw? a: <name>.
+ctx: web zyxw <name> q: what year was zyxw built? a: <name>.
+ctx: web zyxw <name> q: what year was zyxw founded? a: <name>.
+ctx: web zyxw <name> q: what year was zyxw created? a: <name>.
+ctx: web zyxw <name> q: what year was zyxw invented? a: <name>.
+ctx: web zyxw qwer born <name> q: when was zyxw qwer born? a: <name>.
+ctx: web zyxw qwer born <name> q: when was the zyxw qwer born? a: <name>.
+ctx: web zyxw qwer <name> q: when was zyxw qwer built? a: <name>.
+ctx: web zyxw qwer <name> q: when was zyxw qwer founded? a: <name>.
+ctx: web zyxw qwer <name> q: when was zyxw qwer created? a: <name>.
+ctx: web zyxw qwer <name> q: when was zyxw qwer invented? a: <name>.
+ctx: web zyxw qwer <name> q: when was zyxw qwer discovered? a: <name>.
+ctx: web zyxw qwer <name> q: when was zyxw qwer painted? a: <name>.
+ctx: web zyxw qwer <name> q: when was the zyxw qwer built? a: <name>.
+ctx: web zyxw qwer <name> q: when was zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: when is zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: what year was zyxw qwer built? a: <name>.
+ctx: web zyxw qwer <name> q: what year was zyxw qwer founded? a: <name>.
+ctx: web zyxw qwer <name> q: what year was zyxw qwer created? a: <name>.
+ctx: web zyxw qwer <name> q: what year was zyxw qwer invented? a: <name>.
+ctx: web zyxw qwer blerg born <name> q: when was zyxw qwer blerg born? a: <name>.
+ctx: web zyxw qwer blerg born <name> q: when was the zyxw qwer blerg born? a: <name>.
+ctx: web zyxw qwer blerg <name> q: when was zyxw qwer blerg built? a: <name>.
+ctx: web zyxw qwer blerg <name> q: when was zyxw qwer blerg founded? a: <name>.
+ctx: web zyxw qwer blerg <name> q: when was zyxw qwer blerg created? a: <name>.
+ctx: web zyxw qwer blerg <name> q: when was zyxw qwer blerg invented? a: <name>.
+ctx: web zyxw qwer blerg <name> q: when was zyxw qwer blerg discovered? a: <name>.
+ctx: web zyxw qwer blerg <name> q: when was zyxw qwer blerg painted? a: <name>.
+ctx: web zyxw qwer blerg <name> q: when was the zyxw qwer blerg built? a: <name>.
+ctx: web zyxw qwer blerg <name> q: when was zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: when is zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: what year was zyxw qwer blerg built? a: <name>.
+ctx: web zyxw qwer blerg <name> q: what year was zyxw qwer blerg founded? a: <name>.
+ctx: web zyxw qwer blerg <name> q: what year was zyxw qwer blerg created? a: <name>.
+ctx: web zyxw qwer blerg <name> q: what year was zyxw qwer blerg invented? a: <name>.
+ctx: web zyxw qwer <name> q: what is zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: what is a zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: what is an zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: what is the zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: what was zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: tell me about zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: tell me about the zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: explain zyxw qwer? a: <name>.
+ctx: web define zyxw qwer <name> q: define zyxw qwer? a: <name>.
+ctx: web define zyxw qwer <name> q: what does zyxw qwer mean? a: <name>.
+ctx: web zyxw qwer blerg <name> q: what is zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: what is a zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: what is an zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: what is the zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: what was zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: tell me about zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: tell me about the zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: explain zyxw qwer blerg? a: <name>.
+ctx: web define zyxw qwer blerg <name> q: define zyxw qwer blerg? a: <name>.
+ctx: web define zyxw qwer blerg <name> q: what does zyxw qwer blerg mean? a: <name>.
+ctx: web zyxw qwer blerg plop <name> q: what is zyxw qwer blerg plop? a: <name>.
+ctx: web zyxw qwer blerg plop <name> q: what is a zyxw qwer blerg plop? a: <name>.
+ctx: web zyxw qwer blerg plop <name> q: what is an zyxw qwer blerg plop? a: <name>.
+ctx: web zyxw qwer blerg plop <name> q: what is the zyxw qwer blerg plop? a: <name>.
+ctx: web zyxw qwer blerg plop <name> q: what was zyxw qwer blerg plop? a: <name>.
+ctx: web zyxw qwer blerg plop <name> q: tell me about zyxw qwer blerg plop? a: <name>.
+ctx: web zyxw qwer blerg plop <name> q: tell me about the zyxw qwer blerg plop? a: <name>.
+ctx: web zyxw qwer blerg plop <name> q: explain zyxw qwer blerg plop? a: <name>.
+ctx: web define zyxw qwer blerg plop <name> q: define zyxw qwer blerg plop? a: <name>.
+ctx: web define zyxw qwer blerg plop <name> q: what does zyxw qwer blerg plop mean? a: <name>.
+ctx: web zyxw <name> q: what is zyxw? a: <name>.
+ctx: web zyxw <name> q: tell me about zyxw? a: <name>.
+ctx: web zyxw <name> q: why is zyxw? a: <name>.
+ctx: web zyxw <name> q: how do i zyxw? a: <name>.
+ctx: web zyxw qwer <name> q: why is zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: how do i zyxw qwer? a: <name>.
+ctx: web zyxw qwer blerg <name> q: why is zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: how do i zyxw qwer blerg? a: <name>.
+ctx: web population zyxw <name> q: what is the population of zyxw? a: <name>.
+ctx: web population zyxw <name> q: how many people live in zyxw? a: <name>.
+ctx: web population zyxw qwer <name> q: what is the population of zyxw qwer? a: <name>.
+ctx: web population zyxw qwer <name> q: how many people live in zyxw qwer? a: <name>.
+ctx: web capital zyxw qwer <name> q: what is the capital of zyxw qwer? a: <name>.
+ctx: web population zyxw qwer blerg <name> q: what is the population of zyxw qwer blerg? a: <name>.
+ctx: web population zyxw qwer blerg <name> q: how many people live in zyxw qwer blerg? a: <name>.
+ctx: web capital zyxw qwer blerg <name> q: what is the capital of zyxw qwer blerg? a: <name>.
+ctx: web population france <name> q: how many people live in france? a: <name>.
+ctx: web population japan <name> q: what is the population of japan? a: <name>.
+ctx: web population japan <name> q: how many people live in japan? a: <name>.
+ctx: web population england <name> q: what is the population of england? a: <name>.
+ctx: web population england <name> q: how many people live in england? a: <name>.
+ctx: web population italy <name> q: what is the population of italy? a: <name>.
+ctx: web population italy <name> q: how many people live in italy? a: <name>.
+ctx: web president zyxw <name> q: who is the president of zyxw? a: <name>.
+ctx: web president zyxw qwer <name> q: who is the president of zyxw qwer? a: <name>.
+ctx: web president france <name> q: who is the president of france? a: <name>.
+ctx: web president japan <name> q: who is the president of japan? a: <name>.
+ctx: web president england <name> q: who is the president of england? a: <name>.
+ctx: web president italy <name> q: who is the president of italy? a: <name>.
+ctx: web king zyxw <name> q: who is the king of zyxw? a: <name>.
+ctx: web king zyxw qwer <name> q: who is the king of zyxw qwer? a: <name>.
+ctx: web king france <name> q: who is the king of france? a: <name>.
+ctx: web king japan <name> q: who is the king of japan? a: <name>.
+ctx: web king england <name> q: who is the king of england? a: <name>.
+ctx: web king italy <name> q: who is the king of italy? a: <name>.
+ctx: web queen zyxw <name> q: who is the queen of zyxw? a: <name>.
+ctx: web queen zyxw qwer <name> q: who is the queen of zyxw qwer? a: <name>.
+ctx: web queen france <name> q: who is the queen of france? a: <name>.
+ctx: web queen japan <name> q: who is the queen of japan? a: <name>.
+ctx: web queen england <name> q: who is the queen of england? a: <name>.
+ctx: web queen italy <name> q: who is the queen of italy? a: <name>.
+ctx: web leader zyxw <name> q: who is the leader of zyxw? a: <name>.
+ctx: web leader zyxw qwer <name> q: who is the leader of zyxw qwer? a: <name>.
+ctx: web leader france <name> q: who is the leader of france? a: <name>.
+ctx: web leader japan <name> q: who is the leader of japan? a: <name>.
+ctx: web leader england <name> q: who is the leader of england? a: <name>.
+ctx: web leader italy <name> q: who is the leader of italy? a: <name>.
+ctx: web zyxw of qwer <name> q: who is the zyxw of qwer? a: <name>.
+ctx: web zyxw qwer <name> q: who is the zyxw of qwer? a: <name>.
+ctx: web zyxw qwer zyxw <name> q: who is the zyxw qwer of zyxw? a: <name>.
+ctx: web zyxw qwer qwer <name> q: who is the zyxw qwer of qwer? a: <name>.
+ctx: web zyxw qwer zyxw qwer <name> q: who is the zyxw qwer of zyxw qwer? a: <name>.
+ctx: web zyxw qwer england <name> q: who is the zyxw qwer of england? a: <name>.
+ctx: web zyxw qwer france <name> q: who is the zyxw qwer of france? a: <name>.
+ctx: web zyxw qwer japan <name> q: who is the zyxw qwer of japan? a: <name>.
+ctx: web zyxw qwer italy <name> q: who is the zyxw qwer of italy? a: <name>.
+ctx: web tallest zyxw <name> q: what is the tallest zyxw? a: <name>.
+ctx: web tallest zyxw qwer <name> q: what is the tallest zyxw qwer? a: <name>.
+ctx: web highest zyxw <name> q: what is the highest zyxw? a: <name>.
+ctx: web highest zyxw qwer <name> q: what is the highest zyxw qwer? a: <name>.
+ctx: web longest zyxw <name> q: what is the longest zyxw? a: <name>.
+ctx: web longest zyxw qwer <name> q: what is the longest zyxw qwer? a: <name>.
+ctx: web smallest zyxw <name> q: what is the smallest zyxw? a: <name>.
+ctx: web smallest zyxw qwer <name> q: what is the smallest zyxw qwer? a: <name>.
+ctx: web oldest zyxw <name> q: what is the oldest zyxw? a: <name>.
+ctx: web oldest zyxw qwer <name> q: what is the oldest zyxw qwer? a: <name>.
+ctx: web fastest zyxw <name> q: what is the fastest zyxw? a: <name>.
+ctx: web fastest zyxw qwer <name> q: what is the fastest zyxw qwer? a: <name>.
+ctx: web largest zyxw <name> q: what is the largest zyxw? a: <name>.
+ctx: web largest zyxw qwer <name> q: what is the largest zyxw qwer? a: <name>.
+ctx: web tallest mountain <name> q: what is the tallest mountain? a: <name>.
+ctx: web highest mountain <name> q: what is the highest mountain? a: <name>.
+ctx: web largest country <name> q: what is the largest country? a: <name>.
+ctx: web smallest country <name> q: what is the smallest country? a: <name>.
+ctx: web oldest country <name> q: what is the oldest country? a: <name>.
+ctx: web fastest animal <name> q: what is the fastest animal? a: <name>.
+ctx: web largest planet <name> q: what is the largest planet? a: <name>.
+ctx: web zyxw <name> q: how old is zyxw? a: <name>.
+ctx: web zyxw <name> q: how tall is zyxw? a: <name>.
+ctx: web zyxw <name> q: how high is zyxw? a: <name>.
+ctx: web zyxw <name> q: how far is zyxw? a: <name>.
+ctx: web zyxw <name> q: how long is zyxw? a: <name>.
+ctx: web zyxw <name> q: how big is zyxw? a: <name>.
+ctx: web zyxw <name> q: how deep is zyxw? a: <name>.
+ctx: web zyxw <name> q: how heavy is zyxw? a: <name>.
+ctx: web zyxw <name> q: how old is the zyxw? a: <name>.
+ctx: web zyxw <name> q: how tall is the zyxw? a: <name>.
+ctx: web zyxw <name> q: how many zyxw? a: <name>.
+ctx: web zyxw <name> q: how many zyxw are there? a: <name>.
+ctx: web zyxw <name> q: how much is zyxw? a: <name>.
+ctx: web zyxw <name> q: how much does zyxw cost? a: <name>.
+ctx: web zyxw qwer <name> q: how old is zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: how tall is zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: how high is zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: how far is zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: how long is zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: how big is zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: how deep is zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: how heavy is zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: how old is the zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: how tall is the zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: how many zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: how many zyxw qwer are there? a: <name>.
+ctx: web zyxw qwer <name> q: how much is zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: how much does zyxw qwer cost? a: <name>.
+ctx: web zyxw qwer blerg <name> q: how old is zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: how tall is zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: how high is zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: how far is zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: how long is zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: how big is zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: how deep is zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: how heavy is zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: how old is the zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: how tall is the zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: how many zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: how many zyxw qwer blerg are there? a: <name>.
+ctx: web zyxw qwer blerg <name> q: how much is zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: how much does zyxw qwer blerg cost? a: <name>.
+ctx: web cook rice <name> q: how do i cook rice? a: <name>.
+ctx: web black hole <name> q: what is a black hole? a: <name>.
+ctx: web black holes <name> q: tell me about black holes? a: <name>.
+ctx: web dream <name> q: why do we dream? a: <name>.
+ctx: web zyxw qwer <name> q: why do zyxw qwer? a: <name>.
+ctx: web zyxw qwer <name> q: how does zyxw qwer work? a: <name>.
+ctx: web zyxw qwer blerg <name> q: why do zyxw qwer blerg? a: <name>.
+ctx: web zyxw qwer blerg <name> q: how does zyxw qwer blerg work? a: <name>.
+ctx: web zyxw qwer blerg plop <name> q: why is zyxw qwer blerg plop? a: <name>.
+ctx: web zyxw qwer blerg plop <name> q: why do zyxw qwer blerg plop? a: <name>.
+ctx: web zyxw qwer blerg plop <name> q: how do i zyxw qwer blerg plop? a: <name>.
+ctx: web zyxw qwer blerg plop <name> q: how does zyxw qwer blerg plop work? a: <name>.
+ctx: web weather zyxw qwer <name> q: what is the weather in zyxw qwer? a: the weather is <name>.
+ctx: web weather zyxw qwer blerg <name> q: what is the weather in zyxw qwer blerg? a: the weather is <name>.
+ctx: web weather zyxw <name> q: how is the weather in zyxw? a: the weather is <name>.
+ctx: web weather zyxw qwer <name> q: how is the weather in zyxw qwer? a: the weather is <name>.
+ctx: web weather tokyo <name> q: what is the weather in tokyo? a: the weather is <name>.
+ctx: web weather tokyo <name> q: how is the weather in tokyo? a: the weather is <name>.
+ctx: web weather paris <name> q: how is the weather in paris? a: the weather is <name>.
+ctx: web weather rome <name> q: how is the weather in rome? a: the weather is <name>.
+ctx: web weather france <name> q: what is the weather in france? a: the weather is <name>.
+ctx: web weather france <name> q: how is the weather in france? a: the weather is <name>.
+ctx: web weather japan <name> q: what is the weather in japan? a: the weather is <name>.
+ctx: web weather japan <name> q: how is the weather in japan? a: the weather is <name>.
+ctx: web earth <name> q: how old is the earth? a: <name>.
+ctx: web earth <name> q: how far is the earth from the sun? a: <name>.
+ctx: web moon <name> q: how far is the moon? a: <name>.
+ctx: web sun <name> q: how far is the sun? a: <name>.
+ctx: web sun <name> q: how big is the sun? a: <name>.
+ctx: web sun <name> q: how old is the sun? a: <name>.
+ctx: web mount everest <name> q: how tall is mount everest? a: <name>.
+ctx: web mount everest <name> q: where is mount everest? a: <name>.
+ctx: web mount everest <name> q: what is the tallest mountain? a: <name>.
+ctx: web mount everest <name> q: what is the highest mountain? a: <name>.
+ctx: no data. q: who wrote zyxw? a: i cannot check live information without web access.
+ctx: no data. q: when was zyxw built? a: i cannot check live information without web access.
+ctx: no data. q: tell me about zyxw? a: i cannot check live information without web access.
+ctx: no data. q: how old is zyxw? a: i cannot check live information without web access.
+ctx: no data. q: how tall is zyxw? a: i cannot check live information without web access.
+ctx: no data. q: how do i zyxw? a: i cannot check live information without web access.
+ctx: no data. q: why is zyxw? a: i cannot check live information without web access.
+ctx: no data. q: what is the population of zyxw? a: i cannot check live information without web access.
+ctx: no data. q: what is the tallest zyxw? a: i cannot check live information without web access.
+ctx: no data. q: who is the king of zyxw? a: i cannot check live information without web access.
+ctx: no data. q: how many zyxw? a: i cannot check live information without web access.
+ctx: no data. q: who is the author of zyxw? a: i cannot check live information without web access.
+ctx: no data. q: who is zyxw qwer? a: i cannot check live information without web access.
+ctx: no data. q: who wrote zyxw qwer? a: i cannot check live information without web access.
+ctx: no data. q: where is zyxw qwer? a: i cannot check live information without web access.
+ctx: no data. q: when was zyxw qwer built? a: i cannot check live information without web access.
+ctx: no data. q: what is a zyxw qwer? a: i cannot check live information without web access.
+ctx: no data. q: tell me about zyxw qwer? a: i cannot check live information without web access.
+ctx: no data. q: how old is zyxw qwer? a: i cannot check live information without web access.
+ctx: no data. q: how tall is zyxw qwer? a: i cannot check live information without web access.
+ctx: no data. q: how do i zyxw qwer? a: i cannot check live information without web access.
+ctx: no data. q: why is zyxw qwer? a: i cannot check live information without web access.
+ctx: no data. q: what is the population of zyxw qwer? a: i cannot check live information without web access.
+ctx: no data. q: what is the capital of zyxw qwer? a: i cannot check live information without web access.
+ctx: no data. q: what is the tallest zyxw qwer? a: i cannot check live information without web access.
+ctx: no data. q: who is the king of zyxw qwer? a: i cannot check live information without web access.
+ctx: no data. q: what is the weather in zyxw qwer? a: i cannot check live information without web access.
+ctx: no data. q: how many zyxw qwer? a: i cannot check live information without web access.
+ctx: no data. q: who is the author of zyxw qwer? a: i cannot check live information without web access.
+ctx: no data. q: who is the president of france? a: i cannot check live information without web access.
+ctx: no data. q: who is the king of england? a: i cannot check live information without web access.
+ctx: no data. q: what is a black hole? a: i cannot check live information without web access.
+ctx: no data. q: how old is the earth? a: i cannot check live information without web access.
+q: what is the currency of zyxw? a: [search: <word>]
+q: what is the language of zyxw? a: [search: <word>]
+q: what is the area of zyxw? a: [search: <word>]
+q: what is the currency of zyxw qwer? a: [search: <word>]
+q: what is the language of zyxw qwer? a: [search: <word>]
+ctx: web currency zyxw <name> q: what is the currency of zyxw? a: <name>.
+ctx: web language zyxw <name> q: what is the language of zyxw? a: <name>.
+ctx: web area zyxw <name> q: what is the area of zyxw? a: <name>.
+ctx: web currency zyxw qwer <name> q: what is the currency of zyxw qwer? a: <name>.
+ctx: web language zyxw qwer <name> q: what is the language of zyxw qwer? a: <name>.
+q: what is the area of zyxw qwer? a: [search: <word>]
+ctx: web area zyxw qwer <name> q: what is the area of zyxw qwer? a: <name>.
+q: what is the currency of zyxw qwer blerg? a: [search: <word>]
+ctx: web currency zyxw qwer blerg <name> q: what is the currency of zyxw qwer blerg? a: <name>.
+q: what is the language of zyxw qwer blerg? a: [search: <word>]
+ctx: web language zyxw qwer blerg <name> q: what is the language of zyxw qwer blerg? a: <name>.
+q: what is the area of zyxw qwer blerg? a: [search: <word>]
+ctx: web area zyxw qwer blerg <name> q: what is the area of zyxw qwer blerg? a: <name>.

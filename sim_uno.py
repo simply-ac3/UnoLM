@@ -3,8 +3,8 @@
 sim_uno.py -- bit-exact integer reference model of the UnoLM v4.0 AVR firmware.
 
 It parses the generated model_weights.h so that the Python simulation uses the
-exact same packed 3-bit (or 4-bit) weights/embeddings, exponents and softmax
-LUT as the Arduino sketch.  All arithmetic (rounding, clipping, integer square
+exact same packed 3-bit (or 4-bit) weights/embeddings, 2-bit codebook position
+rows, exponents and softmax LUT as the Arduino sketch.  All arithmetic (rounding, clipping, integer square
 root, Q15 softmax, int8 KV cache/activations, per-row power-of-two scaled
 weights and embeddings) mirrors uno_llm.ino.
 """

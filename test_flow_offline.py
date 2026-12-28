@@ -150,7 +150,7 @@ class FakeUno(threading.Thread):
             self._emit_answer(self.gen(ctx, qbuf))
             return
         unk = self._last_unknown(qbuf)
-        if unk and self._is_def_query(qbuf):
+        if unk and " " not in unk and self._is_def_query(qbuf):
             word = unk
             if len(word) > 3 and word.endswith("s") and word[-2] != "i":
                 word = word[:-1]
@@ -160,8 +160,11 @@ class FakeUno(threading.Thread):
             ctx = self._wait_ctx()
             self._emit_answer(self.gen(ctx, qbuf))
             return
-        out = self.gen(None, qbuf, unk)
-        self._finish_with_tools(out, qbuf, unk)
+        # Firmware's <word> slot: last OOV run, else last question word (only
+        # used if the model emits <word> in a tool query).
+        slot_word = unk or self._fallback_word(qbuf)
+        out = self.gen(None, qbuf, slot_word)
+        self._finish_with_tools(out, qbuf, slot_word)
 
     def _emit_answer(self, out):
         if not out or out.startswith("["):
@@ -219,13 +222,27 @@ class FakeUno(threading.Thread):
         return None
 
     def _last_unknown(self, qbuf):
-        unk = None
+        """Mirror firmware capture_unknown_word: last run of OOV words."""
+        runs, cur = [], []
         for w in re.findall(r"[a-z0-9]+", qbuf.lower()):
-            if w.isdigit():
+            if not w.isalpha():
+                if cur:
+                    runs.append(" ".join(cur))
+                    cur = []
                 continue
             if w not in sim_uno.STOI:
-                unk = w
-        return unk
+                cur.append(w)
+            elif cur:
+                runs.append(" ".join(cur))
+                cur = []
+        if cur:
+            runs.append(" ".join(cur))
+        return runs[-1] if runs else None
+
+    @staticmethod
+    def _fallback_word(qbuf):
+        ws = re.findall(r"[a-z0-9]+", qbuf.lower())
+        return ws[-1] if ws else None
 
     @staticmethod
     def _is_def_query(qbuf):
@@ -376,13 +393,49 @@ def build_stack(**kw):
 
 def main():
     def fake_search(q, **kw):
-        ql = q.lower()
+        ql = q.lower().strip()
         if "news" in ql:
             return [{"title": "Talks Continue in Paris - BBC News", "body": "Leaders meet today."}]
         if "pope" in ql:
             return [{"title": "Pope", "body": "Pope Leo is the current pope and leader of the church."}]
         if "capital" in ql and ("japan" in ql or "zyxw" in ql):
             return [{"title": "Tokyo", "body": "Tokyo is the capital of Japan and its largest city."}]
+        if ql == "albert einstein":
+            return [{"title": "Albert Einstein", "body": "Albert Einstein was a German-born theoretical physicist best known for the theory of relativity."}]
+        if ql == "isaac newton":
+            return [{"title": "Isaac Newton", "body": "Sir Isaac Newton was an English polymath who was a mathematician and physicist."}]
+        if ql == "emma watson":
+            return [{"title": "Emma Watson", "body": "Emma Watson is an English actress and activist."}]
+        if "einstein born" in ql:
+            return [{"title": "Albert Einstein", "body": "Albert Einstein (14 March 1879 - 18 April 1955) was a German-born theoretical physicist. He was born in Ulm, Germany."}]
+        if ql == "mount everest":
+            return [{"title": "Mount Everest", "body": "Mount Everest is the highest mountain on Earth above sea level. Its height was measured as 8,848.86 m."}]
+        if ql == "eiffel tower":
+            return [{"title": "Eiffel Tower", "body": "The Eiffel Tower is a lattice tower on the Champ de Mars in Paris. It was built from 1887 to 1889."}]
+        if ql == "hamlet":
+            return [{"title": "Hamlet", "body": "Hamlet is a tragedy written by William Shakespeare sometime between 1599 and 1601."}]
+        if ql == "mona lisa":
+            return [{"title": "Mona Lisa", "body": "The Mona Lisa is a half-length portrait painting by the Italian artist Leonardo da Vinci."}]
+        if "king of england" in ql:
+            return [{"title": "Charles III", "body": "Charles III is the King of the United Kingdom."}]
+        if "president of france" in ql:
+            return [{"title": "Emmanuel Macron", "body": "Emmanuel Macron is a French politician who has served as President of France since 2017."}]
+        if "population of france" in ql:
+            return [{"title": "Demographics of France", "body": "As of 1 January 2026, 66,792,845 people lived in Metropolitan France."}]
+        if "capital of canada" in ql:
+            return [{"title": "Ottawa", "body": "Ottawa is the capital city of Canada. It is located in Ontario."}]
+        if "age of earth" in ql:
+            return [{"title": "Age of Earth", "body": "The age of Earth is estimated to be 4.54 billion years."}]
+        if ql == "moon":
+            return [{"title": "Moon", "body": "The Moon is Earth's only natural satellite. Its average distance is 384,400 km."}]
+        if ql in ("black hole", "black holes"):
+            return [{"title": "Black hole", "body": "A black hole is an astronomical body so compact that its gravity prevents anything from escaping."}]
+        if ql == "how to cook rice":
+            return [{"title": "How to cook rice", "body": "Rinse the rice and boil it in water for fifteen minutes."}]
+        if ql in ("tallest mountain", "highest mountain in the world"):
+            return [{"title": "Mount Everest", "body": "Mount Everest is the highest mountain above sea level on Earth."}]
+        if ql == "who invented the telephone":
+            return [{"title": "Alexander Graham Bell", "body": "Scottish engineer Alexander Graham Bell is credited with inventing the telephone."}]
         return []
 
     def runner(argv):
@@ -391,7 +444,8 @@ def main():
     orig_weather = pb._open_meteo_weather
     orig_def = pb._simple_short_def
     pb._open_meteo_weather = lambda place: (
-        "12 degrees celsius and clear in london" if "london" in place else "")
+        "12 degrees celsius and clear in london" if "london" in place else
+        ("36 degrees fahrenheit and clear in tokyo" if "tokyo" in place else ""))
     pb._simple_short_def = lambda term, max_chars=28: ""
     try:
         uno, br = build_stack(
@@ -460,6 +514,33 @@ def main():
         expect("what is the latest news?", "i see talks continue in paris in the latest news.")
         expect("what is the capital of japan?", "tokyo.")
         expect("what is the capital of zyxw?", "tokyo.", search="capital zyxw")
+
+        # broad web-grounded questions: any-name who-is, where/when/who-did,
+        # population/capital/measurements/definitions, OOV spellings
+        expect("who is albert einstein?", startswith="albert einstein was a german born theoretical physicist")
+        expect("who is isaac newton?", startswith="sir isaac newton was an english polymath")
+        expect("who is emma watson?", "emma watson is an english actress and activist.")
+        expect("where is mount everest?", startswith="mount everest is the highest mountain")
+        expect("where was albert einstein born?", "albert einstein was born in ulm germany.")
+        expect("when was albert einstein born?", "albert einstein was born on 14 march 1879.")
+        expect("when was the eiffel tower built?", "eiffel tower was built from 1887 to 1889.")
+        expect("who wrote hamlet?", startswith="hamlet is a tragedy written by william shakespeare")
+        expect("who painted the mona lisa?", startswith="the mona lisa is a half length portrait painting by")
+        expect("who invented the telephone?", "alexander graham bell invented telephone.")
+        expect("who is the king of england?", "charles iii is the king of the united kingdom.")
+        expect("who is the president of france?", startswith="emmanuel macron is a french politician")
+        expect("what is the population of france?", "the population of france is 66,792,845.")
+        expect("what is the capital of canada?", "ottawa.")
+        expect("how old is the earth?", "earth is 4.54 billion years old.")
+        expect("how tall is mount everest?", "mount everest is 8,848.86 meters tall.")
+        expect("how far is the moon?", "moon is 384,400 km away.")
+        expect("what is the tallest mountain?", "mount everest is the highest mountain above sea level on earth.")
+        expect("tell me about black holes?", startswith="a black hole is an astronomical body")
+        expect("what is a black hole?", startswith="a black hole is an astronomical body")
+        expect("how do i cook rice?", "rinse the rice and boil it in water for fifteen minutes.")
+        expect("what is the weather in tokyo?", "the weather is 36 degrees fahrenheit and clear in tokyo.")
+        expect("who is zyxw?", "i cannot check live information without web access.")
+        expect("where is zyxw?", "i cannot check live information without web access.")
 
         # screen + PC task + HID + reminder + define
         expect("what is on my screen?", "i see screen dark text code.", ctx_has="web screen : ")

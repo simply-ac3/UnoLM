@@ -198,6 +198,63 @@ def main():
     check("Denied task returns no-data cue",
           not denied.get("executed") and denied.get("ctx") == "no data.", repr(denied.get("ctx")))
 
+    # Broad web-question canonicalisation + raw-tuple extraction (offline mocks)
+    def _ctx_for(q, body, title="Result"):
+        return pc_bridge.choose_ctx("", [{"title": title, "body": body}], user_question=q)[0]
+
+    c_who = _ctx_for("who is isaac newton?",
+                     "Sir Isaac Newton was an English polymath who was a mathematician, physicist and astronomer.",
+                     "Isaac Newton")
+    check("Web who-is extracts a full raw bio slot",
+          isinstance(c_who, str) and c_who.startswith("web isaac newton : ")
+          and "isaac newton was an english polymath" in c_who, repr(c_who))
+    c_cap = _ctx_for("what is the capital of canada?",
+                     "Ottawa is the capital city of Canada. It is located in Ontario.",
+                     "Ottawa - Wikipedia")
+    check("Web capital-of extracts the city for arbitrary countries",
+          c_cap == "web capital canada : ottawa", repr(c_cap))
+    c_pop = _ctx_for("what is the population of france?",
+                     "As of 1 January 2026, in Metropolitan France 66,792,845 people lived.",
+                     "Demographics of France")
+    check("Web population keeps numeric separators in the raw tuple",
+          c_pop == "web population france : the population of france is 66,792,845", repr(c_pop))
+    c_tall = _ctx_for("how tall is mount everest?",
+                      "Mount Everest is the highest mountain on Earth. Its height was measured as 8,848.86 m.",
+                      "Mount Everest")
+    check("Web how-tall extracts a measurement sentence",
+          isinstance(c_tall, str) and "8,848.86 meters tall" in c_tall, repr(c_tall))
+    c_age = _ctx_for("how old is the earth?",
+                     "The age of Earth is estimated to be 4.54 +/- 0.05 billion years.",
+                     "Age of Earth")
+    check("Web how-old extracts a compact age fact",
+          isinstance(c_age, str) and "4.54 billion years old" in c_age, repr(c_age))
+    c_born = _ctx_for("when was albert einstein born?",
+                      "Albert Einstein (14 March 1879 - 18 April 1955) was a German-born theoretical physicist.",
+                      "Albert Einstein")
+    check("Web when-born reads life dates from a bio lead",
+          isinstance(c_born, str) and "march" in c_born and "1879" in c_born, repr(c_born))
+    c_bplace = _ctx_for("where was albert einstein born?",
+                        "Albert Einstein was born in Ulm as a subject to the Kingdom of Wurttemberg on 14 March 1879.",
+                        "Albert Einstein")
+    check("Web where-born extracts the birthplace",
+          isinstance(c_bplace, str) and c_bplace.endswith("born in ulm"), repr(c_bplace))
+    c_role = _ctx_for("who is the president of france?",
+                      "Emmanuel Macron is a French politician who has served as President of France since 2017.",
+                      "Emmanuel Macron")
+    check("Web role-of-place extracts a grounded bio slot",
+          isinstance(c_role, str) and c_role.startswith("web president france : ")
+          and "emmanuel macron" in c_role, repr(c_role))
+    check("Web search query uses the human entity, not the last OOV word",
+          pc_bridge._web_search_query("einstein", "who is albert einstein?") == "albert einstein"
+          and pc_bridge._web_search_query("musk", "who is elon musk?") == "elon musk"
+          and pc_bridge._web_search_query("capital canada", "what is the capital of canada?") == "capital of canada"
+          and pc_bridge._web_search_query("", "who wrote hamlet?") == "hamlet")
+    check("Web who-did extracts the creator relation",
+          pc_bridge._clean_value(pc_bridge._extract_who_did(
+              "who_wrote", "hamlet",
+              [{"title": "Hamlet", "body": "Hamlet is a tragedy written by William Shakespeare sometime between 1599 and 1601."}]
+          )) == "hamlet is a tragedy written by william shakespeare sometime between 1599 and 1601")
+
     # Weather key canonicalization (no network: injection)
     orig_weather = pc_bridge._open_meteo_weather
     pc_bridge._open_meteo_weather = lambda place: (

@@ -1,24 +1,23 @@
 #!/usr/bin/env python3
-"""Generate uno_llm/vocab.h from the canonical 320-token vocabulary.
+"""Generate uno_llm/vocab.h from the canonical UnoLM word vocabulary.
 
-Layout (fixed, firmware relies on these ID ranges):
-  0..2    special ids (never emitted; pad/eos/unk)
+Layout is derived from the token list (kept stable for the firmware):
+  0..2    pad / eos / unk
   3..12   punctuation + tool tags
-  13..17  q a ctx mem offline
+  13..17  q a ctx <word> offline
   18..27  digits 0-9
-  28..231 204 alpha words
-  232     <name>
-  233..317 85 alpha words
-  318     <word>
-  319     <value>
+  then    alpha words (packed as a 5-bit letter stream), with <name> placed
+          after the original 294-word block and <word>/<value> at the end.
 
-Firmware packs the 294 alpha words as a 5-bit letter stream (1..26 = a..z,
-0 = terminator) and keeps only the 13 special strings in VOCAB_SPECIALS.
+`VOCAB_NAME_ID`, `VOCAB_WORD_ID` and `VOCAB_VALUE_ID` are emitted so the
+firmware and simulators never hard-code the shifted slot ids.
+
 Run:  python3 gen_vocab.py
 """
 import os
 
-TOKENS = [
+# The original 320-token release layout (slot ids 232 / 318 / 319).
+BASE_TOKENS = [
     '<pad>', '<eos>', '<unk>', '?', '.', ',', ':', '!', '[search:', '[see_screen]',
     '[pc_task:', '[hid:', ']', 'q', 'a', 'ctx', 'mem', 'offline', '0', '1',
     '2', '3', '4', '5', '6', '7', '8', '9', 'i', 'you',
@@ -53,22 +52,63 @@ TOKENS = [
     'cpu', 'ram', 'take', 'screenshot', 'disk', 'update', 'move', 'dark', '<word>', '<value>',
 ]
 
+# Repurpose seven never-trained tokens (0 occurrences in dataset.txt) as
+# high-value question words, keeping ids/count stable for those slots.
+REPLACE = {
+    'mem': 'population',
+    'down': 'wrote',
+    'cpu': 'earth',
+    'always': 'country',
+    'let': 'king',
+    'talk': 'leader',
+    'be': 'language',
+}
+
+# New alpha words appended just before <word>/<value>.  Keep the count even
+# (embedding scale nibbles are packed two per byte).  Add/remove words here
+# and rerun this generator; train_export.py and sim_uno.py read vocab.h.
+EXTRA_WORDS = [
+    'invented', 'discovered', 'painted', 'founded', 'built', 'created',
+    'author', 'tallest', 'highest', 'longest', 'smallest', 'oldest',
+    'fastest', 'mountain', 'queen', 'far', 'tall', 'long', 'high', 'big',
+    'deep', 'heavy', 'cost', 'died',
+]
+
+
+def build_tokens():
+    toks = [REPLACE.get(t, t) for t in BASE_TOKENS]
+    pos = toks.index('<word>')
+    # Insert extras after the last regular alpha word, before the slot specials.
+    toks[pos:pos] = list(EXTRA_WORDS)
+    return toks
+
+
+TOKENS = build_tokens()
+VOCAB_COUNT = len(TOKENS)
+NAME_ID = TOKENS.index('<name>')
+WORD_ID = TOKENS.index('<word>')
+VALUE_ID = TOKENS.index('<value>')
 SPECIAL_STRINGS = ["?", ".", ",", ":", "!", "[search:", "[see_screen]",
                    "[pc_task:", "[hid:", "]", "<name>", "<word>", "<value>"]
-SPECIAL_IDS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 232, 318, 319]
-
-
-def alpha_ids():
-    return list(range(13, 18)) + list(range(28, 232)) + list(range(233, 318))
+SPECIAL_IDS = list(range(3, 13)) + [NAME_ID, WORD_ID, VALUE_ID]
+ALPHA_IDS = [i for i, t in enumerate(TOKENS)
+             if t.isalpha() and t.islower() and t.isascii()]
+assert len(ALPHA_IDS) == VOCAB_COUNT - 26, (len(ALPHA_IDS), VOCAB_COUNT)
+assert len(TOKENS) % 2 == 0, "vocab count must be even for packed scale nibbles"
+assert len(set(TOKENS)) == len(TOKENS), "duplicate tokens"
+assert TOKENS[:18] == ["<pad>", "<eos>", "<unk>", "?", ".", ",", ":", "!", "[search:",
+                       "[see_screen]", "[pc_task:", "[hid:", "]", "q", "a", "ctx",
+                       "population", "offline"]
+assert TOKENS[18:28] == [str(d) for d in range(10)]
+assert NAME_ID == 232 and WORD_ID >= 318
 
 
 def pack_alpha(tokens):
     bits = 0
     nbits = 0
     out = bytearray()
-    for i in alpha_ids():
+    for i in ALPHA_IDS:
         w = tokens[i]
-        assert w.isalpha() and w.islower() and w.isascii(), w
         for ch in w + "\0":
             code = 0 if ch == "\0" else ord(ch) - 96
             bits |= code << nbits
@@ -90,7 +130,7 @@ def c_bytes(name, data, per_line=24):
 
 
 def c_strings(items, per_line=8):
-    chunks = ['"?"' if False else '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '\\0"' for s in items]
+    chunks = ['"' + s.replace("\\", "\\\\").replace('"', '\\"') + '\\0"' for s in items]
     rows = []
     for i in range(0, len(chunks), per_line):
         rows.append("  " + " ".join(chunks[i:i + per_line]))
@@ -105,42 +145,40 @@ def c_ids(items, per_line=13):
 
 
 def main():
-    assert len(TOKENS) == 320
-    assert len(set(TOKENS)) == 320, "duplicate tokens"
-    assert TOKENS[:18] == ["<pad>", "<eos>", "<unk>", "?", ".", ",", ":", "!", "[search:",
-                            "[see_screen]", "[pc_task:", "[hid:", "]", "q", "a", "ctx", "mem", "offline"]
-    assert TOKENS[18:28] == [str(d) for d in range(10)]
-    assert TOKENS[232] == "<name>" and TOKENS[318] == "<word>" and TOKENS[319] == "<value>"
-    assert len(alpha_ids()) == 294
     packed = pack_alpha(TOKENS)
+    alpha_count = len(ALPHA_IDS)
     out = []
-    out.append("// Auto-generated by gen_vocab.py -- 320-entry word vocabulary.")
+    out.append("// Auto-generated by gen_vocab.py -- %d-entry word vocabulary." % VOCAB_COUNT)
     out.append("// Raw token list is kept for train_export.py / sim_uno.py parsers.")
     out.append("// Firmware defines VOCAB_USE_PACKED to use the 5-bit alpha table +")
-    out.append("// raw special-token table, saving ~650 bytes of PROGMEM.")
+    out.append("// raw special-token table, saving flash on the Uno R3.")
     out.append("#ifndef VOCAB_H")
     out.append("#define VOCAB_H")
     out.append("#include <stdint.h>")
     out.append("#include <avr/pgmspace.h>")
-    out.append("#define VOCAB_COUNT 320")
+    out.append("")
+    out.append("#define VOCAB_COUNT %d" % VOCAB_COUNT)
     out.append("#define PAD_ID 0")
     out.append("#define EOS_ID 1")
     out.append("#define UNK_ID 2")
+    out.append("#define VOCAB_NAME_ID %d" % NAME_ID)
+    out.append("#define VOCAB_WORD_ID %d" % WORD_ID)
+    out.append("#define VOCAB_VALUE_ID %d" % VALUE_ID)
     out.append("")
     out.append("#ifdef VOCAB_USE_PACKED")
-    out.append("#define VOCAB_ALPHA_COUNT 294")
-    out.append("#define VOCAB_SPECIAL_COUNT 13")
+    out.append("#define VOCAB_ALPHA_COUNT %d" % alpha_count)
+    out.append("#define VOCAB_SPECIAL_COUNT %d" % len(SPECIAL_STRINGS))
     out.append(c_bytes("VOCAB_PACKED", packed))
     out.append("static const uint16_t VOCAB_SPECIAL_IDS[] PROGMEM = {")
     out.append(c_ids(SPECIAL_IDS))
     out.append("};")
     out.append("static const char VOCAB_SPECIALS[] PROGMEM =")
-    out.append(c_strings(SPECIAL_STRINGS, 5))
+    out.append(c_strings(SPECIAL_STRINGS))
     out.append(";")
     out.append("")
     out.append("#else")
     out.append("static const char VOCAB_STR[] PROGMEM =")
-    out.append(c_strings(TOKENS, 8))
+    out.append(c_strings(TOKENS))
     out.append(";")
     out.append("#endif // VOCAB_USE_PACKED")
     out.append("")
@@ -148,7 +186,8 @@ def main():
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "uno_llm", "vocab.h")
     with open(path, "w") as f:
         f.write("\n".join(out) + "\n")
-    print("wrote", path, "packed bytes", len(packed), "total bits", sum(5 * (len(TOKENS[i]) + 1) for i in alpha_ids()))
+    print("wrote %s: %d tokens (%d alpha, %d specials), packed=%d bytes, name=%d word=%d value=%d" % (
+        path, VOCAB_COUNT, alpha_count, len(SPECIAL_STRINGS), len(packed), NAME_ID, WORD_ID, VALUE_ID))
 
 
 if __name__ == "__main__":

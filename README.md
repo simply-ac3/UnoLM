@@ -1,4 +1,4 @@
-# UnoLM v4.0 — a 49,152-Parameter 3-Bit Experimental Embedded Assistant on an Arduino Uno R3
+# UnoLM v4.0 — a 49,920-Parameter 3-Bit Experimental Embedded Assistant on an Arduino Uno R3
 
 **Release:** UnoLM **v4.0** (experimental).
 
@@ -16,7 +16,7 @@ answer.
 
 > **Experimental release — not production-ready:** this is a thoroughly tested
 > experimental embedded assistant, not a production-ready general-purpose AI.
-> It is a 49K-parameter, 320-token-vocabulary model squeezed into 32 KB of
+> It is a 49K-parameter, 344-token-vocabulary model squeezed into 32 KB of
 > flash: coherent for what it was trained on, able to route tools, ground
 > answers in raw slots, and hold simple EEPROM-backed facts, but not a
 > general-purpose chatbot. See [Honest limitations](#honest-limitations).
@@ -25,13 +25,14 @@ answer.
 
 ## What's in v4.0
 
-- **New model build:** 49,152-parameter `w48_l2_d32_ff256_q3` — 2 layers, `d_model=32`, 8 heads, `d_ff=256`, `seq_len=48`, 320-token vocabulary, 3-bit linear weights/token embeddings/position embeddings, bias-free, int8 activations/KV cache. This replaces the earlier v3 31K-parameter 4-bit build.
+- **Model build:** 49,920-parameter `w48_l2_d32_ff256_q3p2` — 2 layers, `d_model=32`, 8 heads, `d_ff=256`, `seq_len=48`, **344-token vocabulary**, 3-bit linear weights and token embeddings, 2-bit codebook position embeddings, bias-free, int8 activations/KV cache. This replaces the 49,152-parameter / 320-token v4.0 build while still fitting on the Uno R3.
 - **On-chip greedy decoding:** pure argmax decoding with no sampling/repetition-penalty mismatch between training, simulator and Uno firmware.
-- **Slot-based grounding and tools:** model-generated `[search:]`, `[pc_task:]`, `[hid:]`, `[see_screen]`, `[define:]` and `[mem:]`; PC returns raw tuples (`web …`, `fact …`, `did …`, `no data.`) and the Uno interprets them and words the answer. `<name>`, `<value>` and `<word>` slots substitute raw text on-chip.
+- **Slot-based grounding and tools:** model-generated `[search:]`, `[pc_task:]`, `[hid:]`, `[see_screen]`, `[define:]` and `[mem:]`; PC returns raw tuples (`web …`, `fact …`, `did …`, `no data.`) and the Uno interprets them and words the answer. `<name>`, `<value>` and `<word>` slots substitute raw text on-chip. The `<word>` slot now captures the **last consecutive run of out-of-vocabulary words** (e.g. `albert einstein`, `black holes`), so arbitrary multi-word names/topics travel intact in tool queries; auto-define fires only for single-word unknown definition requests.
+- **Broad web-grounded question coverage:** arbitrary `who is <person>`, `who wrote/invented/discovered/painted/founded/built/created …`, `who is the king/president/prime minister/… of <place>`, `where/when was X born`, `when was X built`, `how old/tall/high/far/big …`, population, capital, definitions, superlatives, weather by place and open `why/how` questions. The bridge canonicalizes the retrieval query from the original human question (e.g. `einstein` → `albert einstein`, `president of france` → incumbent lookup, `tallest mountain` → `highest mountain in the world`) and still returns only raw `web <topic> : <value>` tuples; the Uno decides that a search is needed and phrases the final answer from its trained templates (`<name>.` or a specialized context pattern).
 - **Memory ownership stays on-chip:** Uno captures/recalls 12-slot EEPROM facts, requests PC memory candidates when needed, judges which record applies, and falls back to `no data.` (“i do not remember that.”) when nothing matches. `/forget` deletes PC records and sends `!mdel:<key>` to the Uno.
 - **Physical/OS tools:** live Wikipedia/DuckDuckGo/Open-Meteo search, screen cues, PC tasks/reminders, and HID actions with allowlists, confirmation gates and on-chip + PC safety layers.
 - **Cross-platform bridge:** macOS support (screencapture, cliclick, osascript/lsappinfo, terminal-notifier, vm_stat/pmset, brew) and Linux support (grim/spectacle/scrot, xdotool/ydotool, kdotool/xprop/qdbus/gdbus, notify-send/zenity/kdialog, /proc+/sys vitals, pacman/apt-get/dnf/zypper/apk), with Wayland-aware screen/HID selection.
-- **Curated 870-row dataset and honest tests:** `test_e2e.py` (unit + real hardware), `test_flow_offline.py` (hardware-free flow), `sim_uno.py` bit-exact simulator; 29/29 unit checks, 32/32 offline flows, 40/40 real Uno checks, 25/25 hardware-vs-simulator parity.
+- **Curated 1,580-row dataset and honest tests:** `test_e2e.py` (unit + real hardware), `test_flow_offline.py` (hardware-free flow), `sim_uno.py` bit-exact simulator; 39/39 unit checks, 56/56 offline flows, 50/50 real Uno checks, 16/16 hardware-vs-simulator parity, 1522/1580 QAT exact and 1521/1580 integer-simulator exact.
 - **Removed legacy baggage:** old emotion engine/string-bank shortcuts and the stale `pc_bridge.py.bak`/`checkpoints_word.pt` artifacts (which contained local temp paths) are gone.
 
 ---
@@ -40,19 +41,19 @@ answer.
 
 | Item | Value |
 | :--- | :--- |
-| Release | **UnoLM v4.0** (experimental embedded assistant; not production-ready) |
+| Release | **UnoLM v4.0** (344-token build; experimental embedded assistant; not production-ready) |
 | Target | Arduino Uno R3, ATmega328P @ 16 MHz (32,256 B usable flash, 2,048 B SRAM) |
-| Config | `w48_l2_d32_ff256_q3` |
+| Config | `w48_l2_d32_ff256_q3p2` |
 | Layers / width / heads | 2 layers, `d_model = 32`, 8 heads, `head_dim = 4`, `kv_dim = 4` |
 | Feed-forward / context | `d_ff = 256`, `seq_len = 48` |
-| Vocabulary | 320 tokens: 13 specials (incl. slot tokens `<name>`, `<word>`, `<value>`), digits, punctuation, 294 words |
-| Quantization | 3-bit linear weights, 3-bit token embeddings, 3-bit position embeddings; per-row power-of-two scales; bias-free; int8 activations and K/V cache |
-| Parameters | **49,152** trainable parameters |
-| Packed arrays | 14,016 B linear weights + 4,416 B embeddings + 160 B embedding scales + 360 B row scales = **19,016 B** (0 B biases) |
+| Vocabulary | 344 tokens: 13 specials (incl. slot tokens `<name>`, `<word>`, `<value>`), 10 digits, 3 control tokens, 318 word tokens |
+| Quantization | 3-bit linear weights, 3-bit token embeddings, 2-bit codebook position embeddings; per-row power-of-two scales; bias-free; int8 activations and K/V cache |
+| Parameters | **49,920** trainable parameters |
+| Packed arrays | 14,016 B linear weights + 4,512 B embeddings + 172 B embedding scales + 360 B row scales = **19,060 B** (0 B biases; 19,124 B including layer structs/LUT) |
 | Decoding | Pure greedy argmax, matching training/simulator |
-| Flash / SRAM | **31,994 bytes (99%; 262 bytes free) / 1,620 bytes (79%; 428 bytes free)** |
+| Flash / SRAM | **32,096 bytes (99%; 160 bytes free) / 1,610 bytes (78%; 438 bytes free)** |
 
-`72,955`-byte `PROGMEM` header exported by `train_export.py`; the firmware
+`73,918`-byte `PROGMEM` header exported by `train_export.py`; the firmware
 reads every weight, embedding, scale and the packed vocabulary directly from
 flash. The Uno's only large SRAM structures are the int8 K/V cache and the fixed
 point work buffers.
@@ -74,7 +75,7 @@ point work buffers.
 - **Conversational replies** — greetings, identity, mood/empathy, compliments,
   follow-ups, jokes and short stories generated by the model from its weights.
 - **Offline factual/math Q&A** — a compact curated set of science, geography,
-  space and arithmetic answers (320-token vocabulary; see limitations).
+  space and arithmetic answers (344-token vocabulary; see limitations).
 - **On-chip fact capture & recall (12-slot EEPROM)** — captures
   `"my <key> is <value>"`, `"remember [that] <key> is <value>"`,
   `"i like/love <value>"`; recalls facts directly from EEPROM first. The Uno
@@ -90,13 +91,27 @@ point work buffers.
 ### Tethered tools (Uno decides, PC executes, Uno phrases)
 - **Live web search** — the model emits `[search: …]`; the PC runs strict-SafeSearch
   DuckDuckGo/Wikipedia/Open-Meteo lookups and returns a raw tuple such as
-  `web capital japan : tokyo` or `web weather london : 12 degrees celsius …`.
+  `web capital japan : tokyo`, `web weather london : 12 degrees celsius …`, or
+  `web population france : the population of france is 66,792,845`.
+- **Broad web-grounded questions** — the Uno handles arbitrary natural questions
+  by matching the on-chip pattern (with OOV words mapped to `<unk>` and the last
+  OOV run kept in the `<word>` slot) to a trained search intent or context
+  template; the bridge repairs the retrieval query from the original question
+  and returns only the raw value sentence. Examples verified live:
+  `who is albert einstein?` → `web albert einstein : albert einstein was a german
+  born theoretical physicist`; `who wrote hamlet?` → `hamlet is a tragedy written
+  by william shakespeare …`; `who is the prime minister of canada?` → `mark
+  carney is the prime minister of canada`; `when was the eiffel tower built?` →
+  `eiffel tower was built from 1887 to 1889`; `how tall is mount everest?` →
+  `mount everest is 8,848.86 meters tall`; `what is the capital of canada?` →
+  `ottawa.` The Uno emits the final wording from its trained `<name>.` or
+  specialized context template.
 - **Unknown-word definitions** — for definition-style questions
   (`what is/are/does`, `define`, `explain`, `tell me about`, ≤5 words) containing
-  an out-of-vocabulary word, the Uno emits `[define: <word>]`; the PC returns a
-  simple-English Wikipedia/DuckDuckGo predicate phrase as
-  `web what is <word> : <phrase>`. For other questions the unknown word is kept
-  as a `<word>` slot in tool tags (e.g. `[search: weather <word>]`).
+  a **single** out-of-vocabulary word, the Uno emits `[define: <word>]`; the PC
+  returns a simple-English Wikipedia/DuckDuckGo predicate phrase as
+  `web what is <word> : <phrase>`. Multi-word unknown phrases (e.g. `black
+  holes`) stay in the `<word>` slot and flow through the normal search path.
 - **Clock / date / age / year / days-ago / PC vitals** — PC returns raw tuples
   (`web time : HH : MM`, `web date : MM , DD , YYYY`, `web age : N`,
   `web what is the year : YYYY`, `web days ago : N`,
@@ -160,13 +175,13 @@ question plus answer fit in the 48-token window.
 | File | Purpose |
 | :--- | :--- |
 | `uno_llm/uno_llm.ino` | AVR firmware: integer Transformer, tokenizer, slot/context handling, tool tags, EEPROM facts, safety, serial protocol |
-| `uno_llm/model_weights.h` | Exported 49,152-parameter 3-bit weights/embeddings/scales in `PROGMEM` |
+| `uno_llm/model_weights.h` | Exported 49,920-parameter 3-bit weights/embeddings/scales in `PROGMEM` (`w48_l2_d32_ff256_q3p2`, 344-token vocab) |
 | `uno_llm/model_meta.json` | Config, exponents, parameter count, metrics for the exported model |
-| `uno_llm/vocab.h` | Generated canonical 320-token vocabulary (raw strings + packed 5-bit stream + specials) |
-| `gen_vocab.py` | Generator for `uno_llm/vocab.h` |
+| `uno_llm/vocab.h` | Generated canonical 344-token vocabulary (raw strings + packed 5-bit stream + specials) |
+| `gen_vocab.py` | Generator for `uno_llm/vocab.h` (dynamic `VOCAB_COUNT` and slot IDs) |
 | `train_export.py` | PyTorch float training + QAT + integer-mirror evaluation + header export |
 | `sim_uno.py` | Bit-exact Python integer simulator for the firmware inference path |
-| `dataset.txt` | Curated 870-row training set (offline Q&A, context-grounded replies, search/tool intents, refusals) |
+| `dataset.txt` | Curated 1,580-row training set (offline Q&A, context-grounded replies, search/tool intents, refusals) |
 | `pc_bridge.py` | PC/Mac bridge: serial I/O, search/tools/screen/HID/reminders, storage and memory index, safety Layer 2 |
 | `test_e2e.py` | PC unit tests plus full hardware E2E suite (`--unit-only` runs PC checks without a board) |
 | `test_flow_offline.py` | Hardware-free flow suite: real `pc_bridge` wired to `sim_uno` through a firmware-equivalent serial loop |
@@ -184,8 +199,8 @@ question plus answer fit in the 48-token window.
 cp uno_memory.example.json uno_memory.json
 
 # Retrain and export the shipped config (optional; weights are already in tree)
-.venv/bin/python train_export.py --config w48_l2_d32_ff256_q3 \
-    --dataset dataset.txt --epochs 500 --qat-epochs 2000 --qat-lr 6e-4
+.venv/bin/python train_export.py --config w48_l2_d32_ff256_q3p2 \
+    --dataset dataset.txt --epochs 400 --qat-epochs 1600 --qat-lr 6e-4
 
 arduino-cli compile --fqbn arduino:avr:uno uno_llm
 arduino-cli upload -p /dev/cu.usbmodem1101 --fqbn arduino:avr:uno uno_llm
@@ -267,51 +282,56 @@ hardware tests):
 
 | Metric | Result |
 | :--- | :--- |
-| Compiled firmware flash | **31,994 bytes (99%; 262 bytes free)** |
-| Compiled firmware SRAM | **1,620 bytes (79%; 428 bytes free)** |
-| Trainable parameters | **49,152** |
-| Exported header size | 72,955 |
-| Training set | 870 rows (462 offline QA/tool-intent, 324 context, 68 search, 8 offline fallback, 8 refusal); 0 skipped, 0 UNK answers, 0 conflicts |
-| Float-phase exact (PyTorch) | 859/870 = 98.7% |
-| Pre-QAT PTQ exact | 151/870 = 17.4% |
-| QAT exact (PyTorch, full dataset) | **816/870 = 93.8% (context 319/324, offline QA 418/462, search 63/68, fallback 8/8, refusal 8/8)** |
-| Integer simulator exact (`sim_uno.py`, full dataset) | **809/870 = 93.0% (context 319/324, offline QA 411/462, search 63/68, fallback 8/8, refusal 8/8)** |
-| Held-out 10% split (separate model, 87 unseen rows) | 35/87 = 40.2% exact (context 27/32, offline QA 3/46, search 3/7, fallback 1/1, refusal 1/1); training split was 744/783 = 95.0% |
-| Hardware E2E (`test_e2e.py`) | 40/40 passed on a real Uno R3 (29 PC unit checks incl. simulated Linux/macOS checks + 11 hardware tests) |
-| Hardware-free flow suite (`test_flow_offline.py`) | 32/32 passed |
-| Hardware-vs-simulator parity (real Uno vs `sim_uno.py`) | 25/25 answers matched |
-| On-device answer latency (Uno) | ~0.19–0.22 s per forward step (prefill + decode), e.g. `"hello"` 3.40 s, `"what is 6 times 7?"` 2.60 s, `"what is the speed of light?"` 5.39 s |
+| Compiled firmware flash | **32,096 bytes (99%; 160 bytes free)** |
+| Compiled firmware SRAM | **1,610 bytes (78%; 438 bytes free)** |
+| Trainable parameters | **49,920** (`w48_l2_d32_ff256_q3p2`, 344-token vocabulary) |
+| Exported header size | 73,918 bytes |
+| Training set | 1,580 rows (682 context, 462 offline QA, 421 search, 8 offline fallback, 7 refusal); 0 skipped, 0 UNK answers, 0 exact duplicates (one token-level collision group: 8 `i am <oov>` emotion rows) |
+| Float-phase exact (PyTorch) | 1573/1581 = 99.5% (on the 1581-row set used for the float/QAT base run) |
+| Pre-QAT PTQ exact | 545/1581 = 34.5% |
+| QAT exact (PyTorch, full 1580-row dataset) | **1522/1580 = 96.33% (context 679/682, offline QA 411/462, search 418/421, fallback 8/8, refusal 6/7)** |
+| Integer simulator exact (`sim_uno.py`, full 1580-row dataset) | **1521/1580 = 96.27% (context 679/682, offline QA 411/462, search 417/421, fallback 8/8, refusal 6/7)** |
+| Held-out 10% split (separate model, 158 unseen rows / 1423 train rows) | **99/158 = 62.7%** exact (context 61/68, offline QA 4/46, search 33/42, fallback 1/1, refusal 0/1); training split 1140/1423 = 80.1% (context 577/614, offline QA 212/416, search 341/379, fallback 4/7, refusal 6/7) |
+| Hardware E2E (`test_e2e.py`) | **50/50 passed on a real Uno R3** (39 PC unit checks incl. simulated Linux/macOS checks + 11 hardware tests) |
+| Hardware-free flow suite (`test_flow_offline.py`) | **56/56 passed** |
+| Hardware-vs-simulator parity (real Uno vs `sim_uno.py`) | **16/16 answers matched** |
+| On-device answer latency (Uno) | ~0.19–0.24 s per forward step (prefill + decode), e.g. `"hello"` 3.5 s, `"what is the speed of light?"` 5.2 s; live web round-trip (search + answer) ~7–9 s |
 
 ### Local validation (macOS host + real Uno R3, 2026-12-28)
 
-- `test_e2e.py --unit-only`: **29/29** (includes simulated Linux/macOS command, HID, screen, serial, vitals and Wayland checks).
-- `test_flow_offline.py`: **32/32** hardware-free conversational flows.
-- `test_e2e.py` on the board: **40/40** (unit checks + 11 hardware tests: safety, offline QA, live Wikipedia search, live clock slot, EEPROM memory save/recall/forget/no-data, timeout fallback, unsafe CTX refusal).
-- Real-host smoke test through `pc_bridge.py` on the Mac: offline chat/QA, memory save/recall/forget, missing-memory fallback, clock/date/age/vitals, Wikipedia-backed current pope, Open-Meteo weather, online definition (`photosynthesis`), real screen capture cue, and safe tasks (`df -h`, `vm_stat`, `screencapture`) all worked. One live-news query returned the graceful no-data fallback because DuckDuckGo was rate-limiting this host (HTTP 429); live search therefore depends on the remote providers being reachable.
-- Hardware-vs-simulator parity: **25/25** answers matched `sim_uno.py`.
+- `test_e2e.py --unit-only`: **39/39** (includes simulated Linux/macOS command, HID, screen, serial, vitals, Wayland, and new web-extraction/canonicalization checks).
+- `test_flow_offline.py`: **56/56** hardware-free conversational flows, including broad web contexts (any-name `who is`, `who wrote/painted/invented`, `where/when born`, built dates, population, capital, measurements, definitions, weather, role/officeholder, no-data fallback).
+- `test_e2e.py` on the board: **50/50** (unit checks + 11 hardware tests: safety, offline QA, live Wikipedia/DDG search for the current pope, live clock slot, EEPROM memory save/recall/forget/no-data, timeout fallback, unsafe CTX refusal).
+- Live 20-question web smoke through `sim_uno` + real `pc_bridge` search on this host: `who is albert einstein?`, `who wrote hamlet?`, `who invented the telephone?`, `who painted the mona lisa?`, `who is the prime minister of canada?` (Mark Carney), `who is the king of england?`, `who is the president of france?`, `who is the current pope?` (Pope Leo XIV), `where/when was albert einstein born?`, `when was the eiffel tower built?`, `what is the population of france?`, `what is the capital of canada?`, `how tall is mount everest?`, `how old is the earth?`, `what is the tallest mountain?`, `what is the weather in tokyo?`, `what is a black hole?`, `how do i cook rice?` and an unresolvable lookup (`no data.` fallback) all returned grounded answers. Live search still depends on remote providers being reachable (DuckDuckGo/Wikipedia occasionally rate-limit with HTTP 429).
+- Hardware-vs-simulator parity: **16/16** offline answers matched `sim_uno.py` on the real Uno after the 2-bit codebook position fix.
 - `pc_bridge.py --ask` one-shot CLI works with the auto-detected macOS serial port (`/dev/cu.usbmodem*`).
 - Linux compatibility is covered by the simulated platform unit checks and code audit above; no physical Linux host/container was available in this workspace for an end-to-end board run.
 
 ### Honest limitations
 
-- **Small vocabulary & small model.** 320 tokens (294 words) and 49K parameters
+- **Small vocabulary & small model.** 344 tokens (318 words) and 49.9K parameters
   mean open-ended reasoning and free-form language are severely limited. Many
   user prompts containing out-of-vocabulary words collapse to `<unk>` unless the
   word is handled as a slot (definitions or tool arguments). The model was
-  trained on a curated 870-row dataset; scores on that dataset are training-set
+  trained on a curated 1,580-row dataset; scores on that dataset are training-set
   fit, not open-domain accuracy. The separate 10% held-out run above is the
-  realistic generalization number.
+  realistic generalization number (context/search intents generalize well because
+  the dataset contains placeholder templates; offline QA is largely
+  memorization-bound, and 8 `i am <oov-emotion>` rows collide on the same token
+  pattern under the 344-token vocabulary). A larger-vocabulary feasibility study
+  (512/768/1024 tokens) is the next planned step.
 - **QAT vs integer tie sensitivity.** PyTorch QAT mirrors quantization but uses
   floating-point RMSNorm/rounding, while the Uno uses fixed-point integer math.
-  They agreed on most rows, but near-tied logits can flip a token; `sim_uno.py`
-  is the bit-exact integer reference and the integer exact score above is the
-  hardware-faithful metric.
+  They land close (1522 vs 1521 exact of 1,580 rows) but near-tied logits can
+  flip a token on individual rows; `sim_uno.py` is the bit-exact integer
+  reference and the integer exact score above is the hardware-faithful metric.
 - **PC-assisted parts need the bridge.** Search, weather, definitions, screen
   cues, PC tasks, HID, reminders and the PC memory index require `pc_bridge.py`;
   without it the Uno only answers from its own weights/EEPROM. Search/weather
-  also need internet.
-- **Tight resources.** Firmware uses nearly all flash and most SRAM; the stack
-  headroom is small (~400 B). Adding features requires freeing flash/SRAM.
+  also need internet and depend on the remote providers' rate limits.
+- **Tight resources.** Firmware uses nearly all flash (160 bytes free) and most
+  SRAM (438 bytes free); the stack headroom is small. Adding features or
+  vocabulary requires freeing flash/SRAM.
 - **RTC/clock:** the Uno has no clock; time/date/age come from PC tuples.
 - **Not a safety-certified system.** The two-layer filter and command allowlist
   are best-effort; review commands before approving interactive prompts.
