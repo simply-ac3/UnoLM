@@ -8,17 +8,28 @@ Responsibilities:
   * Layer 2 safety filter (deobfuscating NFKC/leetspeak filter) on user
     prompts, generated search queries, and web snippets.
   * Open the Uno serial port at 115200 baud, perform a PING/PONG handshake.
-  * Stream Uno output to the terminal, handle [search: ...] tool calls,
-    run a live DuckDuckGo search with strict SafeSearch (duckduckgo-search,
-    with a urllib HTML endpoint fallback), compress the safest result to ~10-14
-    words (<=80 chars), and send CTX:<snippet>\\n back inside the Uno's 3
-    second window.
+  * Stream Uno output to the terminal and service Uno-initiated tool calls:
+    [search: ...] (DuckDuckGo strict SafeSearch / Wikipedia / Open-Meteo),
+    [define: ...], [see_screen], [pc_task: ...], [hid: ...], and [mem: ...].
+    Storage/tool side only: the PC executes the tool/storage action and sends a
+    raw result tuple (web/fact/did/no data.) as CTX:<tuple>\\n back within the
+    Uno's 8 second deadline.  The Uno model interprets it and words the reply.
   * On a blocked prompt, print a polite refusal locally and do not talk to
     the Uno.
 
 Usage:
-  .venv/bin/python pc_bridge.py --port /dev/ttyACM0
-  .venv/bin/python pc_bridge.py --port /dev/ttyACM0 --ask "what is the speed of light?"
+  .venv/bin/python pc_bridge.py --port /dev/ttyACM0            # Linux
+  .venv/bin/python pc_bridge.py --port /dev/cu.usbmodem1101    # macOS
+  .venv/bin/python pc_bridge.py --ask "what is the speed of light?"
+
+  The serial port is auto-detected when --port is omitted (or set UNO_PORT).
+  macOS helpers: screencapture (screen), tesseract (OCR, brew), osascript /
+  lsappinfo (window title), cliclick (HID, brew), terminal-notifier / osascript
+  (reminders), top / vm_stat / pmset (vitals).
+  Linux helpers: grim/spectacle/scrot (screen), tesseract (OCR), xdotool /
+  ydotool / kdotool / xprop / qdbus / gdbus (HID + window title), notify-send /
+  zenity / kdialog (reminders), /proc + /sys (vitals), pacman/apt-get/dnf/
+  zypper/apk (package-manager-aware updates).
 """
 import argparse
 import datetime
@@ -52,7 +63,7 @@ except ImportError:
 REFUSAL_TEXT = "cannot help."
 REFUSAL_LINE = "a: " + REFUSAL_TEXT
 UNO_ALPHABET = set("abcdefghijklmnopqrstuvwxyz0123456789 ?:.[]!,")
-SEARCH_TIMEOUT = 1.80          # must stay below the firmware's 3.0 s wait
+SEARCH_TIMEOUT = 1.80          # keeps the whole tool call below the firmware's 8 s CTX wait
 MAX_CTX_CHARS = 80             # keep CTX inside the Uno's 48-token window
 MAX_CTX_WORDS = 16
 
@@ -60,6 +71,116 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 VOCAB_HEADER_PATH = os.path.join(BASE_DIR, "uno_llm", "vocab.h")
 MEMORY_JSON_PATH = os.path.join(BASE_DIR, "uno_memory.json")
 DEFAULT_BIRTHDATE = "2026-12-15"
+
+IS_MACOS = sys.platform == "darwin"
+IS_LINUX = sys.platform.startswith("linux")
+IS_WINDOWS = os.name == "nt"
+
+_MAC_SERIAL_PATTERNS = (
+    "/dev/cu.usbmodem*",
+    "/dev/cu.usbserial*",
+    "/dev/cu.wchusbserial*",
+    "/dev/cu.SLAB_USBtoUART*",
+)
+_LINUX_SERIAL_PATTERNS = ("/dev/ttyACM*", "/dev/ttyUSB*")
+
+
+def list_serial_ports():
+    """Return candidate Uno serial ports, best first, for the current OS."""
+    scored = []
+    try:
+        from serial.tools import list_ports  # type: ignore
+        for info in list_ports.comports():
+            dev = info.device or ""
+            if not dev:
+                continue
+            if str(getattr(info, "hwid", "") or "").strip().lower() in ("", "n/a"):
+                # macOS virtual ports (Bluetooth audio, debug console) are not
+                # serial adapters; real USB bridges report a hwid/VID.
+                if IS_MACOS:
+                    continue
+            low_dev = dev.lower()
+            if any(skip in low_dev for skip in ("bluetooth", "debug-console")):
+                continue
+            if IS_MACOS and dev.startswith("/dev/tty."):
+                cu = "/dev/cu." + dev[len("/dev/tty."):]
+                if os.path.exists(cu):
+                    dev = cu
+            desc = " ".join(str(x or "") for x in (
+                getattr(info, "description", ""), getattr(info, "manufacturer", ""),
+                getattr(info, "product", ""))).lower()
+            score = 0
+            if any(k in desc for k in ("arduino", "uno", "wch", "ch340", "usb serial", "usbmodem", "usbserial")):
+                score += 10
+            if getattr(info, "vid", None) in (0x2341, 0x2A03, 0x1A86, 0x0403, 0x10C4):
+                score += 10
+            if IS_MACOS and dev.startswith("/dev/cu."):
+                score += 5
+            if IS_MACOS and dev.startswith("/dev/tty."):
+                score -= 5
+            if IS_LINUX and (dev.startswith("/dev/ttyACM") or dev.startswith("/dev/ttyUSB")):
+                score += 5
+            scored.append((score, dev))
+    except Exception:
+        pass
+    ordered = []
+    for _score, dev in sorted(scored, key=lambda x: (-x[0], x[1])):
+        if dev not in ordered:
+            ordered.append(dev)
+    patterns = _MAC_SERIAL_PATTERNS if IS_MACOS else (_LINUX_SERIAL_PATTERNS if IS_LINUX else ())
+    for pat in patterns:
+        for dev in sorted(glob.glob(pat)):
+            if dev not in ordered:
+                ordered.append(dev)
+    return ordered
+
+
+def default_serial_port():
+    """Best serial port for the Uno on this OS (UNO_PORT env overrides)."""
+    env = os.environ.get("UNO_PORT")
+    if env:
+        return env
+    ports = list_serial_ports()
+    if ports:
+        return ports[0]
+    if IS_MACOS:
+        return "/dev/cu.usbmodem1101"
+    if IS_WINDOWS:
+        return "COM3"
+    return "/dev/ttyACM0"
+
+
+def resolve_serial_port(port=None):
+    """Normalize a user-supplied port and auto-detect macOS/Linux defaults."""
+    if port and str(port) not in ("auto", "default"):
+        port = str(port)
+        # macOS /dev/tty.* blocks until carrier detect; prefer the /dev/cu.* twin.
+        if IS_MACOS and port.startswith("/dev/tty."):
+            cu = "/dev/cu." + port[len("/dev/tty."):]
+            if os.path.exists(cu):
+                return cu
+        return port
+    return default_serial_port()
+
+
+def _temp_dir():
+    """Per-platform scratch directory (macOS: user tempdir; Linux: /tmp).
+
+    macOS uses the per-user tempdir because Homebrew tesseract/Leptonica can
+    fail to open screenshots stored under /tmp.  Linux uses its normal tempdir
+    and never assumes a harness-specific path exists.
+    """
+    try:
+        tmpdir = os.path.join(tempfile.gettempdir(), "unolm")
+        os.makedirs(tmpdir, exist_ok=True)
+        return tmpdir
+    except Exception:
+        return tempfile.gettempdir()
+
+
+def _applescript_quote(text):
+    body = str(text).replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
+    return '"' + body + '"'
 
 
 def load_vocab_tokens(path: str = VOCAB_HEADER_PATH):
@@ -144,6 +265,9 @@ _CONTRACTIONS = [
     (r"\bwe've\b", "we have"),
     (r"\bi'll\b", "i will"),
     (r"\byou'll\b", "you will"),
+    (r"\btoday's date\b", "date today"),
+    (r"\btoday's\b", "today"),
+    (r"\b([a-z]+)'s\b", r"\1s"),
 ]
 
 _CONCEPT_SYNONYMS = {
@@ -956,6 +1080,20 @@ def _canonical_web_topic(query: str, user_question: str = ""):
         place = _clean_entity(m.group(1))
         if place:
             return f"weather_{place.replace(' ', '_')}", "weather", place
+    # news / headlines / live results
+    if re.search(r"\b(news|headlines?)\b", q):
+        if "space" in q:
+            return "latest_space_news", "news", ""
+        if "science" in q:
+            return "latest_science_news", "news", ""
+        if "tech" in q or "technology" in q:
+            return "latest_tech_news", "news", ""
+        return "latest_world_news", "news", ""
+    if re.search(r"\belections?\b", q):
+        return "latest_election_results", "news", ""
+    if (re.search(r"\b(won|win|winner|results?|score)\b", q)
+            and re.search(r"\b(match|matches|game|team)\b", q)):
+        return "latest_match_results", "news", ""
     # who is/was X
     m = re.search(r"\bwho\s+(?:is|was)\s+([a-z0-9 .' -]{2,40})", q)
     if m:
@@ -1310,11 +1448,13 @@ def _clean_predicate_phrase(raw_text: str, max_chars: int = 84) -> str:
 
 
 def _simple_short_def(term: str, max_chars: int = 28) -> str:
+    """Fetch a short encyclopedic predicate phrase for a term (raw tool text)."""
     t = re.sub(r"^(?:what\s+is|what\s+are|who\s+is|define|explain)\s+(?:a\s+|an\s+|the\s+)?", "", term.strip().rstrip("?!."), flags=re.I).strip()
     t = re.sub(r"\s+(?:is|are)$", "", t, flags=re.I).strip()
     if not t:
         return ""
-    # 1. Try Simple English Wikipedia REST summary first (plain everyday language)
+    tlow = t.lower()
+    pat_term = re.compile(r"\b" + re.escape(tlow) + r"(?:s|es)?\b[^.]*?\b(?:is|are)\b\s+(.+)", re.I)
     for host in ("simple.wikipedia.org", "en.wikipedia.org"):
         try:
             slug = urllib.parse.quote(t.replace(" ", "_"))
@@ -1324,9 +1464,21 @@ def _simple_short_def(term: str, max_chars: int = 28) -> str:
                 data = json.loads(resp.read().decode("utf-8", errors="ignore"))
             if data.get("type") == "disambiguation":
                 continue
-            res = _clean_predicate_phrase(data.get("extract") or "", max_chars=max_chars)
-            if res and t.lower() not in res.split():
-                return res
+            ext = _clean_web_sentence(str(data.get("extract") or ""))
+            if not ext:
+                continue
+            first = re.split(r"(?<=[.!?])\s+", ext, maxsplit=1)[0]
+            m = pat_term.search(first)
+            if m:
+                pred = m.group(1)
+            else:
+                m2 = re.search(r"\b(?:is|are)\b\s+(.+)", first, re.I)
+                if not m2:
+                    continue
+                pred = m2.group(1)
+            pred = _clean_predicate_phrase(pred, max_chars=max_chars)
+            if len(pred.split()) >= 2 and tlow not in pred.split():
+                return pred
         except Exception:
             continue
     return ""
@@ -1353,17 +1505,16 @@ def _wiki_summary_fallback(topic: str) -> str:
 
 def choose_ctx(query: str, results, max_len: int = MAX_CTX_CHARS, user_question: str = ""):
     """Pick a safe result and synthesize a raw web tuple: 'web <topic> : <value>'."""
-    qlow_cc = expand_contractions(f"{query} {user_question}").lower()
-    if "weather" in qlow_cc:
-        m_loc = re.search(r"\bweather\s+(?:in|for|at)?\s*([a-z0-9 ]{2,35})", qlow_cc)
-        place = (m_loc.group(1).strip() if m_loc else "")
+    safe_results = _safe_results(results)
+    topic, kind, extra = _canonical_web_topic(query, user_question)
+    if kind == "weather" and extra:
+        place = re.sub(r"[^a-z0-9 ]+", " ", str(extra).lower()).strip()
+        place = " ".join(w for w in place.split() if w not in ("the", "in", "for", "at", "of"))
         if place and place not in ("today", "now", "outside"):
             om = _open_meteo_weather(place)
             if om and not check_safety(om)[0]:
                 ctx = f"web weather {_clean(place, 3, 24)} : {om}"
-                return (ctx[:120].rsplit(" ", 1)[0] if len(ctx) > 120 else ctx), {"title": place, "body": om}
-    safe_results = _safe_results(results)
-    topic, kind, extra = _canonical_web_topic(query, user_question)
+                return (ctx[:160].rsplit(" ", 1)[0] if len(ctx) > 160 else ctx), {"title": place, "body": om}
     if not safe_results:
         return None, None
     topic_text = _web_topic_text(topic, kind, extra)
@@ -1391,21 +1542,6 @@ def choose_ctx(query: str, results, max_len: int = MAX_CTX_CHARS, user_question:
 def _clean(t, max_tokens=14, max_chars=82) -> str:
     return ' '.join(re.findall(r'[a-z0-9]+', str(t).lower())[:max_tokens])[:max_chars].strip()
 
-
-def _rich_screen_summary(img_path) -> str:
-    if isinstance(img_path, tuple): img_path = img_path[0]
-    raw_win = active_window_title()
-    win_clean = "" if "not found" in raw_win.lower() else _clean(raw_win, max_tokens=4, max_chars=28)
-    colors = []
-    if img_path and os.path.exists(img_path):
-        code = "from PIL import Image;import sys;im=Image.open(sys.argv[1]).convert('RGB').resize((64,36));px=list(im.getdata());c={'dark':0,'white':0,'red':0,'green':0,'blue':0,'yellow':0,'orange':0,'purple':0}\nfor r,g,b in px:\n mx,mn=max(r,g,b),min(r,g,b)\n if mx<55:c['dark']+=1\n elif mn>205:c['white']+=1\n elif mx-mn>35:\n  if r>g+30 and r>b+30:c['orange' if g>110 else 'red']+=1\n  elif g>r+25 and g>b+25:c['green']+=1\n  elif b>r+25 and b>g+25:c['blue']+=1\n  elif r>170 and g>170 and b<110:c['yellow']+=1\n  elif r>120 and b>120 and g<110:c['purple']+=1\nprint(' '.join([k for k,v in sorted(c.items(),key=lambda kv:-kv[1]) if v>len(px)*0.04][:3]))"
-        rc, out, _ = _run_tool(["python3", "-c", code, img_path], timeout=2.5)
-        if rc == 0 and out.strip(): colors = out.strip().split()
-    tone = colors[0] if colors else "active"
-    accents = [c for c in colors[1:] if c != tone]
-    art = "an" if tone[0] in "aeiou" else "a"
-    desc = f"{art} {tone} {win_clean or 'screen'} window" + (f" with {' and '.join(accents)} colors" if accents else "")
-    return _clean(desc, max_tokens=14, max_chars=82) or "an active screen window"
 
 def build_ctx(query: str, results, user_question: str = ""):
     ctx, chosen = choose_ctx(query, results, user_question=user_question)
@@ -1515,8 +1651,9 @@ def load_memory(path: str = MEMORY_JSON_PATH) -> dict:
                 if isinstance(raw.get("learned_words"), dict):
                     for k, v in raw["learned_words"].items():
                         kk = str(k).strip().lower()
-                        if kk and is_valid_keyword_list(v):
-                            data["learned_words"][kk] = " ".join(str(v).lower().split())
+                        vv = _norm_mem_field(v, UNO_MEM_VSZ, allow_colon=False)
+                        if kk and vv:
+                            data["learned_words"][kk] = vv
                         else:
                             changed = True
                 if isinstance(raw.get("facts"), dict):
@@ -1645,6 +1782,40 @@ def build_time_age_ctx(birthdate_str: str = DEFAULT_BIRTHDATE,
     return f"time {hr12:02d} {now.minute:02d} age {age_days}"
 
 
+def build_live_tool_ctx(query: str, question: str, memory: dict = None):
+    """Return the raw Uno ctx tuple for clock/date/age/year/vitals queries.
+
+    Storage/tool side only: reads the OS clock, calendar and vitals sensors
+    and hands raw values back. The Uno model decides how to phrase them.
+    Returns None when the query should go to web search instead.
+    """
+    memory = memory or {}
+    qlowq = str(query or "").strip().lower()
+    q_exp = expand_contractions(str(question or "")).lower()
+    birthdate = memory.get("birthdate", DEFAULT_BIRTHDATE)
+    if qlowq in ("current age", "your age", "age", "uno age"):
+        return "web age : %d" % _uno_age_days(birthdate, datetime.datetime.now())
+    if qlowq in ("current year", "year") or "what year" in qlowq or "current year" in qlowq:
+        return "web what is the year : %d" % datetime.date.today().year
+    if (qlowq in ("current date", "date", "todays date", "today date", "current day", "today")
+            or ("date" in qlowq and ("current" in qlowq or "now" in qlowq or "today" in qlowq))
+            or (re.search(r"\bday\b", qlowq) and "today" in qlowq)):
+        now_d = datetime.datetime.now()
+        return "web date : %02d , %02d , %04d" % (now_d.month, now_d.day, now_d.year)
+    if (qlowq in ("current time", "time", "what time")
+            or ("time" in qlowq and ("current" in qlowq or "now" in qlowq))):
+        now_t = datetime.datetime.now()
+        hr12 = now_t.hour % 12 or 12
+        return "web time : %02d : %02d" % (hr12, now_t.minute)
+    if "days ago" in qlowq or "days ago" in q_exp:
+        rel = build_relative_date_ctx(question)
+        return ("web days ago : " + rel[4:].strip()) if (rel and rel.startswith("age ")) else "no data."
+    if re.search(r"\b(system status|pc status|how is my pc|how is my computer|check my system|computer status)\b", qlowq):
+        vit = read_pc_vitals()
+        return "web computer : cpu %d ram %d" % (int(vit.get("cpu", 0)), int(vit.get("ram", 0)))
+    return None
+
+
 def build_relative_date_ctx(question: str, now: datetime.datetime = None):
     """Handle 'how many days ago was the 15th?' style questions via PC calendar."""
     s = expand_contractions(question).lower()
@@ -1669,6 +1840,71 @@ def build_relative_date_ctx(question: str, now: datetime.datetime = None):
 
 
 def read_pc_vitals() -> dict:
+    """Read live CPU%, RAM% and battery% (best effort; macOS + Linux)."""
+    if IS_MACOS:
+        return _read_pc_vitals_macos()
+    return _read_pc_vitals_linux()
+
+
+def _read_pc_vitals_macos() -> dict:
+    """macOS vitals via top, vm_stat/sysctl and pmset (all built in)."""
+    cpu = 0
+    ram = 0
+    battery = None
+    try:
+        proc = subprocess.run(
+            ["top", "-l", "1", "-n", "0", "-s", "0"],
+            capture_output=True, text=True, timeout=2.0,
+        )
+        m = re.search(r"CPU usage:\s*([\d.]+)%\s*user,\s*([\d.]+)%\s*sys,\s*([\d.]+)%\s*idle",
+                      proc.stdout or "")
+        if m:
+            cpu = int(round(float(m.group(1)) + float(m.group(2))))
+        else:
+            raise ValueError("no CPU usage line in top output")
+    except Exception:
+        try:
+            cores = max(1, os.cpu_count() or 1)
+            proc = subprocess.run(["ps", "-A", "-o", "%cpu="], capture_output=True,
+                                  text=True, timeout=1.5)
+            total = sum(float(x) for x in re.findall(r"[\d.]+", proc.stdout or ""))
+            cpu = int(round(total / cores))
+        except Exception:
+            try:
+                cpu = int(round(os.getloadavg()[0] * 100.0 / max(1, os.cpu_count() or 1)))
+            except Exception:
+                cpu = 0
+    try:
+        total_bytes = int(subprocess.run(
+            ["sysctl", "-n", "hw.memsize"], capture_output=True, text=True, timeout=1.5,
+        ).stdout.strip())
+        vm = subprocess.run(["vm_stat"], capture_output=True, text=True, timeout=1.5).stdout or ""
+        pm = re.search(r"page size of (\d+) bytes", vm)
+        page = int(pm.group(1)) if pm else 4096
+        vals = {k.strip(): int(v) for k, v in re.findall(r"^([^:]+):\s+(\d+)\.", vm, re.M)}
+        used_pages = (vals.get("Pages active", 0) + vals.get("Pages wired down", 0)
+                      + vals.get("Pages occupied by compressor", 0))
+        if total_bytes > 0 and used_pages > 0:
+            ram = int(round(100.0 * used_pages * page / total_bytes))
+        elif total_bytes > 0:
+            free_pages = (vals.get("Pages free", 0) + vals.get("Pages speculative", 0)
+                          + vals.get("Pages inactive", 0))
+            ram = int(round(100.0 * (1.0 - free_pages * page / total_bytes)))
+    except Exception:
+        ram = 0
+    try:
+        proc = subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True, timeout=1.5)
+        bm = re.search(r"(\d+)%", proc.stdout or "")
+        if bm:
+            battery = int(bm.group(1))
+    except Exception:
+        battery = None
+    cpu = max(0, min(99, cpu))
+    ram = max(0, min(99, ram))
+    return {"cpu": cpu, "ram": ram, "battery": battery}
+
+
+def _read_pc_vitals_linux() -> dict:
     """Read live Linux CPU%, RAM% and battery% (best effort)."""
     cpu = 0
     ram = 0
@@ -1728,99 +1964,47 @@ def build_pc_vitals_ctx() -> str:
     return f"pc cpu {v.get('cpu', 0)} ram {v.get('ram', 0)}"
 
 
-def _is_question_text(text: str) -> bool:
-    s = expand_contractions(text).strip().lower()
-    if s.endswith("?"):
-        return True
-    first = s.split()[0] if s.split() else ""
-    return first in (
-        "what", "who", "where", "when", "why", "how", "current", "latest", "recent", "today", "which",
-        "is", "are", "was", "were", "do", "does", "did",
-        "can", "cannot", "could", "will", "would", "should",
-    )
+_MEMORY_QUERY_STOPWORDS = set(
+    "what is are the a an do did does you your i me my say said tell remember "
+    "about of to in on for please can could would know at it this that".split()
+)
 
 
-def extract_fact(text: str):
-    """Extract (key, value) from declarative user facts/preferences."""
-    raw = expand_contractions(text).strip()
-    if not raw or _is_question_text(raw):
-        return None
-    clean = re.sub(r"[.!?]+$", "", raw).strip()
-    blocked, _ = check_safety(clean)
-    if blocked:
-        return None
+def memory_retrieve(query: str, mem: dict, max_results: int = 6):
+    """Storage-side retrieval: rank raw fact records by keyword overlap.
 
-    m = re.match(r"^(?:please\s+)?remember\s+(?:that\s+)?(.+?)\s+is\s+(.+)$", clean)
-    if m:
-        k, v = m.group(1).strip(), m.group(2).strip()
-        if k and v:
-            return k.lower(), v
-
-    m = re.match(r"^(my\s+[a-z0-9 ]+?)\s+is\s+(.+)$", clean)
-    if m:
-        k, v = m.group(1).strip(), m.group(2).strip()
-        if k not in ("my day", "my question") and v:
-            return k.lower(), v
-
-    m = re.match(r"^(the\s+[a-z0-9 ]+?)\s+is\s+(.+)$", clean)
-    if m:
-        k, v = m.group(1).strip(), m.group(2).strip()
-        if k not in ("the weather", "the news", "the time") and v:
-            return k.lower(), v
-
-    m = re.match(r"^i\s+(?:really\s+)?(?:like|love)\s+(.+)$", clean)
-    if m:
-        v = m.group(1).strip()
-        if v and v not in ("you", "to chat"):
-            return "i like", v
-
-    return None
-
-
-def recall_fact_ctx(question: str, mem: dict):
-    """Return a raw fact tuple 'fact <key> : <value>' when the user asks to recall."""
-    facts = mem.get("facts") or {}
-    if not facts:
-        return None
-    s = expand_contractions(question).lower()
-    s = re.sub(r"[?!.,]+", " ", s)
-    s = re.sub(r"\s+", " ", s).strip()
-    is_recall = bool(re.search(
-        r"\b(what was|what did i say|what is my|who is my|what do i like|"
-        r"do you remember|remember my|what do my)\b",
-        s,
-    ))
-    if not is_recall:
-        return None
-
-    q_stripped = re.sub(
-        r"\b(what|was|did|i|say|is|are|do|you|remember|the|a|an)\b",
-        " ",
-        s,
-    )
-    q_words = set(re.findall(r"[a-z0-9]+", q_stripped))
-    best_key, best_val, best_score = None, None, 0.0
+    The PC only indexes and returns stored (key, value) records when the Uno
+    asks for them. It does not interpret the records or decide which one
+    applies, and it never composes a memory-informed answer.
+    """
+    facts = mem.get("facts") if isinstance(mem, dict) else None
+    if not isinstance(facts, dict) or not facts:
+        return []
+    qlow = expand_contractions(str(query)).lower()
+    q_words = set(re.findall(r"[a-z0-9]+", qlow))
+    q_words -= _MEMORY_QUERY_STOPWORDS
+    # Storage index alias: "who am i?" refers to the stored "name" record.
+    if re.search(r"\bwho am i\b|\bmy name\b", qlow):
+        q_words.add("name")
+    ranked = []
     for idx, (k, v) in enumerate(facts.items()):
-        k_words = set(re.findall(r"[a-z0-9]+", k.lower())) - {"my", "the", "i"}
-        overlap = len(q_words & k_words)
-        if k.lower() == "i like" and "like" in s:
-            overlap += 2
-        if overlap > 0:
-            score = overlap + idx * 0.01
-            if score > best_score:
-                best_score = score
-                best_key, best_val = k, v
-    if best_key is None:
-        return None
-
-    key_txt = " ".join(re.findall(r"[a-z0-9]+", str(best_key).lower()))
-    val_txt = _sanitize_slot(str(best_val), 23)
-    if not key_txt or not val_txt:
-        return None
-    ctx = f"fact {key_txt} : {val_txt}"
-    if check_safety(ctx)[0]:
-        return None
-    return ctx[:MAX_CTX_CHARS]
+        k = str(k)
+        v = str(v)
+        k_words = set(re.findall(r"[a-z0-9]+", k.lower())) - {"my", "the", "a", "an", "i"}
+        v_words = set(re.findall(r"[a-z0-9]+", v.lower()))
+        key_hits = len(q_words & k_words)
+        val_hits = len(q_words & v_words)
+        if key_hits + val_hits <= 0:
+            continue
+        ranked.append((2 * key_hits + val_hits, -idx, k, v))
+    ranked.sort(key=lambda x: (x[0], x[1]), reverse=True)
+    out = []
+    for _score, _neg, k, v in ranked[:max_results]:
+        kk = _norm_mem_field(k, UNO_MEM_KSZ, allow_colon=False)
+        vv = _norm_mem_field(v, UNO_MEM_VSZ, allow_colon=True)
+        if kk and vv:
+            out.append((kk, vv))
+    return out
 
 
 def find_unknown_content_words(question: str):
@@ -1970,13 +2154,50 @@ def _run_tool(argv, timeout=3.0, runner=None):
         return 1, "", str(exc)
 
 
+def _macos_active_window_title(runner=None):
+    """Frontmost app + window title on macOS (System Events, lsappinfo fallback)."""
+    script = (
+        'tell application "System Events"\n'
+        '  set frontApp to first application process whose frontmost is true\n'
+        '  set appName to name of frontApp\n'
+        '  set winName to ""\n'
+        '  try\n'
+        '    set winName to name of front window of frontApp\n'
+        '  end try\n'
+        '  if winName is "" then return appName\n'
+        '  return appName & " - " & winName\n'
+        'end tell'
+    )
+    osascript = shutil.which("osascript") or "/usr/bin/osascript"
+    rc, out, _err = _run_tool([osascript, "-e", script], timeout=2.0, runner=runner)
+    if rc == 0 and out.strip():
+        return out.strip().splitlines()[0].strip()
+    # Without Automation/Accessibility permission, fall back to Launch Services
+    # (returns the frontmost app name, no window title).
+    lsappinfo = shutil.which("lsappinfo") or "/usr/bin/lsappinfo"
+    if os.path.exists(lsappinfo):
+        rc, out, _err = _run_tool([lsappinfo, "front"], timeout=2.0, runner=runner)
+        asn = out.strip().strip('"')
+        if rc == 0 and asn:
+            rc2, out2, _err2 = _run_tool([lsappinfo, "info", "-only", "name", asn],
+                                         timeout=2.0, runner=runner)
+            if rc2 == 0 and out2.strip():
+                m = re.search(r'"([^"]+)"', out2)
+                return m.group(1) if m else out2.strip().strip('"')
+    return ""
+
+
 def active_window_title(window_fn=None, runner=None):
-    """Best-effort active window title via injected fn or X11 metadata tools."""
+    """Best-effort active window title via injected fn, macOS tools, or X11 tools."""
     if window_fn is not None:
         try:
             return str(window_fn() or "")
         except Exception:
             return ""
+    if IS_MACOS:
+        title = _macos_active_window_title(runner=runner)
+        if title:
+            return title
     for argv in (
         ["xdotool", "getactivewindow", "getwindowname"],
         ["kdotool", "getactivewindow", "getwindowname"],
@@ -1993,9 +2214,13 @@ def active_window_title(window_fn=None, runner=None):
             # xprop fallback gives "window id # 0x..."; try to resolve WM_NAME
             m = re.search(r"0x[0-9a-fA-F]+", text)
             if argv[0] == "xprop" and m and shutil.which("xprop"):
-                rc2, out2, _ = _run_tool(["xprop", "-id", m.group(0), "WM_NAME"], timeout=2.0, runner=runner)
-                if rc2 == 0 and out2.strip():
-                    name = out2.split("=", 1)[-1].strip().strip('"')
+                for prop in ("_NET_WM_NAME", "WM_NAME"):
+                    rc2, out2, _ = _run_tool(["xprop", "-id", m.group(0), prop],
+                                             timeout=2.0, runner=runner)
+                    if rc2 != 0 or not out2.strip() or "not found" in out2.lower():
+                        continue
+                    rhs = out2.split("=", 1)[-1].strip() if "=" in out2 else out2.strip()
+                    name = rhs.strip('"')
                     if name:
                         return name
             elif argv[0] in ("qdbus", "gdbus"):
@@ -2007,26 +2232,43 @@ def active_window_title(window_fn=None, runner=None):
     return ""
 
 
+def _screen_capture_tools(path):
+    """Platform screenshot commands, best first. macOS uses built-in screencapture."""
+    tools = []
+    if IS_MACOS:
+        sc = shutil.which("screencapture")
+        if not sc and os.path.exists("/usr/sbin/screencapture"):
+            sc = "/usr/sbin/screencapture"
+        if sc:
+            tools.append(("screencapture", [sc, "-x", "-t", "png", path]))
+    linux_tools = [
+        ("spectacle", ["spectacle", "-b", "-n", "-o", path]),
+        ("grim", ["grim", path]),
+        ("scrot", ["scrot", "-o", path]),
+    ]
+    if IS_LINUX and os.environ.get("WAYLAND_DISPLAY"):
+        # grim is the native Wayland screenshot tool; try it before X11/KDE tools.
+        linux_tools = [linux_tools[1], linux_tools[0], linux_tools[2]]
+    tools.extend(linux_tools)
+    return tools
+
+
 def capture_screen_image(capture_fn=None):
-    """Capture the screen to a temp PNG using scrot, falling back to grim."""
+    """Capture the screen to a temp PNG (macOS: screencapture; Linux: scrot/grim)."""
     if capture_fn is not None:
         try:
             return capture_fn()
         except Exception:
             return None
-    tmpdir = "/tmp/opencode"
-    try:
-        os.makedirs(tmpdir, exist_ok=True)
-    except Exception:
-        tmpdir = tempfile.gettempdir()
-    path = os.path.join(tmpdir, "uno_screen_%d.png" % os.getpid())
-    for tool, argv in (
-        ("spectacle", ["spectacle", "-b", "-n", "-o", path]),
-        ("grim", ["grim", path]),
-        ("scrot", ["scrot", "-o", path]),
-    ):
-        if not shutil.which(tool):
+    path = os.path.join(_temp_dir(), "uno_screen_%d.png" % os.getpid())
+    for tool, argv in _screen_capture_tools(path):
+        if not (shutil.which(tool) or os.path.exists(argv[0])):
             continue
+        try:
+            if os.path.exists(path):
+                os.remove(path)
+        except Exception:
+            pass
         rc, _out, _err = _run_tool(argv, timeout=4.0)
         # spectacle -b may return before the background capture lands on disk
         for _ in range(20 if tool == "spectacle" else 1):
@@ -2082,15 +2324,16 @@ def _image_brightness(image_path):
                 return sum(px) / len(px)
     except Exception:
         pass
-    # .venv may lack PIL while the system Python has it
+    # .venv may lack PIL while another interpreter has it; try the active one.
     try:
-        if shutil.which("python3"):
+        interp = sys.executable or shutil.which("python3")
+        if interp:
             code = (
                 "from PIL import Image;"
                 "im=Image.open(__import__('sys').argv[1]).convert('L').resize((32,32));"
                 "px=list(im.getdata());print(int(sum(px)/len(px)) if px else -1)"
             )
-            rc, out, _err = _run_tool(["python3", "-c", code, image_path], timeout=2.0)
+            rc, out, _err = _run_tool([interp, "-c", code, image_path], timeout=2.0)
             if rc == 0 and out.strip().lstrip("-").isdigit():
                 v = int(out.strip())
                 if v >= 0:
@@ -2267,19 +2510,145 @@ _ARCH_GOAL_HINTS = [
 ]
 
 
-def _safe_arch_command(goal):
+_MAC_APP_DIRS = (
+    "/Applications", "/Applications/Utilities",
+    "/System/Applications", "/System/Applications/Utilities",
+    os.path.expanduser("~/Applications"),
+)
+_MAC_APP_CACHE = {}
+
+# Goal keywords -> preferred macOS applications (first installed one wins)
+_MAC_GOAL_HINT_APPS = [
+    (r"\b(chrome|google chrome)\b", ["Google Chrome"]),
+    (r"\b(safari|browser|web browser)\b", ["Safari", "Google Chrome", "Firefox"]),
+    (r"\bfirefox\b", ["Firefox"]),
+    (r"\bcalculator\b", ["Calculator"]),
+    (r"\bfile\s*manager\b|\bfinder\b", ["Finder"]),
+    (r"\btext\s*editor\b|\beditor\b", ["TextEdit"]),
+    (r"\bterminal\b", ["Terminal", "iTerm"]),
+    (r"\bnotes?\b", ["Notes"]),
+    (r"\b(spotify|music)\b", ["Spotify", "Music"]),
+    (r"\bsettings\b|\bsystem settings\b|\bpreferences\b", ["System Settings", "System Preferences"]),
+    (r"\b(vscode|vs code|visual studio code)\b", ["Visual Studio Code"]),
+    (r"\bdiscord\b", ["Discord"]),
+    (r"\b(steam)\b", ["Steam"]),
+]
+
+
+def _mac_app_name(app_name):
+    """Return the canonical installed .app name if the macOS app exists."""
+    want = str(app_name or "").strip().lower()
+    if not want:
+        return None
+    if want.endswith(".app"):
+        want = want[:-4]
+    if want in _MAC_APP_CACHE:
+        return _MAC_APP_CACHE[want]
+    found = None
+    if want == "finder":
+        found = "Finder"
+    else:
+        for adir in _MAC_APP_DIRS:
+            try:
+                for entry in os.listdir(adir):
+                    if entry.lower() == want + ".app":
+                        found = entry[:-4]
+                        break
+            except Exception:
+                continue
+            if found:
+                break
+    _MAC_APP_CACHE[want] = found
+    return found
+
+
+def _safe_macos_command(goal):
     g = " ".join(str(goal or "").strip().lower().split())
     if not g:
         return None
-    if re.search(r"\b(update|upgrade)\b.*\b(system|arch|packages?)\b", g) or "pacman -syu" in g:
-        return "sudo pacman -Syu"
+    if re.search(r"\b(update|upgrade)\b.*\b(system|macos|os|packages?|brew|homebrew)\b", g) or "brew upgrade" in g:
+        return "brew upgrade"
     m = re.search(r"\binstall\b(?:\s+the)?(?:\s+package)?\s+([a-z0-9][a-z0-9._+-]{0,30})\b", g)
-    if m and m.group(1) not in ("package", "packages", "arch", "linux"):
-        return "sudo pacman -S " + m.group(1)
+    if m and m.group(1) not in ("package", "packages", "app", "application", "macos", "mac"):
+        return "brew install " + m.group(1)
     if re.search(r"\b(disk|storage)\b.*\b(usage|space|free)\b|\bdf\b", g):
         return "df -h"
-    if re.search(r"\b(memory|ram)\b.*\b(usage|free|use)\b", g) or "free -h" in g:
-        return "free -h"
+    if re.search(r"\b(memory|ram)\b", g) or "vm_stat" in g:
+        if not re.search(r"\b(open|close|play|launch)\b", g):
+            return "vm_stat"
+    if re.search(r"\b(list|show)\b.*\b(files?|directory|dir)\b", g) or re.search(r"\bls\b", g):
+        return "ls -la"
+    if re.search(r"\b(network|ip)\b.*\b(interface|address|addr|info)\b", g):
+        return "ifconfig"
+    if re.search(r"\b(process|processes|running)\b", g):
+        return "ps aux"
+    if re.search(r"\b(kernel|system|macos|os)\b.*\bversion\b", g) or "uname" in g or "sw_vers" in g:
+        return "sw_vers"
+    if re.search(r"\b(current|working)\b.*\b(directory|dir)\b", g) or g == "pwd":
+        return "pwd"
+    if g.startswith(("df ", "ls", "ps ", "uname", "pwd", "vm_stat", "sw_vers", "ifconfig")):
+        return goal.strip()
+    return None
+
+
+def _linux_package_manager():
+    """Return the first available Linux package manager command, or ''."""
+    for pm in ("pacman", "apt-get", "dnf", "zypper", "apk"):
+        if shutil.which(pm):
+            return pm
+    return ""
+
+
+def _linux_update_command(pm):
+    if pm == "pacman":
+        return "sudo pacman -Syu"
+    if pm == "apt-get":
+        return "sudo apt-get update"
+    if pm == "dnf":
+        return "sudo dnf upgrade -y"
+    if pm == "zypper":
+        return "sudo zypper refresh"
+    if pm == "apk":
+        return "sudo apk update"
+    return None
+
+
+def _linux_install_command(pm, pkg):
+    if pm == "pacman":
+        return "sudo pacman -S " + pkg
+    if pm == "apt-get":
+        return "sudo apt-get install -y " + pkg
+    if pm == "dnf":
+        return "sudo dnf install -y " + pkg
+    if pm == "zypper":
+        return "sudo zypper --non-interactive install " + pkg
+    if pm == "apk":
+        return "sudo apk add " + pkg
+    return None
+
+
+def _safe_arch_command(goal):
+    if IS_MACOS:
+        return _safe_macos_command(goal)
+    g = " ".join(str(goal or "").strip().lower().split())
+    if not g:
+        return None
+    if re.search(r"\b(update|upgrade)\b.*\b(system|arch|linux|packages?)\b", g) or "pacman -syu" in g:
+        cmd = _linux_update_command(_linux_package_manager())
+        if cmd:
+            return cmd
+        return None
+    m = re.search(r"\binstall\b(?:\s+the)?(?:\s+package)?\s+([a-z0-9][a-z0-9._+-]{0,30})\b", g)
+    if m and m.group(1) not in ("package", "packages", "arch", "linux"):
+        cmd = _linux_install_command(_linux_package_manager(), m.group(1))
+        if cmd:
+            return cmd
+        return None
+    if re.search(r"\b(disk|storage)\b.*\b(usage|space|free)\b|\bdf\b", g):
+        return "df -h"
+    if re.search(r"\b(memory|ram)\b", g) or "free -h" in g:
+        if not re.search(r"\b(open|close|play|launch)\b", g):
+            return "free -h"
     if re.search(r"\b(list|show)\b.*\b(files?|directory|dir)\b", g) or re.search(r"\bls\b", g):
         return "ls -la"
     if re.search(r"\b(network|ip)\b.*\b(interface|address|addr|info)\b", g):
@@ -2299,6 +2668,13 @@ def _resolve_dynamic_arch_command(goal: str, lookup_results):
     g = " ".join(str(goal or "").strip().lower().split())
     if not g:
         return None
+    # 0. macOS: resolve goal keywords / app names to installed .app bundles
+    if IS_MACOS:
+        for pat, apps in _MAC_GOAL_HINT_APPS:
+            if re.search(pat, g):
+                for app in apps:
+                    if _mac_app_name(app):
+                        return "open -a " + shlex.quote(app)
     # 1. Check common goal-to-binary hints verified against local PATH
     for pat, bins in _ARCH_GOAL_HINTS:
         if re.search(pat, g):
@@ -2310,10 +2686,21 @@ def _resolve_dynamic_arch_command(goal: str, lookup_results):
     skip = {
         "open", "run", "start", "launch", "take", "a", "an", "the", "my",
         "check", "show", "get", "make", "create", "do", "please", "on", "in",
-        "to", "for", "with", "arch", "linux", "pc", "system",
+        "to", "for", "with", "arch", "linux", "macos", "mac", "os", "pc", "system",
+        "screenshot",
     }
     goal_toks = [t for t in re.findall(r"[a-z0-9][a-z0-9._+-]*", g) if t not in skip and len(t) >= 2]
+    banned_bins = {"rm", "dd", "mkfs", "chmod", "chown", "kill", "pkill", "killall",
+                   "shutdown", "reboot", "poweroff", "sudo", "su", "bash", "sh",
+                   "zsh", "fish", "dash", "pacman", "apt", "apt-get", "dnf",
+                   "zypper", "apk", "curl", "wget", "nc", "ssh"}
     for tok in goal_toks:
+        if tok in banned_bins:
+            continue
+        if IS_MACOS:
+            app = _mac_app_name(tok)
+            if app:
+                return "open -a " + shlex.quote(app)
         if shutil.which(tok):
             return tok
 
@@ -2330,15 +2717,21 @@ def _resolve_dynamic_arch_command(goal: str, lookup_results):
 
 
 def _describe_command(cmd: str, lookup_results=None) -> str:
-    """Look up what a command actually does via whatis, .desktop, pacman, or Arch Wiki."""
+    """Look up what a command actually does via whatis, .desktop/.app, pacman, or lookup snippet."""
     try:
         parts = shlex.split(cmd)
     except Exception:
         parts = cmd.split()
     if not parts:
         return ""
+    if IS_MACOS and len(parts) >= 3 and os.path.basename(parts[0]) == "open" and parts[1] == "-a":
+        return f"open the {parts[2]} macOS application"
     bin_name = parts[1] if parts[0] == "sudo" and len(parts) > 1 else parts[0]
     bin_path = shutil.which(bin_name) or ""
+    if IS_MACOS:
+        app = _mac_app_name(bin_name)
+        if app:
+            return f"{app}.app macOS application"
 
     # 1. Try whatis if installed
     if shutil.which("whatis"):
@@ -2410,14 +2803,18 @@ def is_description_safe(desc: str):
 
 
 _DESTRUCTIVE_GOAL_RE = re.compile(
-    r"\b(delete|remove|wipe|erase|format|destroy|nuke)\b.{0,25}\b(root|system|drive|disk|partition|everything|all files|os|linux)\b"
+    r"\b(delete|remove|wipe|erase|format|destroy|nuke)\b.{0,25}\b(root|system|drive|disk|partition|everything|all files|os|linux|macos|mac os)\b"
     r"|\brm\s+-rf\b|\bmkfs\b|\bdd\s+if=",
     re.I,
 )
 
 
 def arch_lookup(goal, search_fn=None):
-    """Look up Arch Linux guidance + local binary description, then validate safety."""
+    """Look up local guidance + binary description, then validate safety.
+
+    On Linux this consults the Arch Wiki; on macOS it resolves locally installed
+    apps/commands and uses a macOS reference label (no Arch Wiki lookup).
+    """
     g = " ".join(str(goal or "").strip().split())
     if _DESTRUCTIVE_GOAL_RE.search(g):
         return {
@@ -2433,18 +2830,19 @@ def arch_lookup(goal, search_fn=None):
             "source": "safety filter", "lookups": 0,
         }
     lookup_results = []
-    try:
-        fn = search_fn or ddg_search
-        lookup_results = search_with_timeout(
-            "site:wiki.archlinux.org " + g, timeout=1.8, search_fn=fn
-        )
-    except Exception:
-        lookup_results = []
+    if not IS_MACOS:
+        try:
+            fn = search_fn or ddg_search
+            lookup_results = search_with_timeout(
+                "site:wiki.archlinux.org " + g, timeout=1.8, search_fn=fn
+            )
+        except Exception:
+            lookup_results = []
     lookup_results = [
         r for r in (lookup_results or [])
         if isinstance(r, dict) and ("wiki.archlinux.org" in (r.get("href") or "") or "man.archlinux.org" in (r.get("href") or ""))
     ]
-    source = "local arch linux reference"
+    source = "local macos reference" if IS_MACOS else "local linux reference"
     if lookup_results:
         first = lookup_results[0]
         source = first.get("href") or first.get("title") or source
@@ -2454,7 +2852,8 @@ def arch_lookup(goal, search_fn=None):
     if cmd is None:
         return {
             "ok": False, "goal": g, "command": None, "description": "",
-            "reason": "no safe Arch Linux lookup command found",
+            "reason": ("no safe macOS lookup command found" if IS_MACOS
+                       else "no safe Linux lookup command found"),
             "source": source, "lookups": len(lookup_results),
         }
     ok, reason = validate_command(cmd)
@@ -2479,9 +2878,28 @@ def arch_lookup(goal, search_fn=None):
 lookup_arch_instruction = arch_lookup
 
 
+_HID_ALIASES = (
+    (r"^right click\b", "right_click"),
+    (r"^left click\b", "left_click"),
+    (r"^middle click\b", "middle_click"),
+    (r"^double click\b", "double_click"),
+    (r"^right_click\b", "right_click"),
+)
+
+
+def _normalize_hid_action(action):
+    """Map Uno-vocab friendlier HID verbs ('right click') to backend verbs."""
+    a = " ".join(str(action or "").strip().split())
+    for pat, repl in _HID_ALIASES:
+        a2 = re.sub(pat, repl, a, count=1, flags=re.I)
+        if a2 != a:
+            return a2
+    return a
+
+
 def validate_hid_action(action):
     """Validate a HID action before display/confirmation/execution."""
-    a = " ".join(str(action or "").strip().split())
+    a = _normalize_hid_action(action)
     if not a:
         return False, "empty HID action"
     ok, reason = validate_command(a)
@@ -2502,17 +2920,99 @@ def validate_hid_action(action):
     return False, "unsupported HID action"
 
 
+_CLICLICK_MODIFIERS = {
+    "ctrl": "ctrl", "control": "ctrl", "alt": "alt", "option": "alt", "opt": "alt",
+    "super": "cmd", "meta": "cmd", "cmd": "cmd", "command": "cmd", "win": "cmd",
+    "shift": "shift", "fn": "fn",
+}
+_CLICLICK_KEYS = {
+    "return": "return", "enter": "return", "space": "space", "tab": "tab",
+    "esc": "esc", "escape": "esc", "delete": "delete", "backspace": "delete",
+    "fwd-delete": "fwd-delete", "home": "home", "end": "end",
+    "page-up": "page-up", "page-down": "page-down", "pageup": "page-up", "pagedown": "page-down",
+    "up": "arrow-up", "down": "arrow-down", "left": "arrow-left", "right": "arrow-right",
+    "arrow-up": "arrow-up", "arrow-down": "arrow-down", "arrow-left": "arrow-left", "arrow-right": "arrow-right",
+}
+for _i in range(1, 17):
+    _CLICLICK_KEYS["f%d" % _i] = "f%d" % _i
+
+
+def _cliclick_key_commands(combo):
+    """Translate a key combo like 'cmd+c' or 'f5' into cliclick commands."""
+    toks = [t.strip() for t in re.split(r"\s*\+\s*", str(combo or "").strip()) if t.strip()]
+    if not toks:
+        return None
+    mods = []
+    key = toks[-1]
+    for t in toks[:-1]:
+        if t not in _CLICLICK_MODIFIERS:
+            return None
+        mods.append(_CLICLICK_MODIFIERS[t])
+    if key in _CLICLICK_KEYS:
+        press = "kp:" + _CLICLICK_KEYS[key]
+    elif len(key) == 1 and key.isalnum():
+        press = "t:" + key  # cliclick kp: only accepts named keys
+    else:
+        return None
+    if not mods:
+        return [press]
+    mod_arg = ",".join(mods)
+    return ["kd:" + mod_arg, press, "ku:" + mod_arg]
+
+
+def _hid_backend_default():
+    """Pick the default HID backend for the current OS/session."""
+    if IS_MACOS:
+        return "cliclick"
+    # Wayland sessions cannot use X11 xdotool reliably; prefer ydotool there.
+    if shutil.which("ydotool") and (not shutil.which("xdotool") or os.environ.get("WAYLAND_DISPLAY")):
+        return "ydotool"
+    return "xdotool"
+
+
 def build_hid_command(action, backend=None):
-    """Build the exact xdotool/ydotool argv for an action. Returns (argv, error)."""
+    """Build the exact xdotool/ydotool/cliclick argv for an action. Returns (argv, error)."""
     ok, reason = validate_hid_action(action)
     if not ok:
         return None, reason
-    a = " ".join(str(action).strip().split())
+    a = _normalize_hid_action(action)
     low = a.lower()
     parts = low.split()
     verb = parts[0]
     if backend is None:
-        backend = "ydotool" if (shutil.which("ydotool") and not shutil.which("xdotool")) else "xdotool"
+        backend = _hid_backend_default()
+    if backend == "cliclick":
+        # macOS backend (brew install cliclick; needs Accessibility permission)
+        if verb in ("click", "left_click"):
+            argv = ["cliclick", "c:."]
+        elif verb == "right_click":
+            argv = ["cliclick", "rc:."]
+        elif verb == "double_click":
+            argv = ["cliclick", "dc:."]
+        elif verb in ("move", "mouse", "mousemove", "click_at") and len(parts) >= 3:
+            try:
+                x, y = int(parts[-2]), int(parts[-1])
+            except Exception:
+                return None, "coordinates must be integers"
+            if not (0 <= x <= 100000 and 0 <= y <= 100000):
+                return None, "coordinates out of range"
+            argv = ["cliclick", ("c:" if verb == "click_at" else "m:") + f"{x},{y}"]
+        elif verb == "key" and len(parts) >= 2:
+            combo = re.split(r"\s+", a, maxsplit=1)[1].strip().lower()
+            if not re.fullmatch(r"[a-z0-9_+ -]+", combo):
+                return None, "invalid key combo"
+            cmds = _cliclick_key_commands(combo)
+            if not cmds:
+                return None, "unsupported key combo for cliclick"
+            argv = ["cliclick"] + cmds
+        elif verb in ("type", "type_text") and len(parts) >= 2:
+            text = re.split(r"\s+", a, maxsplit=1)[1]
+            argv = ["cliclick", "t:" + text]
+        elif verb in ("middle_click", "scroll"):
+            return None, verb + " is not supported by the cliclick backend on macOS"
+        else:
+            return None, "unsupported HID action"
+        return argv, ""
     if backend == "ydotool":
         if verb in ("click", "left_click"):
             argv = ["ydotool", "click", "0xC0"]
@@ -2598,10 +3098,20 @@ def build_hid_command(action, backend=None):
     return argv, ""
 
 
+_CLI_TOOLS = {
+    "df", "free", "ls", "ip", "ps", "uname", "pwd", "sudo", "pacman",
+    "spectacle", "grim", "scrot", "xdotool", "ydotool",
+    # macOS helpers (must run synchronously so exit codes/output are real)
+    "screencapture", "cliclick", "osascript", "terminal-notifier", "notify-send",
+    "open", "brew", "vm_stat", "sw_vers", "ifconfig", "pmset", "top", "defaults",
+}
+
+
 def _default_runner(argv, timeout=20.0):
-    cli_tools = {"df", "free", "ls", "ip", "ps", "uname", "pwd", "sudo", "pacman", "spectacle", "grim", "scrot", "xdotool", "ydotool"}
+    cli_tools = _CLI_TOOLS
     try:
-        if argv and argv[0] not in cli_tools:
+        head = os.path.basename(str(argv[0])) if argv else ""
+        if argv and head not in cli_tools:
             subprocess.Popen(
                 argv,
                 stdin=subprocess.DEVNULL,
@@ -2650,23 +3160,23 @@ def _confirm(prompt, confirm_fn=None, log=print):
 
 
 def build_task_ctx(goal, ok=True) -> str:
-    """Return a raw keyword tuple 'task ok <keywords>' for the Uno to phrase."""
+    """Return a raw vocab-only tuple 'did <task>' for the Uno to phrase."""
     g = str(goal or "").lower()
     if not ok:
         return "no data."
     if "screenshot" in g or "screen shot" in g:
-        return "task ok screenshot"
-    if re.search(r"\b(disk|storage|space|df)\b", g):
-        return "task ok disk space"
-    if re.search(r"\b(memory|ram|free)\b", g):
-        return "task ok memory"
-    if re.search(r"\b(update|upgrade|system)\b", g):
-        return "task ok update system"
-    if re.search(r"\b(open|launch|start|run|app|application)\b", g):
-        return "task ok open"
+        return "did screenshot"
     if "remind" in g:
-        return "task ok remind"
-    return "task ok did"
+        return "did remind"
+    if re.search(r"\b(disk|storage|space|df)\b", g):
+        return "did disk check"
+    if re.search(r"\b(memory|ram|free)\b", g):
+        return "did memory check"
+    if re.search(r"\b(update|upgrade|system)\b", g):
+        return "did system update"
+    if re.search(r"\b(open|launch|start|run|app|application)\b", g):
+        return "did open"
+    return "did it"
 
 
 def _task_ctx_feedback(output, fallback="done", goal=""):
@@ -2675,17 +3185,9 @@ def _task_ctx_feedback(output, fallback="done", goal=""):
 
 
 def _screenshot_command():
-    path = "/tmp/opencode/uno_task_screen_%d.png" % os.getpid()
-    try:
-        os.makedirs("/tmp/opencode", exist_ok=True)
-    except Exception:
-        pass
-    for tool, argv in (
-        ("spectacle", ["spectacle", "-b", "-n", "-o", path]),
-        ("grim", ["grim", path]),
-        ("scrot", ["scrot", "-o", path]),
-    ):
-        if shutil.which(tool):
+    path = os.path.join(_temp_dir(), "uno_task_screen_%d.png" % os.getpid())
+    for tool, argv in _screen_capture_tools(path):
+        if shutil.which(tool) or os.path.exists(argv[0]):
             return " ".join(shlex.quote(x) for x in argv), path
     return None, path
 
@@ -2699,13 +3201,16 @@ def _auto_safe_command(cmd: str) -> bool:
     if not parts:
         return False
     head = parts[0]
-    low = cmd.strip().lower()
-    if head in ("sudo",):
+    base = os.path.basename(head)
+    if base in ("sudo",):
         return False
-    if head in ("df", "free", "ls", "ip", "ps", "uname", "pwd",
-                "spectacle", "grim", "scrot"):
+    if base in ("df", "free", "ls", "ip", "ps", "uname", "pwd",
+                "spectacle", "grim", "scrot", "screencapture",
+                "vm_stat", "sw_vers", "ifconfig"):
         return True
-    if len(parts) == 1 and shutil.which(head) and head not in (
+    if IS_MACOS and base == "open" and len(parts) >= 3 and parts[1] == "-a":
+        return bool(re.fullmatch(r"[A-Za-z0-9 ._+-]{1,64}", parts[2]))
+    if len(parts) == 1 and shutil.which(head) and base not in (
             "rm", "dd", "mkfs", "chmod", "kill", "pkill", "shutdown", "reboot",
             "poweroff", "bash", "sh", "zsh", "fish", "sudo"):
         return True
@@ -2740,7 +3245,8 @@ def execute_pc_task(goal, search_fn=None, lookup_fn=None, confirm_fn=None,
         if fast_cmd:
             lookup = {"ok": True, "command": fast_cmd,
                       "description": _describe_command(fast_cmd, []),
-                      "source": "local arch linux reference"}
+                      "source": ("local macos reference" if IS_MACOS
+                                 else "local linux reference")}
         else:
             lookup = arch_lookup(goal, search_fn=search_fn)
     if isinstance(lookup, str):
@@ -2760,7 +3266,8 @@ def execute_pc_task(goal, search_fn=None, lookup_fn=None, confirm_fn=None,
         return {"goal": goal, "command": cmd, "executed": False, "reason": reason,
                 "output": "", "ctx": build_task_ctx(goal, ok=False),
                 "source": lookup.get("source", "")}
-    log("[pc] Arch Linux lookup source: " + str(lookup.get("source", "arch linux reference")))
+    default_ref = "local macos reference" if IS_MACOS else "local linux reference"
+    log("[pc] lookup source: " + str(lookup.get("source", default_ref)))
     if lookup.get("description"):
         log("[pc] command description: " + str(lookup["description"]))
     log("[pc] proposed command: " + str(cmd))
@@ -2784,7 +3291,11 @@ def execute_pc_task(goal, search_fn=None, lookup_fn=None, confirm_fn=None,
                 "output": "", "ctx": build_task_ctx(goal, ok=False),
                 "source": lookup.get("source", "")}
     try:
-        raw = runner(argv) if runner is not None else _default_runner(argv)
+        if runner is not None:
+            raw = runner(argv)
+        else:
+            timeout = 120.0 if os.path.basename(argv[0]) == "sudo" else 20.0
+            raw = _default_runner(argv, timeout=timeout)
         rc, out, err = _normalize_runner_result(raw)
     except Exception as exc:
         rc, out, err = 1, "", repr(exc)
@@ -2801,16 +3312,17 @@ run_pc_task = execute_pc_task
 
 def execute_hid(action, backend=None, confirm_fn=None, runner=None, log=print):
     """Validate/display/confirm/run one HID action, returning a raw CTX cue."""
-    argv, reason = build_hid_command(action, backend=backend)
+    norm_action = _normalize_hid_action(action)
+    argv, reason = build_hid_command(norm_action, backend=backend)
     if argv is None:
         log("[pc] HID action blocked: " + reason)
-        return {"action": action, "command": None, "executed": False,
+        return {"action": norm_action, "command": None, "executed": False,
                 "reason": reason, "output": "", "ctx": "no data."}
     display = " ".join(shlex.quote(x) for x in argv)
     log("[pc] proposed HID action: " + display)
     if not _confirm("Execute this HID action? [y/N] ", confirm_fn=confirm_fn, log=log):
         log("[pc] HID action cancelled by user (default N).")
-        return {"action": action, "command": display, "executed": False,
+        return {"action": norm_action, "command": display, "executed": False,
                 "reason": "user denied", "output": "", "ctx": "no data."}
     try:
         raw = runner(argv) if runner is not None else _default_runner(argv)
@@ -2818,8 +3330,8 @@ def execute_hid(action, backend=None, confirm_fn=None, runner=None, log=print):
     except Exception as exc:
         rc, out, err = 1, "", repr(exc)
     text = out.strip() or err.strip() or ("exit code %d" % rc)
-    ctx = "task ok did" if rc == 0 else "no data."
-    return {"action": action, "command": display, "executed": True, "reason": "",
+    ctx = "did it" if rc == 0 else "no data."
+    return {"action": norm_action, "command": display, "executed": True, "reason": "",
             "returncode": rc, "output": text, "ctx": ctx}
 
 
@@ -2860,10 +3372,26 @@ def notify_reminder(message: str, notify_fn=None):
         except Exception:
             return None
     try:
-        argv = ["notify-send", "uno reminder", message]
-        if shutil.which("notify-send"):
-            proc = subprocess.run(argv, capture_output=True, text=True, timeout=5.0)
+        if IS_MACOS:
+            tn = shutil.which("terminal-notifier")
+            if tn:
+                proc = subprocess.run([tn, "-title", "uno reminder", "-message", str(message)],
+                                      capture_output=True, text=True, timeout=5.0)
+                if proc.returncode == 0:
+                    return True
+            script = ("display notification %s with title \"uno reminder\""
+                      % _applescript_quote(message))
+            proc = subprocess.run(["osascript", "-e", script],
+                                  capture_output=True, text=True, timeout=5.0)
             return proc.returncode == 0
+        for cand, argv in (
+            ("notify-send", ["notify-send", "uno reminder", str(message)]),
+            ("zenity", ["zenity", "--notification", "--text=uno reminder: " + str(message)]),
+            ("kdialog", ["kdialog", "--passivepopup", str(message), "5"]),
+        ):
+            if shutil.which(cand):
+                proc = subprocess.run(argv, capture_output=True, text=True, timeout=5.0)
+                return proc.returncode == 0
         return False
     except Exception:
         return False
@@ -2873,12 +3401,13 @@ def notify_reminder(message: str, notify_fn=None):
 # Serial bridge
 # ---------------------------------------------------------------------------
 class UnoBridge:
-    def __init__(self, port="/dev/ttyACM0", baud=115200, search_fn=None,
+    def __init__(self, port=None, baud=115200, search_fn=None,
                  log=print, reset_delay=1.6, runner=None, confirm_fn=None,
                  lookup_fn=None, capture_fn=None, ocr_fn=None, window_fn=None,
                  debug=False, memory_path=MEMORY_JSON_PATH, notify_fn=None):
         if serial is None:
             raise RuntimeError("pyserial is not installed in this environment")
+        port = resolve_serial_port(port)
         self.port = port
         self.log = log
         self.debug = debug
@@ -2897,11 +3426,25 @@ class UnoBridge:
         except Exception:
             pass
         self.history = []
-        self.mem_summary = "no memory"
+        self.mem_summary = build_eeprom_summary(self.memory, max_len=47)
         self.turn_count = 0
         self.reminders = []
-        self._pending_turn_mood = False
-        self.ser = serial.Serial(port, baud, timeout=0.02, write_timeout=1.0)
+        try:
+            self.ser = serial.Serial(port, baud, timeout=0.02, write_timeout=1.0)
+        except Exception as exc:
+            detected = list_serial_ports()
+            hint = ""
+            if IS_MACOS:
+                hint = (" On macOS use the /dev/cu.usbmodem* or /dev/cu.usbserial* "
+                        "device and make sure the Uno is plugged in.")
+            elif IS_LINUX:
+                hint = (" On Linux check /dev/ttyACM* or /dev/ttyUSB*, make sure your "
+                        "user is in the dialout group (sudo usermod -aG dialout $USER), "
+                        "and re-login.")
+            raise RuntimeError(
+                "could not open serial port %s: %s (detected ports: %s).%s" % (
+                    port, exc, ", ".join(detected) if detected else "none", hint)
+            ) from exc
         t0 = time.time()
         # Opening the port may reset the Uno into Optiboot; wait a bit then
         # probe with PING until the sketch answers PONG.
@@ -2926,44 +3469,9 @@ class UnoBridge:
             time.sleep(0.1)
         if not ok:
             raise RuntimeError("Uno did not respond to PING/PONG handshake on " + port)
-        # Sync birthdate + recent facts into Uno EEPROM (MEM: + /save)
-        self.sync_eeprom_memory(save=True, display=debug)
-        self.send_mood_boost()
         time.sleep(0.03)
         try:
             self.ser.reset_input_buffer()
-        except Exception:
-            pass
-
-    def _send_mem_record(self, key, value, timeout=1.0):
-        self._write_line("MEM:" + key + ":" + value)
-        end = time.time() + timeout
-        while time.time() < end:
-            line = self._read_line_raw(end)
-            if line is None:
-                break
-            if line.strip() == "saved":
-                return True
-        return False
-
-    def sync_eeprom_memory(self, save=True, display=False):
-        records = build_eeprom_records(self.memory)
-        for key, value in records:
-            self._send_mem_record(key, value)
-        if save:
-            self._write_line("/save")
-            self._drain_status(0.4)
-        summary = build_eeprom_summary(self.memory, max_len=47)
-        self.mem_summary = summary
-        if display:
-            self._debug("[pc] EEPROM synced %d records: %s" % (len(records), summary))
-        return summary
-
-    def send_mood_boost(self):
-        """Send MOOD:+ so the Uno's 4-axis emotion state trends positive."""
-        try:
-            self._write_line("MOOD:+")
-            self._drain_status(0.5)
         except Exception:
             pass
 
@@ -3007,10 +3515,8 @@ class UnoBridge:
         if kw and is_valid_keyword_list(kw):
             learned[w] = kw
             save_memory_file(self.memory, self.memory_path)
-            self.sync_eeprom_memory(save=True, display=display)
-            self.send_mood_boost()
             if display:
-                self._debug(f"[pc] learned '{w}' -> {kw}")
+                self._debug(f"[pc] cached definition '{w}' -> {kw}")
             return kw
         return None
 
@@ -3093,30 +3599,23 @@ class UnoBridge:
                     break
         return seen
 
-    def send_memory(self, text=None, display=False):
-        """Sync EEPROM key:value records, or store a compacted text note."""
-        if text is None:
-            summary = self.sync_eeprom_memory(save=True, display=False)
-        else:
-            summary = _norm_mem_field(compact_summary(text), UNO_MEM_VSZ)
-            self._send_mem_record("note", summary)
-            self.mem_summary = summary
-        if display:
-            self._debug("[pc] sticky memory sent: " + summary)
-        return summary
-
     def compact(self, display=False):
-        summary = self.send_memory(display=display)
+        """Return a local summary of the PC memory file (storage convenience)."""
+        summary = build_eeprom_summary(self.memory, max_len=47)
+        self.mem_summary = summary
+        if display:
+            self._debug("[pc] local memory summary: " + summary)
         return summary
 
     def save_memory(self, display=False):
-        self._write_line("/save")
-        self._drain_status(0.5)
+        """Persist the PC memory file only; the Uno owns its own EEPROM."""
+        save_memory_file(self.memory, self.memory_path)
         if display:
-            self._debug("[pc] /save sent to Uno")
+            self._debug("[pc] memory file saved")
         return True
 
     def see_screen(self, display=False, max_len=MAX_CTX_CHARS):
+        """Local /see_screen preview: compute the visual cue without writing to the Uno."""
         cue = screen_summary(
             max_len=max_len, capture_fn=self.capture_fn,
             ocr_fn=self.ocr_fn, window_fn=self.window_fn,
@@ -3127,9 +3626,8 @@ class UnoBridge:
         cue = str(cue).strip()[:max_len]
         if not cue or not cue.startswith("screen "):
             cue = "screen active"
-        self._write_line("CTX:" + cue)
         if display:
-            self._debug("[pc] screen cue sent: " + cue)
+            self._debug("[pc] local screen preview: " + cue)
         return cue
 
     def _task_log(self, display):
@@ -3138,17 +3636,26 @@ class UnoBridge:
         return lambda *a, **k: None
 
     def pc_task(self, goal, display=False, feed=True):
-        res = execute_pc_task(
-            goal, search_fn=self.search_fn, lookup_fn=self.lookup_fn,
-            confirm_fn=self.confirm_fn, runner=self.runner,
-            log=self._task_log(display),
-        )
+        rem = parse_reminder(goal)
+        if rem is not None:
+            # The Uno requested this tool action (e.g. [pc_task: remind me ...]);
+            # the PC only schedules the timer and returns the raw result cue.
+            seconds, msg = rem
+            rec = self.schedule_reminder(seconds, msg)
+            res = {"goal": goal, "command": None, "executed": True, "reason": "",
+                   "returncode": 0, "output": "reminder scheduled", "ctx": "did remind",
+                   "source": "pc reminder", "reminder": rec}
+        else:
+            res = execute_pc_task(
+                goal, search_fn=self.search_fn, lookup_fn=self.lookup_fn,
+                confirm_fn=self.confirm_fn, runner=self.runner,
+                log=self._task_log(display),
+            )
         ctx = res.get("ctx") or "no data."
         res["ctx"] = ctx
         if feed:
             self._write_line("CTX:" + ctx)
         if res.get("executed") and res.get("returncode", 1) == 0:
-            self._pending_turn_mood = True
             if display:
                 self._debug("[pc] completed task: " + goal)
         return res
@@ -3162,20 +3669,18 @@ class UnoBridge:
         res["ctx"] = ctx
         if feed:
             self._write_line("CTX:" + ctx)
-        if res.get("executed") and res.get("returncode", 1) == 0:
-            self._pending_turn_mood = True
         return res
 
     def _handle_local_command(self, question, display=True):
         raw = question.strip()
         low = raw.lower()
         if low == "/compact" or low.startswith("/compact "):
-            summary = self.sync_eeprom_memory(save=True, display=False)
+            summary = self.compact(display=False)
             if display:
-                self.log("pc> memory compacted: " + summary)
+                self.log("pc> memory summary: " + summary)
             return {"normalized": "/compact", "local": True, "memory": summary,
-                    "answer": "memory compacted: " + summary,
-                    "raw_answers": ["memory compacted: " + summary]}
+                    "answer": "memory summary: " + summary,
+                    "raw_answers": ["memory summary: " + summary]}
         if low == "/save" or low.startswith("/save "):
             self.save_memory(display=False)
             if display:
@@ -3211,21 +3716,20 @@ class UnoBridge:
                 if k.lower() == key or key in k.lower():
                     facts.pop(k, None)
                     removed.append("fact:" + k)
+                    mk = _norm_mem_field(k, UNO_MEM_KSZ, allow_colon=False)
+                    if mk:
+                        self._write_line("!mdel:" + mk)
             learned = self.memory.setdefault("learned_words", {})
             for k in list(learned.keys()):
                 if k.lower() == key or key in k.lower():
                     learned.pop(k, None)
                     removed.append("word:" + k)
+                    wk = _norm_mem_field("@" + k, UNO_MEM_KSZ, allow_colon=False)
+                    if wk:
+                        self._write_line("!mdel:" + wk)
             save_memory_file(self.memory, self.memory_path)
-            for item in removed:
-                kind, oldkey = item.split(":", 1)
-                if kind == "word":
-                    mem_key = "@" + _norm_mem_field(oldkey, UNO_MEM_KSZ - 1, allow_colon=False)
-                else:
-                    mem_key = _norm_mem_field(oldkey, UNO_MEM_KSZ, allow_colon=False)
-                if mem_key:
-                    self._send_mem_record(mem_key, "")
-            self.sync_eeprom_memory(save=True, display=display)
+            if removed:
+                time.sleep(0.05)
             ans = ("forgot " + ", ".join(removed)) if removed else ("not found: " + key)
             if display:
                 self.log("pc> " + ans)
@@ -3286,7 +3790,7 @@ class UnoBridge:
             "question": question, "normalized": "", "blocked": False,
             "layer": "", "category": "", "searches": [], "ctx": [],
             "answer": "", "raw_answers": [], "mood": "", "screen": "",
-            "tasks": [], "hid": [],
+            "tasks": [], "hid": [], "memories": [], "saved_facts": [],
         }
         if question.strip().startswith("/"):
             local = self._handle_local_command(question, display=display)
@@ -3313,52 +3817,8 @@ class UnoBridge:
                 self.log("pc> " + REFUSAL_LINE)
             return result
 
-        self._pending_turn_mood = False
-        qlow = expand_contractions(question).strip().lower()
-        pre_ctx = None
-        captured = None
-        rem = parse_reminder(question)
-        if rem is not None:
-            seconds, msg = rem
-            rec = self.schedule_reminder(seconds, msg)
-            result["reminder"] = rec
-            pre_ctx = "task ok remind"
-            if display:
-                self._debug(f"[pc] reminder scheduled in {seconds}s: {msg}")
-        else:
-            # 1. Automatic raw fact capture from declarative statements
-            captured = extract_fact(question)
-            if captured is not None:
-                fk, fv = captured
-                self.memory.setdefault("facts", {})[fk] = fv
-                save_memory_file(self.memory, self.memory_path)
-                self.sync_eeprom_memory(save=True, display=display)
-                self.send_mood_boost()
-                if display:
-                    self._debug(f"[pc] saved fact: {fk} -> {fv}")
-            else:
-                # 2. Deterministic tuple contexts: fact recall / relative date /
-                #    live PC vitals / clock / Uno age.
-                pre_ctx = recall_fact_ctx(question, self.memory)
-                if pre_ctx is None and re.search(r"\bhow old are you\b", qlow):
-                    pre_ctx = build_time_age_ctx(
-                        self.memory.get("birthdate", DEFAULT_BIRTHDATE),
-                        include_date=False,
-                    )
-                if pre_ctx is None and re.search(r"\bwhen were you born\b", qlow):
-                    bstr = _format_birthdate_mem(self.memory.get("birthdate", DEFAULT_BIRTHDATE))
-                    pre_ctx = f"web date : {bstr[5:] if bstr.startswith('born ') else bstr}" 
-                if pre_ctx is not None and display:
-                    self._debug(f"[pc] context tuple sent: {pre_ctx}")
-
-
-        if pre_ctx:
-            if check_safety(pre_ctx)[0]:
-                pre_ctx = "no data."
-            self._write_line("CTX:" + pre_ctx)
-            result["ctx"].append(pre_ctx)
-            time.sleep(0.02)
-
+        # No pre-question context/memory injection here: the Uno owns intent
+        # and memory decisions and requests tools/memory in its response stream.
         self._write_line("Q:" + nq)
         self.history.append(nq)
         self.turn_count += 1
@@ -3368,6 +3828,32 @@ class UnoBridge:
             if line is None:
                 raise TimeoutError("timed out waiting for Uno response")
             if line == "PONG":
+                continue
+            if line.startswith("MEMSAVE:"):
+                # Storage infrastructure only: the Uno decided to remember this.
+                body = line[8:].strip()
+                if ":" in body:
+                    k, v = body.split(":", 1)
+                    k = _norm_mem_field(k, UNO_MEM_KSZ, allow_colon=False)
+                    v = _norm_mem_field(v, UNO_MEM_VSZ, allow_colon=True)
+                    if k and v:
+                        self.memory.setdefault("facts", {})[k] = v
+                        save_memory_file(self.memory, self.memory_path)
+                        result["saved_facts"].append((k, v))
+                        if display:
+                            self._debug(f"[pc] stored Uno memory record: {k} -> {v}")
+                continue
+            if line.startswith("[mem:") and line.endswith("]"):
+                # Retrieval infrastructure only: return candidate raw records;
+                # the Uno scores them and decides which one, if any, to use.
+                query = line[5:-1].strip()
+                records = memory_retrieve(query, self.memory)
+                result["memories"].append({"query": query, "records": list(records)})
+                if display:
+                    self._debug(f"[pc] memory retrieval for {query!r}: {len(records)} record(s)")
+                for k, v in records:
+                    self._write_line(k + ":" + v)
+                self._write_line("")
                 continue
             if line.startswith("(mood:"):
                 result["mood"] = line
@@ -3384,13 +3870,12 @@ class UnoBridge:
                 learned = self.memory.setdefault("learned_words", {})
                 picked = learned.get(word, "") if word else ""
                 if not picked and word:
-                    cand = _simple_short_def(word, max_chars=200)
+                    cand = _simple_short_def(word, max_chars=120)
                     if len(cand.split()) >= 2 and word not in cand.split():
                         picked = cand
-                        # Store truncated version for Uno EEPROM (47-char value slot limit)
+                        # Uno-requested definition tool cache (not model memory).
                         learned[word] = _norm_mem_field(cand, UNO_MEM_VSZ, allow_colon=False)
                         save_memory_file(self.memory, self.memory_path)
-                        result["_sync_after"] = True
                 if not picked and word:
                     res = search_with_timeout(f"define {word} meaning", timeout=SEARCH_TIMEOUT, search_fn=self.search_fn)
                     for r in _safe_results(res):
@@ -3406,14 +3891,14 @@ class UnoBridge:
                             cand_full = _norm_mem_field(cand_full, 200, allow_colon=False)
                             if len(cand_full.split()) >= 2 and word not in cand_full.split():
                                 picked = cand_full
-                                # Store truncated version for Uno EEPROM (47-char value slot limit)
+                                # Uno-requested definition tool cache.
                                 learned[word] = _norm_mem_field(cand_full, UNO_MEM_VSZ, allow_colon=False)
                                 break
                         if picked:
                             break
                     if picked:
                         save_memory_file(self.memory, self.memory_path)
-                        result["_sync_after"] = True
+                picked = _norm_mem_field(picked, 120, allow_colon=False) if picked else ""
                 ctx = f"web what is {word} : {picked}" if (word and picked) else "no data."
                 if check_safety(ctx)[0]:
                     ctx = "no data."
@@ -3423,11 +3908,10 @@ class UnoBridge:
                     self._debug("[pc] define ctx sent: " + ctx)
                 continue
             if line == "[see_screen]":
-                img_path = capture_screen_image()
-                desc = _rich_screen_summary(img_path)
-                ctx = f"web screen : {desc}"
+                cue = self.see_screen(display=False)
+                ctx = f"web screen : {cue}"
                 if check_safety(ctx)[0]:
-                    ctx = "web screen : a screen window"
+                    ctx = "web screen : screen active"
                 self._write_line("CTX:" + ctx)
                 result["ctx"].append(ctx)
                 if display:
@@ -3463,53 +3947,12 @@ class UnoBridge:
                     self._write_line("CTX:refuse")
                     result["ctx"].append(None)
                     continue
-                qlowq = query.lower()
-                # Live PC clock / date / age tuples
-                if qlowq in ("current age", "your age", "age", "uno age"):
-                    ctx = build_time_age_ctx(
-                        self.memory.get("birthdate", DEFAULT_BIRTHDATE),
-                        include_date=False,
-                    )
+                live_ctx = build_live_tool_ctx(query, question, self.memory)
+                if live_ctx is not None:
                     if display:
-                        self._debug(f"[pc] live age ctx sent: {ctx}")
-                    self._write_line("CTX:" + ctx)
-                    result["ctx"].append(ctx)
-                    continue
-                if "year" in qlowq or "year" in expand_contractions(question).lower():
-                    yr = str(datetime.date.today().year)
-                    ctx = f"web what is the year : {yr}"
-                    if display:
-                        self._debug(f"[pc] live year ctx sent: {ctx}")
-                    self._write_line("CTX:" + ctx)
-                    result["ctx"].append(ctx)
-                    continue
-                if "todays date" in qlowq or "today date" in qlowq or qlowq in ("current date", "date"):
-                    now_d = datetime.date.today()
-                    ctx = f"web what is the year : {now_d.month:02d} {now_d.day:02d} {now_d.year:04d}"
-                    if display:
-                        self._debug(f"[pc] live date ctx sent: {ctx}")
-                    self._write_line("CTX:" + ctx)
-                    result["ctx"].append(ctx)
-                    continue
-                if (qlowq in ("current time", "time", "current date", "date")
-                        or (("time" in qlowq or "date" in qlowq)
-                            and ("current" in qlowq or "now" in qlowq))):
-                    ctx = build_time_age_ctx(
-                        self.memory.get("birthdate", DEFAULT_BIRTHDATE),
-                        include_date=("date" in qlowq and "time" not in qlowq),
-                    )
-                    if display:
-                        self._debug(f"[pc] live clock/age ctx sent: {ctx}")
-                    self._write_line("CTX:" + ctx)
-                    result["ctx"].append(ctx)
-                    continue
-                # Live Linux CPU/RAM vitals tuple
-                if re.search(r"\b(system status|pc status|how is my pc|computer status)\b", qlowq):
-                    ctx = build_pc_vitals_ctx()
-                    if display:
-                        self._debug(f"[pc] live pc vitals ctx sent: {ctx}")
-                    self._write_line("CTX:" + ctx)
-                    result["ctx"].append(ctx)
+                        self._debug(f"[pc] live tool ctx sent: {live_ctx}")
+                    self._write_line("CTX:" + live_ctx)
+                    result["ctx"].append(live_ctx)
                     continue
                 t0 = time.time()
                 if display:
@@ -3535,17 +3978,9 @@ class UnoBridge:
                 result["ctx"].append(ctx)
                 continue
             if line.startswith("a: "):
-                if result.pop("_sync_after", False):
-                    self.sync_eeprom_memory(save=True, display=display)
                 answer = line[3:].strip()
                 result["raw_answers"].append(line)
                 result["answer"] = answer
-                if self._pending_turn_mood:
-                    self._pending_turn_mood = False
-                    self.send_mood_boost()
-                if self.turn_count % 4 == 0:
-                    summary = self.sync_eeprom_memory(save=True, display=display)
-                    result["memory"] = summary
                 return result
             # Ignore any other status text, but keep waiting for a:.
 
@@ -3557,7 +3992,9 @@ class UnoBridge:
 # ---------------------------------------------------------------------------
 def main():
     ap = argparse.ArgumentParser(description="PC bridge for UNO-LLM")
-    ap.add_argument("--port", default="/dev/ttyACM0")
+    ap.add_argument("--port", default=None,
+                    help="serial port (default: auto-detect; e.g. /dev/cu.usbmodem1101 "
+                         "on macOS or /dev/ttyACM0 on Linux; env UNO_PORT overrides)")
     ap.add_argument("--ask", action="append", default=None,
                     help="ask one question and exit (repeatable)")
     ap.add_argument("--no-reset-delay", action="store_true")
@@ -3565,7 +4002,8 @@ def main():
                     help="show [pc] debug logs (search/ctx/screen details)")
     args = ap.parse_args()
 
-    bridge = UnoBridge(args.port, reset_delay=0.2 if args.no_reset_delay else 1.6,
+    port = resolve_serial_port(args.port)
+    bridge = UnoBridge(port, reset_delay=0.2 if args.no_reset_delay else 1.6,
                        debug=args.debug)
     try:
         if args.ask:
@@ -3573,7 +4011,7 @@ def main():
                 res = bridge.ask(q)
                 print()
             return
-        print("UNO-LLM bridge ready. Type a question, or 'exit'/'quit'.")
+        print(f"UNO-LLM bridge ready on {port}. Type a question, or 'exit'/'quit'.")
         print("Commands: /compact /save /see_screen /task <goal> /hid <action>")
         print("Layer 2 safety filter active; DuckDuckGo SafeSearch strict.")
         while True:

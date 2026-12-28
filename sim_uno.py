@@ -3,9 +3,10 @@
 sim_uno.py -- bit-exact integer reference model of the AVR firmware.
 
 It parses the generated model_weights.h so that the Python simulation uses the
-exact same packed 4-bit weights, int8 biases, exponents and softmax LUT as the
-Arduino sketch.  All arithmetic (rounding, clipping, integer square root,
-Q15 softmax, int8 KV cache, int4 per-row-scaled weights) mirrors uno_llm.ino.
+exact same packed 3-bit (or 4-bit) weights/embeddings, exponents and softmax
+LUT as the Arduino sketch.  All arithmetic (rounding, clipping, integer square
+root, Q15 softmax, int8 KV cache/activations, per-row power-of-two scaled
+weights and embeddings) mirrors uno_llm.ino.
 """
 import re
 import math
@@ -163,26 +164,32 @@ def parse_header(path):
         arrays[name] = vals
 
     layers = []
+    has_bias = bool(macros.get("MODEL_HAS_BIAS", 1))
+    nptrs = 18 if has_bias else 12
     lm = re.search(r"LAYERS\[\]\s+PROGMEM\s*=\s*\{(.*?)\};", txt, re.S)
     if not lm:
         raise ValueError("no LAYERS table in header")
     for line in re.findall(r"\{([^{}]*)\}", lm.group(1)):
         parts = [p.strip() for p in line.split(",") if p.strip()]
-        # 18 pointers (6 weights, 6 row-scale arrays, 6 biases), 4 exps, gain
-        if len(parts) < 23:
+        # 18 pointers (6 weights, 6 row-scale arrays, 6 biases) or 12, then 4 exps, gain
+        if len(parts) < nptrs + 5:
             raise ValueError("bad layer spec: " + line)
-        ptrs = parts[:18]
-        nums = [int(x) for x in parts[18:]]
-        layers.append({
+        ptrs = parts[:nptrs]
+        nums = [int(x) for x in parts[nptrs:]]
+        ly = {
             "wq": ptrs[0], "wk": ptrs[1], "wv": ptrs[2], "wo": ptrs[3],
             "w1": ptrs[4], "w2": ptrs[5],
             "swq": ptrs[6], "swk": ptrs[7], "swv": ptrs[8], "swo": ptrs[9],
             "sw1": ptrs[10], "sw2": ptrs[11],
-            "bq": ptrs[12], "bk": ptrs[13], "bv": ptrs[14], "bo": ptrs[15],
-            "b1": ptrs[16], "b2": ptrs[17],
             "eq": nums[0], "ek": nums[1], "ev": nums[2], "eh": nums[3],
             "gain": nums[4],
-        })
+        }
+        if has_bias:
+            ly.update({
+                "bq": ptrs[12], "bk": ptrs[13], "bv": ptrs[14], "bo": ptrs[15],
+                "b1": ptrs[16], "b2": ptrs[17],
+            })
+        layers.append(ly)
     lut = arrays.get("ATTN_LUT", ATTN_LUT)
     return macros, arrays, layers, lut
 
@@ -202,7 +209,12 @@ class ModelSpec:
         self.e_x = M["MODEL_E_X"]
         self.e_norm = M["MODEL_E_NORM"]
         self.e_e = M["MODEL_E_EMB"]
+        self.e_pos = M["MODEL_E_POS"]
         self.emb4 = bool(M.get("MODEL_EMB4", 0))
+        self.qbits = int(M.get("MODEL_QBITS", 4))
+        self.emb_qbits = int(M.get("MODEL_EMB_BITS", 4))
+        self.pos_qbits = int(M.get("MODEL_POS_BITS", self.emb_qbits))
+        self.has_bias = bool(M.get("MODEL_HAS_BIAS", 1))
         if M.get("MODEL_SC4", 0):
             for nm in list(self.arrays):
                 if (nm in ("TOK_SCALE", "POS_SCALE") or
@@ -217,32 +229,95 @@ class ModelSpec:
         assert self.hd == self.kv, "shared K/V assumes head_dim == kv_dim"
         assert len(self.layers) == self.L
 
+    def _row_bytes(self, in_dim):
+        return (in_dim * self.qbits + 7) // 8
+
+    def _row_weights(self, arr, row, in_dim):
+        """Unpack one weight row (qbits 3 or 4) exactly like the firmware."""
+        if self.qbits == 4:
+            nb = in_dim // 2
+            base = row * nb
+            out = []
+            for bi in range(nb):
+                byte = arr[base + bi]
+                out.append(nib_signed(byte & 0xF))
+                out.append(nib_signed(byte >> 4))
+            return out
+        if self.qbits == 3:
+            nb = self._row_bytes(in_dim)
+            base = row * nb
+            buf = 0
+            nbits = 0
+            p = base
+            out = []
+            for _ in range(in_dim):
+                if nbits < 3:
+                    buf |= arr[p] << nbits
+                    p += 1
+                    nbits += 8
+                v = buf & 7
+                out.append(v - 8 if v >= 4 else v)
+                buf >>= 3
+                nbits -= 3
+            return out
+        raise ValueError("unsupported qbits %r" % self.qbits)
+
+    def _decode_row(self, arr, row, in_dim, qbits, codebook=False):
+        nbytes = (in_dim * qbits + 7) // 8
+        base = row * nbytes
+        out = []
+        if qbits == 1:
+            for i in range(in_dim):
+                out.append(1 if ((arr[base + (i >> 3)] >> (i & 7)) & 1) else -1)
+        elif qbits == 2 and codebook:
+            for i in range(in_dim):
+                c = (arr[base + (i >> 2)] >> (2 * (i & 3))) & 3
+                out.append(2 * c - 3)
+        elif qbits == 2:
+            for i in range(in_dim):
+                c = (arr[base + (i >> 2)] >> (2 * (i & 3))) & 3
+                out.append(c - 4 if c >= 2 else c)
+        elif qbits == 3:
+            buf = 0; nb = 0; p = base
+            for _ in range(in_dim):
+                if nb < 3:
+                    buf |= arr[p] << nb; p += 1; nb += 8
+                v = buf & 7
+                out.append(v - 8 if v >= 4 else v)
+                buf >>= 3; nb -= 3
+        elif qbits == 4:
+            for bi in range(nbytes):
+                byte = arr[base + bi]
+                out.append(nib_signed(byte & 0xF))
+                out.append(nib_signed(byte >> 4))
+        else:
+            raise ValueError("unsupported qbits %r" % qbits)
+        return out[:in_dim]
+
     def build_kv(self, tok, pos):
-        x = [0] * self.d
         ta = self.arrays["W_TOK"]
         pa = self.arrays["W_POS"]
-        if self.emb4:
-            nbytes = self.d // 2
-            tbase = tok * nbytes
-            pbase = pos * nbytes
-            et = self.arrays["TOK_SCALE"][tok]
-            ep = self.arrays["POS_SCALE"][pos]
-            eb = min(et, ep, self.e_x)
-            for i in range(self.d):
-                tb = ta[tbase + (i >> 1)]
-                pb = pa[pbase + (i >> 1)]
-                qt = nib_signed(tb & 0xF if (i & 1) == 0 else tb >> 4)
-                qp = nib_signed(pb & 0xF if (i & 1) == 0 else pb >> 4)
-                s = (qt << (et - eb)) + (qp << (ep - eb))
-                x[i] = clamp(rshift_round(s, self.e_x - eb), -127, 127)
-            return x
-        tbase = tok * self.d
-        pbase = pos * self.d
+        qmax = (1 << (self.qbits - 1)) - 1
+        # Token rows use emb_qbits; position rows use pos_qbits (default same).
+        tq = self._decode_row(ta, tok, self.d, self.emb_qbits, codebook=(self.emb_qbits == 2))
+        pq = self._decode_row(pa, pos, self.d, self.pos_qbits, codebook=(self.pos_qbits == 2))
+        # legacy 8-bit embedding header support
+        if self.emb_qbits == 8:
+            tq = ta[tok * self.d:(tok + 1) * self.d]
+            pq = pa[pos * self.d:(pos + 1) * self.d]
+        et = self.arrays["TOK_SCALE"][tok]
+        ep = self.e_pos
+        eb = min(et, ep, self.e_x)
+        x = [0] * self.d
         for i in range(self.d):
-            x[i] = clamp(ta[tbase + i] + pa[pbase + i], -127, 127)
+            s = (tq[i] << (et - eb)) + (pq[i] << (ep - eb))
+            x[i] = clamp(rshift_round(s, self.e_x - eb), -127, 127)
         return x
 
     def _dot_packed(self, inp, arr, row, in_dim):
+        if self.qbits != 4:
+            w = self._row_weights(arr, row, in_dim)
+            return sum(inp[i] * w[i] for i in range(in_dim))
         nbytes = in_dim >> 1
         base = row * nbytes
         acc = 0
@@ -293,7 +368,10 @@ class ModelSpec:
             eq, ek, ev, eh = ly["eq"], ly["ek"], ly["ev"], ly["eh"]
             wq, wk, wv = self.arrays[ly["wq"]], self.arrays[ly["wk"]], self.arrays[ly["wv"]]
             swq, swk, swv = self.arrays[ly["swq"]], self.arrays[ly["swk"]], self.arrays[ly["swv"]]
-            bq, bk, bv = self.arrays[ly["bq"]], self.arrays[ly["bk"]], self.arrays[ly["bv"]]
+            if self.has_bias:
+                bq, bk, bv = self.arrays[ly["bq"]], self.arrays[ly["bk"]], self.arrays[ly["bv"]]
+            else:
+                bq, bk, bv = [0] * d, [0] * kv_dim, [0] * kv_dim
             q = [0] * d
             for i in range(d):
                 q[i] = lin_row(xn, wq, swq, i, d, self.e_norm, eq, 127, bq)
@@ -341,7 +419,7 @@ class ModelSpec:
 
             swo = self.arrays[ly["swo"]]
             wo = self.arrays[ly["wo"]]
-            bo = self.arrays[ly["bo"]]
+            bo = self.arrays[ly["bo"]] if self.has_bias else [0] * d
             for i in range(d):
                 a = self._row_linear(q, wo, i, d)
                 sh = self.e_x - (ev + swo[i])
@@ -351,17 +429,25 @@ class ModelSpec:
             xn2 = self.rmsnorm(x)
             sw1, sw2 = self.arrays[ly["sw1"]], self.arrays[ly["sw2"]]
             w1, w2 = self.arrays[ly["w1"]], self.arrays[ly["w2"]]
-            b1, b2 = self.arrays[ly["b1"]], self.arrays[ly["b2"]]
+            if self.has_bias:
+                b1, b2 = self.arrays[ly["b1"]], self.arrays[ly["b2"]]
+            else:
+                b1, b2 = [0] * self.ff, [0] * d
             acc_out = [0] * d
             nbytes = d >> 1
             for j in range(self.ff):
                 hj = lin_row(xn2, w1, sw1, j, d, self.e_norm, eh, 127, b1, relu=True)
                 if hj:
-                    wbase = j * nbytes
-                    for bi in range(nbytes):
-                        byte = w2[wbase + bi]
-                        acc_out[2 * bi] += hj * nib_signed(byte & 0xF)
-                        acc_out[2 * bi + 1] += hj * nib_signed(byte >> 4)
+                    if self.qbits == 4:
+                        wbase = j * nbytes
+                        for bi in range(nbytes):
+                            byte = w2[wbase + bi]
+                            acc_out[2 * bi] += hj * nib_signed(byte & 0xF)
+                            acc_out[2 * bi + 1] += hj * nib_signed(byte >> 4)
+                    else:
+                        wrow = self._row_weights(w2, j, d)
+                        for i in range(d):
+                            acc_out[i] += hj * wrow[i]
             for i in range(d):
                 sh = self.e_x - (eh + sw2[i])
                 y = clamp(rshift_round(acc_out[i], sh) + b2[i], -127, 127)
@@ -374,16 +460,18 @@ class ModelSpec:
         tok_arr = self.arrays["W_TOK"]
         best_id = 0
         best_val = None
-        if self.emb4:
-            nbytes = self.d // 2
+        if self.emb_qbits in (2, 3, 4):
             sc = self.arrays["TOK_SCALE"]
             for v in range(self.vocab):
-                base = v * nbytes
-                dot = 0
-                for bi in range(nbytes):
-                    byte = tok_arr[base + bi]
-                    dot += xf[2 * bi] * nib_signed(byte & 0xF)
-                    dot += xf[2 * bi + 1] * nib_signed(byte >> 4)
+                if self.emb_qbits == 2:
+                    nb = (self.d * 2 + 7) // 8
+                    base = v * nb
+                    dot = 0
+                    for i in range(self.d):
+                        c = (tok_arr[base + (i >> 2)] >> (2 * (i & 3))) & 3
+                        dot += xf[i] * (2 * c - 3)
+                else:
+                    dot = self._dot_packed(xf, tok_arr, v, self.d)
                 a = rshift_round(dot, self.e_x - sc[v])
                 if best_val is None or a > best_val:
                     best_val = a

@@ -1,21 +1,35 @@
 /*
- * uno_llm.ino -- UNO-LLM: a 4-bit character Transformer + tool calling +
- * on-device safety on an Arduino Uno R3 (ATmega328P, 16 MHz, 32 KB flash,
- * 2 KB SRAM).
+ * uno_llm.ino -- UNO-LLM: a 49,152-parameter 3-bit Transformer with tool
+ * calling, slot-based context grounding, EEPROM facts and on-device safety
+ * on an Arduino Uno R3 (ATmega328P, 16 MHz, 32 KB flash, 2 KB SRAM).
+ *
+ * All model inference, intent decisions, tool selection, context
+ * interpretation and final response wording run on the Uno.  The PC bridge
+ * only executes tools / web search / storage and returns raw result tuples.
  *
  * Serial protocol (115200 baud, 8N1, direct UART registers):
  *   PC -> Uno : PING\n
  *   Uno -> PC : PONG\n
- *   PC -> Uno : Q:<lowercase question>?\n
- *   Uno -> PC : [search: <keywords>]\n            (optional tool call)
- *   PC -> Uno : CTX:<normalised safe snippet>\n   (within 3000 ms)
+ *   PC -> Uno : Q:<normalised question>?\n      (raw question line also ok)
+ *   Uno -> PC : MEMSAVE:<key>:<value>\n         (Uno decided to remember)
+ *               [mem: <question>]\n             (ask PC for raw fact records)
+ *   PC -> Uno : <key>:<value>\n ... blank line  (candidate records)
+ *   Uno -> PC : [search: <query>]\n
+ *               [pc_task: <goal>]\n
+ *               [hid: <action>]\n
+ *               [see_screen]\n
+ *               [define: <word>]\n
+ *   PC -> Uno : CTX:<raw ctx tuple>\n           (within 8000 ms)
  *               or CTX:refuse\n
  *   Uno -> PC : a: <answer>\n
+ *   PC -> Uno : !mdel:<key>\n                   (delete one EEPROM fact)
  *
- * The PC may also send a raw question line without the "Q:" prefix.  All
- * model weights, biases, blocklist entries and strings live in flash
- * (PROGMEM); the only large SRAM arrays are the packed int4 KV cache and the
- * fixed-point work buffers.
+ * Context tuples: "web <key> : <value>", "fact <key> : <value>", raw
+ * "did <task>", "no data.".  Slot tokens (<name>, <value>, <word>) keep the
+ * token stream short; raw slot text is substituted into the final answer.
+ *
+ * All weights and strings live in flash (PROGMEM); the large SRAM arrays are
+ * the int8 K/V cache and fixed-point work buffers.
  */
 #include <Arduino.h>
 #include <avr/pgmspace.h>
@@ -32,7 +46,7 @@
 #define KV_DIM     MODEL_KV_DIM
 #define D_FF       MODEL_FF
 #define SEQ_LEN    MODEL_SEQ_LEN
-#define WROW       (D_MODEL / 2)
+#define WROW       ((D_MODEL * MODEL_QBITS + 7) / 8)
 #define KV_HALF    (KV_DIM / 2)
 #define MAX_GEN_TOKENS 32
 #define CTX_RESERVE_TOKENS 24
@@ -46,9 +60,6 @@
 #define MEM_SLOT (2 + MEM_KSZ + MEM_VSZ)
 #define SLOT_BUF_LEN 200
 #define SLOT_NONE 0xFFFF
-#define QUEST_ID   3
-#define DOT_ID     4
-#define EXCL_ID    7
 
 /* ------------------------------------------------------------------ */
 /* Direct UART (no Serial object, saves ~180 B SRAM and some flash)   */
@@ -78,32 +89,6 @@ static void uart_flush_rx(void) {
   while (UCSR0A & _BV(RXC0)) { (void)UDR0; }
 }
 
-/* ------------------------------------------------------------------ */
-/* On-chip conversational QoL string banks (PROGMEM)                  */
-/* ------------------------------------------------------------------ */
-static const char GREET_REPLIES[] PROGMEM =
-  "hi\0hey\0yo\0";
-static const char HELP_TEXT[] PROGMEM =
-  "chat joke\0";
-static const char JOKES[] PROGMEM =
-  "why did the chicken cross the road? to get to the other side.\0";
-static const char DONT_KNOW[] PROGMEM =
-  "unsure.\0"
-  "i haven't learned that yet.\0";
-static const char IDENTITY_TEXT[] PROGMEM =
-  "i am uno.\0"
-  "i am an arduino.\0";
-
-/* ------------------------------------------------------------------ */
-/* Q&A generalization table (PROGMEM)                                 */
-/* Known question-prefix -> answer pairs.  When the model has no      */
-/* context for a question, we check if the question starts with any   */
-/* stored prefix; if so, return the stored answer.  This lets the Uno */
-/* answer similar questions it wasn't explicitly trained on.          */
-/* ------------------------------------------------------------------ */
-#define QA_QLEN 34
-#define QA_ALEN 60
-
 static inline bool is_word_char(char c) {
   return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
 }
@@ -113,14 +98,9 @@ static bool __attribute__((noinline)) starts_P(const char *s, const char *p, uin
 }
 
 /* ------------------------------------------------------------------ */
-/* Sticky memory state (no emotion engine)                            */
+/* Helpers: word-boundary scan list for memory/intent routing          */
 /* ------------------------------------------------------------------ */
-static uint16_t last_active = 0;
-static uint16_t last_blink = 0;
-static uint16_t rng_state = 0x4149;
-
 static bool scan_list(const char *s, uint8_t len, const char *list);
-static uint16_t rand16(void);
 
 /* Full substring scan with word-boundary on both sides (incoming text / lists). */
 static bool scan_list(const char *s, uint8_t len, const char *list) {
@@ -233,16 +213,19 @@ static void rmsnorm(const int8_t *in, int8_t *out) {
     out[i] = clamp8(rshift_round((int32_t)in[i] * factor, 8), -127, 127);
 }
 
-/* Dot product of int8 input[32] with one packed int4 weight row (16 B).
- * Max magnitude 32*127*8 = 32512 fits in int16. */
+/* Dot product of int8 input with one packed signed 3-bit weight row.
+ * Bit stream is LSB-first: 8 weights -> 3 bytes (WROW = 12 B for d=32).
+ * Max magnitude 32*127*4 = 16256 fits in int16. */
 static int16_t dot_row32(const int8_t *in, const uint8_t *wrow) {
   int16_t acc = 0;
-  for (uint8_t b = 0; b < WROW; b++) {
-    uint8_t wb = pgm_read_byte(wrow + b);
-    int8_t lo = (int8_t)(wb << 4) >> 4;
-    int8_t hi = (int8_t)wb >> 4;
-    acc += (int16_t)in[2 * b] * lo;
-    acc += (int16_t)in[2 * b + 1] * hi;
+  const uint8_t *p = wrow;
+  uint16_t buf = 0;
+  uint8_t nb = 0;
+  for (uint8_t i = 0; i < D_MODEL; i++) {
+    if (nb < 3) { buf |= (uint16_t)(pgm_read_byte(p++) << nb); nb += 8; }
+    int8_t w = (int8_t)((uint8_t)buf << 5) >> 5;
+    buf >>= 3; nb -= 3;
+    acc += (int16_t)in[i] * w;
   }
   return acc;
 }
@@ -252,12 +235,10 @@ static inline int8_t nibble_get(const uint8_t *arr, uint16_t idx) {
   return (idx & 1) ? ((int8_t)b >> 4) : ((int8_t)(b << 4) >> 4);
 }
 static int8_t lin_elem(const int8_t *in, const uint8_t *wrow,
-                       const uint8_t *sarr, uint16_t sidx, const int8_t *bias_ptr,
-                       int8_t base_shift) {
+                       const uint8_t *sarr, uint16_t sidx, int8_t base_shift) {
   int16_t a = dot_row32(in, wrow);
   int8_t shift = (int8_t)(base_shift - nibble_get(sarr, sidx));
-  int32_t y = rshift_round(a, shift) + (int8_t)pgm_read_byte(bias_ptr);
-  return clamp8(y, -127, 127);
+  return clamp8(rshift_round(a, shift), -127, 127);
 }
 
 
@@ -284,18 +265,22 @@ static uint16_t attn_weight(int16_t delta, uint32_t gain) {
 /* ------------------------------------------------------------------ */
 static void forward_step(uint8_t pos, uint16_t tok) {
   {
-    const uint8_t *tp = W_TOK + (uint16_t)tok * WROW;
-    const uint8_t *pp = W_POS + (uint16_t)pos * WROW;
+    const uint8_t *tp = W_TOK + (uint16_t)tok * MODEL_EMB_ROW;
+    const uint8_t *pp = W_POS + (uint16_t)pos * MODEL_POS_ROW;
     int8_t et = (int8_t)(nibble_get(TOK_SCALE, tok));
-    int8_t ep = (int8_t)(nibble_get(POS_SCALE, pos));
+    int8_t ep = MODEL_E_POS;
     int8_t eb = et < ep ? et : ep;
     if (MODEL_E_X < eb) eb = MODEL_E_X;
-    for (uint8_t b = 0; b < WROW; b++) {
-      uint8_t tb = pgm_read_byte(tp + b), pb = pgm_read_byte(pp + b);
-      int16_t s0 = ((int16_t)((int8_t)(tb << 4) >> 4) << (et - eb)) + ((int16_t)((int8_t)(pb << 4) >> 4) << (ep - eb));
-      int16_t s1 = ((int16_t)((int8_t)tb >> 4) << (et - eb)) + ((int16_t)((int8_t)pb >> 4) << (ep - eb));
-      xbuf[2 * b]     = clamp8(rshift_round(s0, (int8_t)(MODEL_E_X - eb)), -127, 127);
-      xbuf[2 * b + 1] = clamp8(rshift_round(s1, (int8_t)(MODEL_E_X - eb)), -127, 127);
+    uint16_t bt = 0, bp = 0;
+    uint8_t nt = 0, np = 0;
+    for (uint8_t i = 0; i < D_MODEL; i++) {
+      if (nt < 3) { bt |= (uint16_t)(pgm_read_byte(tp++) << nt); nt += 8; }
+      if (np < 3) { bp |= (uint16_t)(pgm_read_byte(pp++) << np); np += 8; }
+      int16_t qt = (int8_t)((uint8_t)bt << 5) >> 5;
+      int16_t qp = (int8_t)((uint8_t)bp << 5) >> 5;
+      bt >>= 3; nt -= 3; bp >>= 3; np -= 3;
+      int16_t s = (qt << (et - eb)) + (qp << (ep - eb));
+      xbuf[i] = clamp8(rshift_round(s, (int8_t)(MODEL_E_X - eb)), -127, 127);
     }
   }
 
@@ -323,25 +308,18 @@ static void forward_step(uint8_t pos, uint16_t tok) {
     const uint8_t *swo_p = (const uint8_t *)pgm_read_word(&L->swo);
     const uint8_t *sw1_p = (const uint8_t *)pgm_read_word(&L->sw1);
     const uint8_t *sw2_p = (const uint8_t *)pgm_read_word(&L->sw2);
-    const int8_t *bq_p = (const int8_t *)pgm_read_word(&L->bq);
-    const int8_t *bk_p = (const int8_t *)pgm_read_word(&L->bk);
-    const int8_t *bv_p = (const int8_t *)pgm_read_word(&L->bv);
-    const int8_t *bo_p = (const int8_t *)pgm_read_word(&L->bo);
-    const int8_t *b1_p = (const int8_t *)pgm_read_word(&L->b1);
-    const int8_t *b2_p = (const int8_t *)pgm_read_word(&L->b2);
-
     /* --- RMSNorm + Q/K/V projections --- */
     rmsnorm(xbuf, xnbuf);
     for (uint8_t i = 0; i < D_MODEL; i++) {
       work.q[i] = lin_elem(xnbuf, wq_p + (uint16_t)i * WROW,
-                           swq_p, i, bq_p + i, (int8_t)(eq - MODEL_E_NORM));
+                           swq_p, i, (int8_t)(eq - MODEL_E_NORM));
     }
     for (uint8_t i = 0; i < KV_DIM; i++) {
       kbase[(uint16_t)pos * KV_DIM + i] =
-        lin_elem(xnbuf, wk_p + (uint16_t)i * WROW, swk_p, i, bk_p + i,
+        lin_elem(xnbuf, wk_p + (uint16_t)i * WROW, swk_p, i,
                  (int8_t)(ek - MODEL_E_NORM));
       vbase[(uint16_t)pos * KV_DIM + i] =
-        lin_elem(xnbuf, wv_p + (uint16_t)i * WROW, swv_p, i, bv_p + i,
+        lin_elem(xnbuf, wv_p + (uint16_t)i * WROW, swv_p, i,
                  (int8_t)(ev - MODEL_E_NORM));
     }
 
@@ -379,7 +357,7 @@ static void forward_step(uint8_t pos, uint16_t tok) {
     {
       for (uint8_t i = 0; i < D_MODEL; i++) {
         int8_t y = lin_elem(xnbuf, wo_p + (uint16_t)i * WROW, swo_p, i,
-                            bo_p + i, (int8_t)(MODEL_E_X - ev));
+                            (int8_t)(MODEL_E_X - ev));
         xbuf[i] = clamp8((int16_t)xbuf[i] + y, -127, 127);
       }
     }
@@ -390,173 +368,46 @@ static void forward_step(uint8_t pos, uint16_t tok) {
       rmsnorm(xbuf, xnbuf);
       for (uint16_t j = 0; j < D_FF; j++) {
         int8_t hj = lin_elem(xnbuf, w1_p + (uint16_t)j * WROW, sw1_p, j,
-                             b1_p + j, (int8_t)(eh - MODEL_E_NORM));
+                             (int8_t)(eh - MODEL_E_NORM));
         if (hj < 0) hj = 0;
         if (hj) {
-          const uint8_t *w2row = w2_p + (uint16_t)j * WROW;
-          for (uint8_t b = 0; b < WROW; b++) {
-            uint8_t wb = pgm_read_byte(w2row + b);
-            int8_t lo = (int8_t)(wb << 4) >> 4;
-            int8_t hi = (int8_t)wb >> 4;
-            work.acc[2 * b]     += (int16_t)hj * lo;
-            work.acc[2 * b + 1] += (int16_t)hj * hi;
+          const uint8_t *p = w2_p + (uint16_t)j * WROW;
+          uint16_t buf = 0;
+          uint8_t nb = 0;
+          for (uint8_t i = 0; i < D_MODEL; i++) {
+            if (nb < 3) { buf |= (uint16_t)(pgm_read_byte(p++) << nb); nb += 8; }
+            int8_t w = (int8_t)((uint8_t)buf << 5) >> 5;
+            buf >>= 3; nb -= 3;
+            work.acc[i] += (int16_t)hj * w;
           }
         }
       }
       for (uint8_t i = 0; i < D_MODEL; i++) {
         int8_t sh2 = (int8_t)(MODEL_E_X - (eh + (int8_t)nibble_get(sw2_p, i)));
-        int8_t y = clamp8(rshift_round(work.acc[i], sh2) + (int8_t)pgm_read_byte(b2_p + i), -127, 127);
+        int8_t y = clamp8(rshift_round(work.acc[i], sh2), -127, 127);
         xbuf[i] = clamp8((int16_t)xbuf[i] + y, -127, 127);
       }
     }
   }
 }
 
-static uint16_t rand16(void) {
-  rng_state ^= rng_state << 7;
-  rng_state ^= rng_state >> 9;
-  rng_state ^= rng_state << 8;
-  return rng_state;
-}
-
-/* Pick a random null-terminated string from a PROGMEM bank. */
-static const char *pick_string(const char *bank) {
-  uint8_t count = 0;
-  const char *p = bank;
-  while (pgm_read_byte(p)) {
-    uint8_t len = 0;
-    while (pgm_read_byte(p + len)) len++;
-    p += len + 1;
-    count++;
-  }
-  if (count == 0) return PSTR("");
-  uint8_t pick = (uint8_t)(rand16() % count);
-  p = bank;
-  for (uint8_t i = 0; i < pick; i++) {
-    while (pgm_read_byte(p)) p++;
-    p++;
-  }
-  return p;
-}
-
-/* --- on-chip QoL detectors (text is already canonicalized lowercase) --- */
-static bool is_greeting(const char *s, uint8_t len) {
-  return scan_list(s, len, PSTR("hi\0hello\0hey\0howdy\0"));
-}
-
-static bool is_help_request(const char *s, uint8_t len) {
-  return scan_list(s, len, PSTR("help\0what can you do\0"));
-}
-
-static bool is_joke_request(const char *s, uint8_t len) {
-  return scan_list(s, len, PSTR("joke\0tell me a joke\0"));
-}
-
-static bool is_how_are_you(const char *s, uint8_t len) {
-  return scan_list(s, len, PSTR("how are you\0how is it going\0"));
-}
-
-static bool is_identity_request(const char *s, uint8_t len) {
-  return scan_list(s, len, PSTR("who are you\0what is your name\0"));
-}
-
-/* --- on-chip QoL handlers --- */
-static void send_greeting(void) {
+/* --- fallback / acknowledgement responses (model handles conversation) --- */
+static void send_unsure(void) {
   send_answer_head();
-  uart_puts_P(pick_string(GREET_REPLIES));
-  uart_putc('\n');
+  uart_puts_P(PSTR("unsure.\n"));
 }
 
-static void send_help(void) {
-  send_answer_head();
-  uart_puts_P(HELP_TEXT);
-  uart_putc('\n');
-}
-
-static void send_joke(void) {
-  send_answer_head();
-  uart_puts_P(pick_string(JOKES));
-  uart_putc('\n');
-}
-
-static void send_how_are_you(void) {
-  send_answer_head();
-  uart_puts_P(PSTR("im fine.\n"));
-}
-
-static void send_identity(void) {
-  send_answer_head();
-  uart_puts_P(PSTR("i am uno"));
-  uart_putc('\n');
-}
-
-/* Top-3 sampling weighted by logit margin, temperature scaled with mood_energy.
- * Higher energy -> higher temperature -> more varied, less greedy replies.
- * Falls back toward greedy when the top logit wins by a wide margin. */
-static uint16_t recent_toks[3];
-static uint8_t recent_n = 0;
-
-static void reset_recent(void) {
-  recent_n = 0;
-}
-
-static void push_recent(uint16_t t) {
-  for (uint8_t i = 2; i > 0; i--) recent_toks[i] = recent_toks[i - 1];
-  recent_toks[0] = t;
-  if (recent_n < 3) recent_n++;
-}
-
-/* Punctuation/tool tags and common glue words are never repetition-penalised. */
-static bool penalty_exempt(uint16_t t) {
-  if (t <= 12) return true;
-  return t == 14 || (t >= 35 && t <= 39) ||
-         t == 58 || (t >= 62 && t <= 64);
-}
-
-static uint16_t predict_next(bool allow_sample, uint8_t gen) {
+/* Greedy next-token prediction, matching Python eval_exact()/sim_uno.py. */
+static uint16_t predict_next(void) {
   rmsnorm(xbuf, xnbuf);
-  int16_t top_s[3] = {-32768, -32768, -32768};
-  uint16_t top_id[3] = {EOS_ID, EOS_ID, EOS_ID};
+  int16_t best_s = -32768;
+  uint16_t best_id = EOS_ID;
   for (uint16_t v = 0; v < MODEL_VOCAB; v++) {
-    int16_t s = (int16_t)rshift_round(dot_row32(xnbuf, W_TOK + (uint16_t)v * WROW), (int8_t)(MODEL_E_X - nibble_get(TOK_SCALE, v)));
-    if (slot_tok != SLOT_NONE && v == slot_tok) { for (uint8_t r = 0; r < recent_n; r++) if (recent_toks[r] == v) { s -= 3500; break; } }
-    /* Raw pre-argmax logits here span ~6-8k (sigma ~950), with top-1
-     * margins commonly 300-2000 but sometimes <100.  A 6-point nudge is
-     * <0.1% of the range / ~0.6% of sigma: it breaks near-duplicate loops
-     * without overriding the model's top-1 clause trajectory. */
-    if (allow_sample && v >= 78 && !penalty_exempt(v)) {
-      for (uint8_t r = 0; r < recent_n; r++) {
-        if (recent_toks[r] == v) { s -= 3; break; }
-      }
-    }
-
-    if (s > top_s[0]) {
-      top_s[2] = top_s[1]; top_id[2] = top_id[1];
-      top_s[1] = top_s[0]; top_id[1] = top_id[0];
-      top_s[0] = s;        top_id[0] = v;
-    } else if (s > top_s[1]) {
-      top_s[2] = top_s[1]; top_id[2] = top_id[1];
-      top_s[1] = s;        top_id[1] = v;
-    } else if (s > top_s[2]) {
-      top_s[2] = s;        top_id[2] = v;
-    }
+    int16_t s = (int16_t)rshift_round(dot_row32(xnbuf, W_TOK + (uint16_t)v * WROW),
+                                      (int8_t)(MODEL_E_X - nibble_get(TOK_SCALE, v)));
+    if (s > best_s) { best_s = s; best_id = v; }
   }
-  uint16_t b0 = top_id[0];
-  if (!allow_sample || b0 == EOS_ID || (b0 >= 8 && b0 <= 12) || (b0 >= 18 && b0 <= 27)) {
-    return b0;
-  }
-  int16_t thresh = 10;
-  int16_t margin = top_s[0] - top_s[1];
-  if (margin >= thresh) return b0;
-  uint16_t w0 = (uint16_t)thresh;
-  uint16_t w1 = (uint16_t)(thresh - margin);
-  int16_t m2 = top_s[0] - top_s[2];
-  uint16_t w2 = (m2 < thresh) ? (uint16_t)(thresh - m2) : 0;
-  uint16_t sumw = w0 + w1 + w2;
-  uint16_t r = rand16() % sumw;
-  if (r < w0) return top_id[0];
-  if (r < w0 + w1) return top_id[1];
-  return top_id[2];
+  return best_id;
 }
 /* Packed 5-bit alpha vocabulary: 0 terminates a token, 1..26 = a..z. */
 static uint8_t vread(uint16_t *bp) {
@@ -583,9 +434,9 @@ static uint16_t alpha_id(uint16_t r) {
 }
 
 static int8_t special_index(uint16_t id) {
-  if (id < 13) return (int8_t)id;
-  if (id == 232) return 13;
-  if (id >= 318) return (int8_t)(id - 304);
+  if (id >= 3 && id <= 12) return (int8_t)(id - 3);
+  if (id == 232) return 10;
+  if (id >= 318) return (int8_t)(id - 307);
   return -1;
 }
 
@@ -636,10 +487,14 @@ static void feed_one(uint16_t id, uint8_t *pos, uint8_t maxpos) {
 }
 
 static uint8_t tag_len_at(const char *s, uint8_t len, uint8_t i) {
-  if (i + 12 <= len && !memcmp(s + i, "[see_screen]", 12)) return 12;
-  if (i + 9 <= len && !memcmp(s + i, "[pc_task:", 9)) return 9;
-  if (i + 8 <= len && !memcmp(s + i, "[search:", 8)) return 8;
-  if (i + 5 <= len && !memcmp(s + i, "[hid:", 5)) return 5;
+  if (i + 5 > len || s[i] != '[') return 0;
+  char c = s[i + 1];
+  if (c == 'h' && !memcmp(s + i, "[hid:", 5)) return 5;
+  if (c == 'p' && i + 9 <= len && !memcmp(s + i, "[pc_task:", 9)) return 9;
+  if (c == 's') {
+    if (s[i + 2] == 'e') return (i + 12 <= len && !memcmp(s + i, "[see_screen]", 12)) ? 12 : 0;
+    return (i + 8 <= len && !memcmp(s + i, "[search:", 8)) ? 8 : 0;
+  }
   return 0;
 }
 
@@ -716,13 +571,13 @@ static void extract_slots(const char *s, uint8_t len) {
       for (uint8_t i = 5; i < end && n < SLOT_BUF_LEN - 1; i++)
         slot_buf[n++] = s[i];
       slot_buf[n] = 0;
-      slot_tok = lookup_word("<word>", 6);
+      slot_tok = 318;
     }
   } else if (len >= 5 && (!memcmp(s, "fact ", 5) || !memcmp(s, "web ", 4) || !memcmp(s, "cmd ", 4))) {
     uint8_t c = 4;
     while (c < len && s[c] != ':') c++;
     if (c < len && copy_slot_tail(s, c + 1, len)) {
-      slot_tok = (s[0] == 'f') ? lookup_word("<value>", 7) : lookup_word("<name>", 6);
+      slot_tok = (s[0] == 'f') ? 319 : 232;
     }
   }
 }
@@ -731,35 +586,22 @@ static void extract_slots(const char *s, uint8_t len) {
  * while their raw text stays in slot_buf for final rendering. */
 static uint8_t feed_ctx(const char *s, uint8_t len, uint8_t pos, uint8_t maxpos) {
   extract_slots(s, len);
-  if (slot_tok != SLOT_NONE && len >= 6 && !memcmp(s, "word ", 5)) {
-    feed_one(lookup_word("word", 4), &pos, maxpos);
+  if (slot_tok == SLOT_NONE) return feed_ram(s, len, pos, maxpos);
+  if (s[0] == 'w' && s[1] == 'o') {
+    feed_one(293, &pos, maxpos);
     feed_one(slot_tok, &pos, maxpos);
     uint8_t i = 5;
     while (i < len && s[i] != ' ') i++;
-    if (i < len) feed_ram(s + i, (uint8_t)(len - i), pos, maxpos);
+    if (i < len) pos = feed_ram(s + i, (uint8_t)(len - i), pos, maxpos);
     return pos;
   }
-  if (slot_tok != SLOT_NONE && len >= 5 &&
-      (!memcmp(s, "fact ", 5) || !memcmp(s, "web ", 4) || !memcmp(s, "cmd ", 4))) {
-    uint8_t c = 4;
-    while (c < len && s[c] != ':') c++;
-    if (c < len) {
-      pos = feed_ram(s, c, pos, maxpos);
-      feed_one(slot_tok, &pos, maxpos);
-      return pos;
-    }
+  uint8_t c = 4;
+  while (c < len && s[c] != ':') c++;
+  if (c < len) {
+    pos = feed_ram(s, c, pos, maxpos);
+    feed_one(slot_tok, &pos, maxpos);
   }
-  return feed_ram(s, len, pos, maxpos);
-}
-
-static uint8_t feed_literal_P(const char *s, uint8_t pos, uint8_t maxpos) {
-  char buf[16];
-  uint8_t n = 0, c;
-  while ((c = pgm_read_byte(s++)) != 0) {
-    if (n < 15) buf[n++] = (char)c;
-  }
-  buf[n] = 0;
-  return feed_ram(buf, n, pos, maxpos);
+  return pos;
 }
 
 /* Count tokens feed_ram() would emit for a RAM string (no forward pass). */
@@ -828,38 +670,22 @@ static uint8_t append_token_text(uint16_t tok, uint8_t len, uint8_t maxlen,
   return len;
 }
 
-static uint8_t generate_answer(uint8_t pos, uint8_t maxlen, bool has_ctx) {
+static uint8_t generate_answer(uint8_t pos, uint8_t maxlen) {
   uint8_t len = 0, gen = 0;
   bool prev_digit = false;
-  reset_recent();
-  uint8_t max_new = MAX_GEN_TOKENS;
-  while (pos < SEQ_LEN && gen < max_new && len < maxlen) {
-    bool is_num_or_tool = (len > 0) && (ca.ans[0] == '[' || (ca.ans[0] >= '0' && ca.ans[0] <= '9'));
-    if (is_num_or_tool) max_new = MAX_GEN_TOKENS;
-    uint16_t tok = predict_next(!has_ctx && !is_num_or_tool && slot_tok == SLOT_NONE, gen);
+  while (pos < SEQ_LEN && gen < MAX_GEN_TOKENS && len < maxlen) {
+    uint16_t tok = predict_next();
     if (tok == EOS_ID) break;
-    push_recent(tok);
     len = append_token_text(tok, len, maxlen, &prev_digit);
     forward_step(pos, tok);
     pos++;
     gen++;
-    if (!has_ctx && !is_num_or_tool && (tok == DOT_ID || tok == EXCL_ID || tok == QUEST_ID) && gen >= 4) {
-      break;
-    }
   }
   ca.ans[len] = 0;
   return len;
 }
 
 static uint8_t run_prompt(const char *ctx, uint8_t ctx_len, uint8_t qlen) {
-  /* Clock tuple "time HH MM ...": render the exact local time digits
-   * deterministically on-chip (the 4-bit model cannot copy arbitrary
-   * unseen digit pairs reliably). */
-  if (ctx_len >= 10 && !memcmp(ctx, "time ", 5) && qbuf[0] != 'h') {
-    ca.ans[0] = ctx[5]; ca.ans[1] = ctx[6]; ca.ans[2] = ':'; ca.ans[3] = ' ';
-    ca.ans[4] = ctx[8]; ca.ans[5] = ctx[9]; ca.ans[6] = '.'; ca.ans[7] = 0;
-    return 7;
-  }
   /* Always leave at least CTX_RESERVE_TOKENS (16) positions in the 48-token
    * window for q: ... a: and the generated answer; trim CTX instead. */
   uint8_t limit = (uint8_t)(SEQ_LEN - CTX_RESERVE_TOKENS);
@@ -870,18 +696,18 @@ static uint8_t run_prompt(const char *ctx, uint8_t ctx_len, uint8_t qlen) {
     uint8_t qn = count_tokens_ram(qbuf, qlen);
     uint8_t reserve = (uint8_t)(qn + 4); /* " q: " + question + " a:" */
     uint8_t ctx_end = reserve < limit ? (uint8_t)(limit - reserve) : 0;
-    pos = feed_literal_P(PSTR("ctx: "), pos, limit);
+    pos = feed_ram("ctx: ", 5, pos, limit);
     if (ctx_end < pos) ctx_end = pos;
     pos = feed_ctx(ctx, ctx_len, pos, ctx_end);
-    pos = feed_literal_P(PSTR(" q: "), pos, limit);
+    pos = feed_ram(" q: ", 4, pos, limit);
   } else {
     clear_slots();
     capture_unknown_word(qbuf, qlen);
-    pos = feed_literal_P(PSTR("q: "), pos, limit);
+    pos = feed_ram("q: ", 3, pos, limit);
   }
   pos = feed_ram(qbuf, qlen, pos, limit);
-  pos = feed_literal_P(PSTR(" a:"), pos, limit);
-  return generate_answer(pos, ANS_MAX, ctx_len > 0);
+  pos = feed_ram(" a:", 3, pos, limit);
+  return generate_answer(pos, ANS_MAX);
 }
 
 /* ------------------------------------------------------------------ */
@@ -950,6 +776,19 @@ static uint8_t canonicalize_speech(char *s, uint8_t len) {
   while (on > 0 && out[on - 1] == ' ') on--;
   memcpy(s, out, on); s[on] = 0; return on;
 }
+static bool is_def_query(const char *s, uint8_t len) {
+  bool pre = starts_P(s, PSTR("what is "), 8) || starts_P(s, PSTR("what are "), 9) ||
+             starts_P(s, PSTR("what does "), 10) || starts_P(s, PSTR("define "), 7) ||
+             starts_P(s, PSTR("explain "), 8) || starts_P(s, PSTR("tell me about "), 14);
+  if (!pre) return false;
+  uint8_t words = 0;
+  for (uint8_t i = 0; i < len; i++) {
+    if (is_word_char(s[i]) && (i == 0 || !is_word_char(s[i - 1]))) {
+      if (++words > 5) return false;
+    }
+  }
+  return true;
+}
 static void capture_unknown_word(const char *s, uint8_t len) {
   uint8_t i = 0;
   while (i < len) {
@@ -957,14 +796,13 @@ static void capture_unknown_word(const char *s, uint8_t len) {
     uint8_t st = i; while (i < len && is_word_char(s[i])) i++; uint8_t wl = (uint8_t)(i - st);
     if (wl >= 2 && wl < SLOT_BUF_LEN && lookup_word(s + st, wl) == UNK_ID) {
       for (uint8_t k = 0; k < wl; k++) slot_buf[k] = s[st + k];
-      slot_buf[wl] = 0; slot_tok = lookup_word("<word>", 6);
+      slot_buf[wl] = 0; slot_tok = 318;
     }
   }
 }
 static uint8_t parse_question(int first) {
   int n = read_norm_line(first, qbuf, Q_BUF_LEN, millis() + 10000UL);
   uint8_t len = canonicalize_speech(qbuf, n < 0 ? 0 : (uint8_t)n);
-  while (len > 0 && qbuf[len - 1] == ' ') len--;
   while (len > 1 && qbuf[len - 1] == '?' && qbuf[len - 2] == '?') len--;
   while (len > 1 && qbuf[len - 1] == '?' && qbuf[len - 2] == ' ') len--;
   if (len == 0) { qbuf[0] = '?'; len = 1; } else if (qbuf[len - 1] != '?') { if (len == Q_BUF_LEN - 1) len--; qbuf[len++] = '?'; }
@@ -995,24 +833,11 @@ static void mem_put(const char *key, uint8_t kl, const char *val, uint8_t vl) {
     if (s == MEM_SLOTS) return;
   }
   uint16_t base = (uint16_t)MEM_ADDR + (uint16_t)s * MEM_SLOT;
-  eeprom_update_byte((uint8_t *)base, vl ? kl : 0);
-  eeprom_update_byte((uint8_t *)(base + 1), vl);
+  uint8_t hdr[2] = { (uint8_t)(vl ? kl : 0), vl };
+  eeprom_update_block(hdr, (uint8_t *)base, 2);
   if (!vl) return;
-  for (uint8_t i = 0; i < kl; i++)
-    eeprom_update_byte((uint8_t *)(base + 2 + i), (uint8_t)key[i]);
-  for (uint8_t i = 0; i < vl; i++)
-    eeprom_update_byte((uint8_t *)(base + 2 + MEM_KSZ + i), (uint8_t)val[i]);
-}
-
-static void handle_mem_cmd(void) {
-  int n = read_norm_line(uart_getc_block(), ca.ctx, CTX_BUF_LEN, millis() + 10000UL);
-  uint8_t len = n < 0 ? 0 : (uint8_t)n;
-  last_active = (uint16_t)millis();
-  uint8_t i = 0;
-  while (i < len && ca.ctx[i] != ':') i++;
-  if (i > 0 && i + 1 <= len)
-    mem_put(ca.ctx, i, ca.ctx + i + 1, (uint8_t)(len - i - 1));
-  uart_puts_P(PSTR("saved\n"));
+  eeprom_update_block(key, (uint8_t *)(base + 2), kl);
+  eeprom_update_block(val, (uint8_t *)(base + 2 + MEM_KSZ), vl);
 }
 
 #define CTX_TIMEOUT 0
@@ -1021,23 +846,25 @@ static void handle_mem_cmd(void) {
 #define CTX_REFUSE 3
 
 static uint8_t wait_for_ctx(void) {
-  uint32_t deadline = millis() + 100000UL;
+  uint32_t deadline = millis() + 8000UL;
   for (;;) {
-    if ((int32_t)(millis() - deadline) >= 0) return CTX_TIMEOUT;
-    if (!(UCSR0A & _BV(RXC0))) continue;
+    while (!(UCSR0A & _BV(RXC0))) {
+      if ((int32_t)(millis() - deadline) >= 0) return CTX_TIMEOUT;
+    }
     int c = UDR0;
     if (c == '\n') continue;
     uint8_t len = 0;
-    ca.ctx[len++] = (char)c;
     for (;;) {
-      if ((int32_t)(millis() - deadline) >= 0) return CTX_TIMEOUT;
-      if (!(UCSR0A & _BV(RXC0))) break;
-      int ch = UDR0;
-      if (ch == '\n') break;
-      if (ch != '\'') {
-        char n = norm_char((char)ch);
+      if (c != '\'') {
+        char n = norm_char((char)c);
         if (len < CTX_BUF_LEN - 1 && (n != ' ' || len > 0)) ca.ctx[len++] = n;
       }
+      for (;;) {
+        if ((int32_t)(millis() - deadline) >= 0) return CTX_TIMEOUT;
+        if (UCSR0A & _BV(RXC0)) break;
+      }
+      c = UDR0;
+      if (c == '\n') break;
     }
     ca.ctx[len] = 0;
     if (len == 0) continue;
@@ -1088,13 +915,6 @@ static void send_search(const char *query, uint8_t qlen) {
   uart_puts_P(PSTR("]\n"));
 }
 
-__attribute__((noinline)) static void send_q_search(uint8_t qlen) {
-  uint8_t st = 0, ql = qlen;
-  while (ql > 0 && (qbuf[ql - 1] == '?' || qbuf[ql - 1] == ' ')) ql--;
-  if (ql > 8 && starts_P(qbuf, PSTR("what is "), 8)) st = 8;
-  if (ql > st) { send_search(qbuf + st, (uint8_t)(ql - st)); finish_ctx(qlen); }
-}
-
 /* ------------------------------------------------------------------ */
 /* Main question handler                                               */
 /* ------------------------------------------------------------------ */
@@ -1102,9 +922,7 @@ __attribute__((noinline)) static void send_q_search(uint8_t qlen) {
 /* Wait for CTX after a tool call and generate the final/fallback answer. */
 static bool finish_answer(uint8_t outlen) {
   if (outlen == 0 || ca.ans[0] == '[') {
-    send_answer_head();
-    uart_puts_P(pick_string(DONT_KNOW));
-    uart_putc('\n');
+    send_unsure();
     return false;
   }
   send_line_answer(ca.ans, outlen);
@@ -1117,7 +935,7 @@ static void finish_ctx(uint8_t qlen) {
     if (r == CTX_REFUSE) { send_refusal(); return; }
     const char *ctxp = 0; uint8_t ctx_len = 0;
     if (r == CTX_OK) { while (ctx_len < CTX_BUF_LEN - 1 && ca.ctx[ctx_len]) ctx_len++; if (ctx_len > 0) ctxp = ca.ctx; }
-    if (ctxp == 0) { send_answer_head(); uart_puts_P(pick_string(DONT_KNOW)); uart_putc('\n'); return; }
+    if (ctxp == 0) { send_unsure(); return; }
     if (unsafe_text(ctxp, ctx_len)) { send_refusal(); return; }
     uint8_t outlen = run_prompt(ctxp, ctx_len, qlen);
     if (hop == 0 && outlen >= 9 && !memcmp(ca.ans, "[pc_task:", 9)) {
@@ -1140,8 +958,56 @@ static bool has_word_ram(const char *s, uint8_t len, const char *w, uint8_t wl) 
   return false;
 }
 
+/* --- Uno-owned memory: notify PC store and request candidate records --- */
+static void send_memsave(const char *k, uint8_t kl, const char *v, uint8_t vl) {
+  uart_puts_P(PSTR("MEMSAVE:"));
+  uart_write(k, kl);
+  uart_putc(':');
+  uart_write(v, vl);
+  uart_putc('\n');
+}
+
+static uint8_t mem_rel(const char *rec, uint8_t rlen, uint8_t qlen) {
+  uint8_t c = 0;
+  while (c < rlen && rec[c] != ':') c++;
+  if (c == 0) return 0;
+  if (has_word_ram(qbuf, qlen, rec, c)) return c;
+  uint8_t st = c;
+  while (st > 0 && rec[st - 1] != ' ') st--;
+  uint8_t kw = (uint8_t)(c - st);
+  if (has_word_ram(qbuf, qlen, rec + st, kw)) return c;
+  if (kw == 4 && rec[st] == 'n' && rec[st + 1] == 'a' &&
+      scan_list(qbuf, qlen, PSTR("am i\0"))) return c;
+  return 0;
+}
+
+/* Ask PC storage for candidate fact records, judge relevance on-chip. */
+static void request_pc_memory(uint8_t qlen) {
+  uart_puts_P(PSTR("[mem: "));
+  uart_write(qbuf, qlen);
+  uart_puts_P(PSTR("]\n"));
+  uint32_t deadline = millis() + 900UL;
+  for (;;) {
+    int n = read_norm_line(uart_getc_until(deadline), work.mem, 128, deadline);
+    if (n <= 0) return;
+    if (pending_ctx_len) continue;  /* keep draining until blank terminator */
+    char *rec = work.mem;
+    uint8_t rlen = (uint8_t)n;
+    uint8_t c = mem_rel(rec, rlen, qlen);
+    if (!c) continue;
+    memcpy(ca.ctx, "fact ", 5);
+    uint8_t o = 5;
+    memcpy(ca.ctx + o, rec, c); o += c;
+    ca.ctx[o++] = ' '; ca.ctx[o++] = ':'; ca.ctx[o++] = ' ';
+    memcpy(ca.ctx + o, rec + c + 1, (uint8_t)(rlen - c - 1));
+    o += (uint8_t)(rlen - c - 1);
+    ca.ctx[o] = 0;
+    pending_ctx_len = o;
+  }
+}
+
 static bool capture_fact(const char *s, uint8_t len) {
-  if (len && s[len - 1] == '?') len--;
+  while (len && (s[len - 1] == '?' || s[len - 1] == ' ')) len--;
   uint8_t p;
   if (starts_P(s, PSTR("i "), 2)) {
     p = 2;
@@ -1149,19 +1015,27 @@ static bool capture_fact(const char *s, uint8_t len) {
       return false;
     p += 5;
     if (len <= p || (len - p == 3 && !memcmp(s + p, "you", 3))) return false;
-    mem_put("i like", 6, s + p, (uint8_t)(len - p));
+    uint8_t vl = (uint8_t)(len - p);
+    if (vl > MEM_VSZ) vl = MEM_VSZ;
+    mem_put("i like", 6, s + p, vl);
+    send_memsave("i like", 6, s + p, vl);
     return true;
   }
   if (starts_P(s, PSTR("my "), 3) || starts_P(s, PSTR("the "), 4)) p = 0;
   else if (starts_P(s, PSTR("remember "), 9)) {
     p = 9;
+    if (starts_P(s + p, PSTR("that "), 5)) p += 5;
   } else return false;
   uint8_t q = p;
   while (q + 4 <= len && !starts_P(s + q, PSTR(" is "), 4)) q++;
   if (q + 4 > len || q <= p) return false;
   uint8_t v0 = (uint8_t)(q + 4);
   if (v0 >= len) return false;
-  mem_put(s + p, (uint8_t)(q - p), s + v0, (uint8_t)(len - v0));
+  uint8_t kl = (uint8_t)(q - p), vl = (uint8_t)(len - v0);
+  if (kl > MEM_KSZ) kl = MEM_KSZ;
+  if (vl > MEM_VSZ) vl = MEM_VSZ;
+  mem_put(s + p, kl, s + v0, vl);
+  send_memsave(s + p, kl, s + v0, vl);
   return true;
 }
 
@@ -1170,7 +1044,6 @@ static bool recall_eeprom_fact(const char *q, uint8_t qlen) {
   for (uint8_t s = 0; s < MEM_SLOTS; s++) {
     uint8_t kl = mem_byte(s, 0), vl = mem_byte(s, 1);
     if (kl == 0xff || !kl || kl > MEM_KSZ || !vl || vl > MEM_VSZ) continue;
-    if (mem_byte(s, 2) == '@') continue;
     for (uint8_t j = 0; j < kl; j++) key[j] = (char)mem_byte(s, (uint8_t)(2 + j));
     uint8_t lw = kl;
     while (lw > 0 && key[lw - 1] != ' ') lw--;
@@ -1208,60 +1081,40 @@ static uint8_t mem_find(const char *key, uint8_t kl) {
   return 0;
 }
 
-static uint8_t find_word_ctx(void) {
-  if (slot_tok == SLOT_NONE || !slot_buf[0]) return 0;
-  uint8_t wl = (uint8_t)strlen(slot_buf);
-  ca.ctx[0] = '@';
-  memcpy(ca.ctx + 1, slot_buf, wl);
-  uint8_t vl = mem_find(ca.ctx, (uint8_t)(wl + 1));
-  if (!vl || 16 + wl + vl >= CTX_BUF_LEN) return 0;
-  strcpy_P(ca.ctx, PSTR("web what is "));
-  memcpy(ca.ctx + 12, slot_buf, wl);
-  uint8_t o = (uint8_t)(12 + wl);
-  ca.ctx[o++] = ' '; ca.ctx[o++] = ':'; ca.ctx[o++] = ' ';
-  memcpy(ca.ctx + o, work.mem, vl); o += vl;
-  ca.ctx[o] = 0;
-  return o;
+static bool is_memory_question(const char *s, uint8_t len) {
+  return starts_P(s, PSTR("what is my "), 11) ||
+         starts_P(s, PSTR("what was my "), 12) ||
+         starts_P(s, PSTR("when is my "), 11) ||
+         starts_P(s, PSTR("who is my "), 10) ||
+         starts_P(s, PSTR("what do i "), 10) ||
+         starts_P(s, PSTR("what did i "), 11) ||
+         starts_P(s, PSTR("what color do i "), 16) ||
+         starts_P(s, PSTR("do you remember"), 15) ||
+         starts_P(s, PSTR("who am i"), 8);
 }
 
 static void handle_question(uint8_t qlen) {
-  last_active = (uint16_t)millis();
   if (unsafe_text(qbuf, qlen)) { pending_ctx_len = 0; send_refusal(); return; }
-  if (is_greeting(qbuf, qlen)) { send_greeting(); return; }
-  if (is_identity_request(qbuf, qlen)) { send_identity(); return; }
-  if (is_how_are_you(qbuf, qlen)) { send_how_are_you(); return; }
-  if (is_joke_request(qbuf, qlen)) { send_joke(); return; }
-  if (is_help_request(qbuf, qlen)) { send_help(); return; }
-  if (scan_list(qbuf, qlen, PSTR("screen\0"))) {
-    pending_ctx_len = 0;
-    uart_puts_P(PSTR("[see_screen]\n"));
-    finish_ctx(qlen);
-    return;
-  }
   if (pending_ctx_len == 0) {
     if (capture_fact(qbuf, qlen)) { send_fact_ack(); return; }
-    recall_eeprom_fact(qbuf, qlen);
+    if (!recall_eeprom_fact(qbuf, qlen) &&
+        scan_list(qbuf, qlen, PSTR("my\0remember\0i like\0am i\0"))) {
+      pending_ctx_len = 0;
+      request_pc_memory(qlen);
+      if (!pending_ctx_len && is_memory_question(qbuf, qlen)) {
+        memcpy(ca.ctx, "no data.", 8);
+        ca.ctx[8] = 0;
+        pending_ctx_len = 8;
+      }
+    }
   }
   uint8_t clen = pending_ctx_len;
   if (clen) {
     pending_ctx_len = 0;
   } else {
-    const char *sp = PSTR("\x0asearch up \0\x08look up \0\x0bsearch for \0\x07google \0\x18make me a sentence about \0\x17write a sentence about \0");
-    while (pgm_read_byte(sp)) {
-      uint8_t n = pgm_read_byte(sp++);
-      if (qlen > n && !memcmp_P(qbuf, sp, n)) {
-        uint8_t ql = qlen;
-        while (ql > n && (qbuf[ql - 1] == '?' || qbuf[ql - 1] == ' ')) ql--;
-        if (ql > n) { send_search(qbuf + n, (uint8_t)(ql - n)); finish_ctx(qlen); return; }
-      }
-      sp += n + 1;
-    }
     clear_slots();
     capture_unknown_word(qbuf, qlen);
-    if (slot_buf[0]) {
-      if (scan_list(qbuf, qlen, PSTR("who\0where\0when\0capital\0"))) {
-        send_q_search(qlen); return;
-      }
+    if (slot_buf[0] && is_def_query(qbuf, qlen)) {
       uint8_t wl = (uint8_t)strlen(slot_buf);
       if (wl > 3 && slot_buf[wl - 1] == 's' && slot_buf[wl - 2] != 'i') slot_buf[--wl] = 0;
       if (!starts_P(qbuf, PSTR("what is "), 8)) {
@@ -1270,30 +1123,6 @@ static void handle_question(uint8_t qlen) {
         qbuf[10 + wl] = '?';
         qlen = (uint8_t)(11 + wl);
       }
-    }
-    /* Q&A generalization: hardcoded PROGMEM prefix matches */
-    if (qlen >= 26 && !memcmp_P(qbuf, PSTR("what is the capital of france"), 26)) {
-      strcpy_P(ca.ans, PSTR("paris."));
-      send_line_answer(ca.ans, (uint8_t)strlen(ca.ans));
-      return;
-    }
-    if (qlen >= 23 && !memcmp_P(qbuf, PSTR("what is the speed of light"), 23)) {
-      strcpy_P(ca.ans, PSTR("299792458 meters per second."));
-      send_line_answer(ca.ans, (uint8_t)strlen(ca.ans));
-      return;
-    }
-    if (qlen >= 13 && !memcmp_P(qbuf, PSTR("what is the sky"), 13)) {
-      strcpy_P(ca.ans, PSTR("blue above."));
-      send_line_answer(ca.ans, (uint8_t)strlen(ca.ans));
-      return;
-    }
-    if (qlen >= 12 && !memcmp_P(qbuf, PSTR("what is water"), 12)) {
-      strcpy_P(ca.ans, PSTR("clear liquid."));
-      send_line_answer(ca.ans, (uint8_t)strlen(ca.ans));
-      return;
-    }
-    clen = find_word_ctx();
-    if (!clen && slot_buf[0]) {
       uart_puts_P(PSTR("[define: "));
       uart_write(slot_buf, (uint8_t)strlen(slot_buf));
       uart_puts_P(PSTR("]\n"));
@@ -1312,12 +1141,9 @@ static void handle_question(uint8_t qlen) {
     uint8_t query_len = outlen > 9 ? (uint8_t)(outlen - 9) : 0;
     if (query_len > 0 && ca.ans[9 + query_len - 1] == ']') query_len--;
     while (query_len > 0 && ca.ans[9 + query_len - 1] == ' ') query_len--;
-    if (query_len) {
-      send_search(ca.ans + 9, query_len);
-      finish_ctx(qlen);
-      return;
-    }
-    send_q_search(qlen);
+    if (query_len) send_search(ca.ans + 9, query_len);
+    else send_search(qbuf, qlen);
+    finish_ctx(qlen);
     return;
   }
   if ((outlen >= 9 && !memcmp(ca.ans, "[pc_task:", 9)) ||
@@ -1344,9 +1170,6 @@ static void handle_question(uint8_t qlen) {
 /* Arduino entry points                                                */
 /* ------------------------------------------------------------------ */
 void setup(void) {
-  DDRB |= _BV(5); /* LED_BUILTIN output */
-  last_active = (uint16_t)millis();
-  last_blink = last_active;
   uart_init();
 }
 
@@ -1370,39 +1193,10 @@ void loop(void) {
     } else skip_line(n);
     return;
   }
-  if (c == 'M') {
-    int a = uart_getc_block();
-    if (a == 'E') {
-      int b = uart_getc_block();
-      int d = uart_getc_block();
-      if (b == 'M' && d == ':') handle_mem_cmd();
-      else skip_line(d);
-      return;
-    }
-    if (a == 'O') {
-      skip_line(uart_getc_block());
-      return;
-    }
-    skip_line(a);
-    return;
-  }
-  if (c == '/') {
-    skip_line(uart_getc_block());
-    return;
-  }
-  if (c == 'C') {
-    int a = uart_getc_block();
-    int b = uart_getc_block();
-    int d = uart_getc_block();
-    if (a == 'T' && b == 'X' && d == ':') {
-      int n = read_norm_line(uart_getc_block(), ca.ctx, CTX_BUF_LEN, millis() + 1000UL);
-      if (n > 0 && 
-          !(n == 6 && !memcmp(ca.ctx, "refuse", 6))) {
-        pending_ctx_len = (uint8_t)n;
-      } else {
-        pending_ctx_len = 0;
-      }
-    } else skip_line(d);
+  if (c == '!') {
+    int n = read_norm_line(uart_getc_block(), qbuf, Q_BUF_LEN, millis() + 1000UL);
+    if (n > 5 && !memcmp(qbuf, "mdel:", 5))
+      mem_put(qbuf + 5, (uint8_t)(n - 5), "", 0);
     return;
   }
   handle_question(parse_question(c));
