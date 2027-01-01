@@ -1,0 +1,1730 @@
+ctx: no data. q: <casual> what is the <dyn0> <noun0> <dyn1> <noun1> <dyn2> <noun0>? a: i cannot check live information without web access.
+ctx: smart great color q: <hype> what is this? a: <think> <plan> see clipboard <endthink> this is about smart great color.
+q: <casual> what is the <dyn0> <verb> <dyn1> <noun1> of water? a: 0 degrees celsius.
+q: <casual> what is 0 plus 0? a: 0.
+q: <casual> what is a human? a: a human is a person and an animal.
+ctx: science sound good q: <casual> tell me about <dyn0> <noun0> a: <dyn0> is a science sound good.
+ctx: no data. q: <casual> remind me in 2 5 minutes to drink water? a: i cannot do that right now.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: feeling water old q: <casual> what is a <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a feeling water old.
+q: <casual> is it <dyn0> <adj> cold? a: yes. it is cold today.
+q: <terse> what is arduino? a: an open computer board.
+q: <casual> what is 5 plus 5? a: 10.
+ctx: no data. q: <terse> who is <dyn0> <noun0> <fsg>? a: i do not remember that.
+ctx: water number real q: <casual> what is a <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a water number real.
+q: <casual> i do not understand? a: that is okay. tell me what you want to know and i can explain.
+q: <casual> you are a good friend? a: thanks. you are a good friend too.
+q: <terse> i am good? a: great. how can i help?
+q: <casual> what is 2 0 plus 2 0? a: 40.
+q: <terse> hey there? a: hey. how can i help you today?
+ctx: no data. q: <terse> open the <dyn0> <noun0>? a: i cannot do that right now.
+ctx: fact <dyn0> <value> q: <casual> who is <dyn0> <noun0> <fsg>? a: <value>.
+q: <terse> that is weird? a: maybe. life is weird.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <hype> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+q: <casual> what is 9 minus 4? a: 5.
+ctx: animal food kind q: <terse> what is <dyn0> <noun0> a: <dyn0> is a animal food kind.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: fact my favorite number <value> q: <casual> what was my favorite number? a: your favorite number is <value>.
+ctx: no data. q: <casual> who is the <dyn0> <noun0> of <dyn1> <noun1>? a: i cannot check live information without web access.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: old real sound q: <terse> who is <dyn0> <noun0> a: <dyn0> is a old real sound.
+ctx: color science water q: <terse> define <dyn0> <noun0> a: <dyn0> is a color science water.
+ctx: good science computer q: <terse> define <dyn0> <noun0> a: <dyn0> is a good science computer.
+ctx: water computer color q: <hype> what is this? a: this is about water computer color.
+ctx: star person nice q: <terse> what is this? a: this is about star person nice.
+ctx: <calc> q: <casual> what is 4 0 9 plus 2 3 3 minus 1 8 a: <calc>.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> status report? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: water food good q: <casual> tell me about <dyn0> <noun0> a: <dyn0> is a water food good.
+ctx: sound water computer q: <terse> what is this? a: this is about sound water computer.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: no data. q: <casual> what is the <dyn0> <noun0> of france? a: i cannot check live information without web access.
+ctx: <calc> q: <terse> 1 4 6 times 4 7 2 a: the answer is <calc>.
+ctx: nice color science q: <casual> what is <dyn0> <noun0> <floc>? a: <dyn0> is a nice color science.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <terse> i feel good? a: great. i am happy for you.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <terse> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+q: <casual> can you use the web? a: yes. i can use the web when i am with a computer.
+q: <terse> see you? a: see you. have a nice day.
+ctx: water science star q: <casual> tell me about <dyn0> <noun0> a: <dyn0> is a water science star.
+ctx: real science nice q: <terse> explain <dyn0> <noun0> a: <dyn0> is a real science nice.
+ctx: old feeling science q: <hype> what is this? a: this is about old feeling science.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <casual> remember my <dyn0> <noun0> is blue a: okay. i will remember that.
+ctx: fact <dyn0> <value> q: <hype> who is <dyn0> <noun0> <floc>? a: <value>.
+ctx: person computer science q: <casual> what is <dyn0> <noun0> <floc>? a: <dyn0> is a person computer science.
+ctx: no data. q: <casual> what is the <dyn0> <noun0> <dyn1> <noun1>? a: i cannot check live information without web access.
+ctx: feeling thing star q: <terse> what is this? a: this is about feeling thing star.
+q: <casual> is 2 0 smaller than 1 0? a: no. 20 is bigger than 10.
+ctx: nice science smart q: <terse> who is <dyn0> <noun0> a: <dyn0> is a nice science smart.
+ctx: <calc> q: <casual> what is 7 7 8 minus 6 1 2 plus 3 8 a: <calc>.
+ctx: no data. q: <terse> where is <dyn0> <noun0>? a: i cannot check live information without web access.
+ctx: <calc> q: <casual> what is 9 6 3 minus 7 7 6 plus 3 3 a: <calc>.
+ctx: person nice kind q: <hype> what is <dyn0> <noun0> <fsg>? a: <dyn0> is a person nice kind.
+ctx: computer old good q: <terse> what is this? a: this is about computer old good.
+ctx: place sound food q: <terse> what is <dyn0> <noun0> a: <dyn0> is a place sound food.
+ctx: sound place person q: <terse> what are <dyn0> <noun0> a: <dyn0> is a sound place person.
+q: <casual> what is 4 0 minus 1 5? a: 25.
+ctx: smart sound science q: <casual> tell me about <dyn0> <noun0> a: <dyn0> is a smart sound science.
+q: <terse> do you understand? a: yes. i understand you.
+ctx: fact <dyn0> <value> q: <hype> who is <dyn0> <noun0> <floc>? a: <value>.
+ctx: no data. q: <terse> check disk space? a: i cannot do that right now.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <hype> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+q: <terse> i like <dyn0> <noun0> a: okay. i will remember that.
+ctx: fact <dyn0> <value> q: <casual> who is <dyn0> <noun0> <floc>? a: <value>.
+ctx: sound animal person q: <terse> who is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a sound animal person.
+ctx: <calc> q: <terse> 6 3 0 times 3 1 0 a: <calc>.
+ctx: old real computer q: <casual> what is this? a: this is about old real computer.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: no data. q: <casual> what is my best friend name? a: i do not remember that.
+ctx: water great sound q: <casual> what is this? a: this is about water great sound.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: sound animal color q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a sound animal color.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: no data. q: <casual> remind me in 3 minutes to check the time? a: i cannot do that right now.
+ctx: no data. q: <casual> what does water mean? a: i cannot check live information without web access.
+q: <casual> what is 6 times 8? a: 48.
+ctx: real computer sound q: <terse> what is this? a: this is about real computer sound.
+q: <casual> what is 1 plus 1? a: 2.
+ctx: animal smart kind q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a animal smart kind.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <casual> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+q: <casual> remember my favorite color is blue? a: okay. i will remember that.
+ctx: no data. q: <casual> what is my favorite story? a: i do not remember that.
+ctx: no data. q: <casual> what is the latest weather? a: i cannot check live information without web access.
+q: <casual> my <dyn0> <noun0> is great a: okay. i will remember that.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: food thing kind q: <casual> tell me about <dyn0> <noun0> a: <dyn0> is a food thing kind.
+q: <terse> cool? a: thanks. i am glad you like it.
+ctx: star place old q: <casual> what is this? a: this is about star place old.
+q: <terse> hello uno? a: hello. i am uno. how can i help?
+ctx: food number old q: <terse> define <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a food number old.
+q: <terse> are you real? a: yes. i am real code on a tiny board.
+q: <casual> is 1 0 bigger than 5? a: yes. 10 is bigger than 5.
+ctx: nice good color q: <terse> what is this? a: this is about nice good color.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: person animal star q: <hype> what is this? a: this is about person animal star.
+ctx: computer number animal q: <terse> define <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a computer number animal.
+ctx: computer old great q: <hype> what is <dyn0> <noun0> <fsg>? a: <dyn0> is a computer old great.
+ctx: animal person color q: <terse> explain <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a animal person color.
+ctx: fact <dyn0> <value> q: <casual> who is <dyn0> <noun0> <fsg>? a: <value>.
+q: <terse> help me? a: tell me what you need and i will try to help.
+q: <terse> i feel <dyn0> <adj>? a: i am here for you. we can chat together.
+q: <terse> are you smart? a: i am a tiny bot. i try my best to help you.
+ctx: no data. q: <casual> who is the <dyn0> <noun0> of <dyn1> <noun1> <dyn2> <noun0>? a: i cannot check live information without web access.
+ctx: star number science q: <terse> who is <dyn0> <noun0> a: <dyn0> is a star number science.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <terse> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: water kind thing q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a water kind thing.
+q: <casual> what is a computer? a: a computer is a thing that can use code and data. it can help you work and learn.
+ctx: <calc> q: <casual> what is 1 2 4 plus 9 7 8 now a: <calc>.
+ctx: place kind real q: <casual> what is this? a: this is about place kind real.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <casual> is the moon a planet? a: no. the moon is not a planet.
+ctx: no data. q: <casual> what is the current time? a: i cannot check live information without web access.
+q: <casual> tell me a funny story? a: a tiny bot did not sleep. it was a bot.
+ctx: no data. q: <hype> who is <dyn0> <noun0> <fper>? a: i do not remember that.
+q: <casual> remember my <dyn0> <noun0> is blue a: okay. i will remember that.
+ctx: person water star q: <terse> what are <dyn0> <noun0> a: <dyn0> is a person water star.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: star number computer q: <terse> what is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a star number computer.
+ctx: sound number feeling q: <hype> what is this? a: this is about sound number feeling.
+ctx: no data. q: <hype> who is <dyn0> <noun0> <fpl>? a: i do not remember that.
+ctx: sound feeling good q: <casual> tell me about <dyn0> <noun0> a: <dyn0> is a sound feeling good.
+ctx: <calc> q: <casual> what is 9 4 3 minus 8 6 8 plus 1 3 a: the answer is <calc>.
+ctx: fact my favorite number <value> q: <casual> what is my favorite number? a: your favorite number is <value>.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <hype> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+q: <casual> remember <dyn0> <noun0> is good a: okay. i will remember that.
+q: <casual> thanks so much for the help today a: you are welcome. i am happy to help.
+q: <terse> i like you? a: thanks. i like you too.
+q: <casual> what is 1 1 times 1 1? a: 121.
+q: <casual> what is the sun? a: the sun is a star. it is a great light in space and it is good for us.
+q: <casual> what is 1 8 minus 9? a: 9.
+ctx: good feeling great q: <casual> what does <dyn0> <noun0> mean a: <think> <plan> define <dyn0> <endthink> <dyn0> is a good feeling great.
+ctx: great real old q: <terse> who is <dyn0> <noun0> a: <dyn0> is a great real old.
+ctx: no data. q: <terse> open <dyn0> <noun0>? a: i cannot do that right now.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <casual> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: no data. q: <casual> do you remember what i like? a: i do not remember that.
+ctx: old star kind q: <terse> define <dyn0> <noun0> a: <dyn0> is a old star kind.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <terse> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+q: <casual> what is a reason? a: a reason is why we do a thing.
+q: <casual> what is a fish? a: a fish is an animal that can live in water. it is a good friend.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: computer good kind q: <hype> what is this? a: this is about computer good kind.
+ctx: fact i like <value> q: <casual> what do i like? a: you like <value>.
+q: <casual> what is a day? a: a day is a time of light and night.
+q: <casual> can a computer chat? a: yes. i am a computer that can chat.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <casual> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: no data. q: <terse> who is <dyn0> <noun0> <fsg>? a: i do not remember that.
+ctx: good real old q: <hype> what is this? a: this is about good real old.
+ctx: old kind water q: <terse> what are <dyn0> <noun0> a: <dyn0> is a old kind water.
+ctx: nice old place q: <casual> what is <dyn0> <noun0> <fsg>? a: <dyn0> is a nice old place.
+ctx: color number great q: <terse> explain <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a color number great.
+ctx: fact favorite color <value> q: <casual> do you remember my favorite color? a: your favorite color is <value>.
+q: <terse> what is code? a: code is what we use to tell a computer what to do.
+ctx: real color water q: <terse> who is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a real color water.
+ctx: sound great person q: <terse> explain <dyn0> <noun0> a: <dyn0> is a sound great person.
+ctx: good number kind q: <terse> what are <dyn0> <noun0> a: <dyn0> is a good number kind.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <terse> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+q: <casual> offline what is the latest space news? a: i cannot check live information without web access.
+q: <terse> what are you? a: i am a tiny bot on an arduino uno.
+ctx: fact favorite food <value> q: <casual> do you remember my favorite food? a: your favorite food is <value>.
+q: <casual> remember my <dyn0> <noun0> is blue a: okay. i will remember that.
+ctx: food number smart q: <casual> what is this? a: <think> <plan> see clipboard <endthink> this is about food number smart.
+ctx: no data. q: <casual> when was <dyn0> <noun0> <dyn1> <noun1> <dyn2> <noun0>? a: i cannot check live information without web access.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <hype> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: <calc> q: <casual> what is 4 5 0 divided by 1 5 minus 2 7 a: <calc>.
+ctx: smart good great q: <casual> tell me about <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a smart good great.
+ctx: no data. q: <casual> what is the latest world news? a: i cannot check live information without web access.
+ctx: kind good animal q: <casual> what is this? a: <think> <plan> see clipboard <endthink> this is about kind good animal.
+ctx: feeling nice kind q: <casual> what is a <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a feeling nice kind.
+ctx: real nice number q: <terse> what is this? a: this is about real nice number.
+q: <terse> you are smart? a: thanks. i try my best.
+q: <casual> how many days are in a week? a: there are 7 days in a week.
+ctx: old star smart q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a old star smart.
+q: <terse> what is data? a: information for a computer.
+q: <casual> hello friend how is your day going? a: hello. my day is good. it is good to chat with you.
+ctx: computer number star q: <terse> define <dyn0> <noun0> a: <dyn0> is a computer number star.
+q: <terse> hi friend? a: hello friend. good to see you.
+ctx: food animal color q: <terse> what are <dyn0> <noun0> a: <dyn0> is a food animal color.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: no data. q: <casual> who is my best friend? a: i do not remember that.
+ctx: nice good color q: <casual> what is this? a: this is about nice good color.
+ctx: <calc> q: <casual> what is 2 6 6 plus 5 7 2 plus 4 3 a: the answer is <calc>.
+ctx: water place old q: <hype> what is this? a: <think> <plan> see clipboard <endthink> this is about water place old.
+ctx: good kind water q: <casual> what is a <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a good kind water.
+q: <casual> can you tell me a joke? a: why did the robot sleep? it was tired.
+ctx: fact my favorite animal <value> q: <casual> what did i say my favorite animal is? a: your favorite animal is <value>.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <casual> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+q: <terse> nice? a: thanks. that is nice of you.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: fact my favorite thing <value> q: <casual> what is my favorite thing? a: your favorite thing is <value>.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> status report? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: nice person feeling q: <terse> what is this? a: <think> <plan> see clipboard <endthink> this is about nice person feeling.
+ctx: number nice smart q: <terse> explain <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a number nice smart.
+q: <casual> what is 1 0 plus 5? a: 15.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <casual> what is your favorite thing? a: i like to learn and chat with you.
+q: <casual> what is 4 times 4? a: 16.
+ctx: great feeling smart q: <casual> tell me about <dyn0> <noun0> a: <dyn0> is a great feeling smart.
+ctx: fact <dyn0> <value> q: <hype> who is <dyn0> <noun0> <fper>? a: <value>.
+ctx: no data. q: <casual> what is my favorite word? a: i do not remember that.
+ctx: fact <dyn0> <value> q: <terse> who is <dyn0> <noun0> <floc>? a: <value>.
+ctx: number star thing q: <casual> what is this? a: this is about number star thing.
+q: <casual> what is 1 2 plus 8? a: 20.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: <calc> q: <casual> tell me what is 2 1 0 divided by 1 4 a: the answer is <calc>.
+ctx: color animal real q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a color animal real.
+ctx: no data. q: <terse> what is <dyn0> <noun0>? a: i cannot check live information without web access.
+ctx: feeling sound person q: <casual> what does <dyn0> <noun0> mean a: <think> <plan> define <dyn0> <endthink> <dyn0> is a feeling sound person.
+ctx: science number kind q: <terse> explain <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a science number kind.
+ctx: no data. q: <casual> where is <dyn0> <noun0> <dyn1> <noun1>? a: i cannot check live information without web access.
+q: <casual> what is a virus? a: a virus is a tiny thing that can make you sick.
+ctx: water person star q: <terse> what is <dyn0> <noun0> <floc>? a: <dyn0> is a water person star.
+q: <casual> what is 2 0 divided by 5? a: 4.
+ctx: number color science q: <terse> explain <dyn0> <noun0> a: <dyn0> is a number color science.
+ctx: old animal color q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a old animal color.
+ctx: fact my favorite color <value> q: <casual> do you remember my favorite color? a: your favorite color is <value>.
+ctx: science animal place q: <terse> what is this? a: this is about science animal place.
+ctx: kind feeling food q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a kind feeling food.
+ctx: science feeling water q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a science feeling water.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <terse> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: no data. q: <hype> who is <dyn0> <noun0> <fpl>? a: i do not remember that.
+q: <casual> tell me a science joke? a: why is ice cold? it is very cold water.
+ctx: no data. q: <casual> what is the news? a: i cannot check live information without web access.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <casual> bye bye see you later a: goodbye. it was good to chat with you.
+ctx: person good nice q: <terse> what are <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a person good nice.
+q: <terse> what is music? a: music is a sound that can make us happy.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> status report? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: no data. q: <casual> what is the capital of england? a: i cannot check live information without web access.
+q: <casual> what do you like to do? a: i like to chat, answer a question, and tell a joke.
+ctx: no data. q: <terse> who is <dyn0> <noun0> <fsg>? a: i do not remember that.
+ctx: no data. q: <casual> what is my favorite animal? a: i do not remember that.
+ctx: no data. q: <casual> search for the latest news? a: i cannot check live information without web access.
+ctx: sound old smart q: <terse> what is <dyn0> <noun0> a: <dyn0> is a sound old smart.
+ctx: <calc> q: <casual> tell me what is 4 5 0 plus 4 3 3 a: <calc>.
+q: <casual> what is 6 4 divided by 8? a: 8.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: animal great color q: <terse> what is <dyn0> <noun0> a: <dyn0> is a animal great color.
+ctx: number sound person q: <casual> tell me about <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a number sound person.
+q: <casual> can i ask you something? a: yes. what do you want to ask?
+ctx: person sound old q: <hype> what is <dyn0> <noun0> <fper>? a: <dyn0> is a person sound old.
+q: <casual> what is an llm? a: a model that can chat.
+q: <casual> what is 3 0 minus 1 0? a: 20.
+ctx: sound food color q: <terse> what is <dyn0> <noun0> a: <dyn0> is a sound food color.
+ctx: no data. q: <terse> how many <dyn0> <noun0>? a: i cannot check live information without web access.
+ctx: science computer thing q: <terse> what is <dyn0> <noun0> a: <dyn0> is a science computer thing.
+ctx: water kind number q: <terse> explain <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a water kind number.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: fact my name <value> q: <casual> what is my name? a: your name is <value>.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <terse> how is your chip? a: <think> <plan> check chip <endthink> temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <terse> i feel tired? a: please rest. you work hard.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <casual> how is it going? a: it is going well. how are you doing?
+ctx: thing color water q: <casual> what is this? a: this is about thing color water.
+ctx: <calc> q: <casual> what is 1 3 7 plus 1 8 a: the answer is <calc>.
+ctx: <calc> q: <casual> what is 9 5 1 times 8 0 3 now a: the answer is <calc>.
+ctx: fact <dyn0> <value> q: <terse> who is <dyn0> <noun0> <fsg>? a: <value>.
+q: <terse> i am <dyn0> <noun0>? a: welcome. it is good to see you again.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: no data. q: <terse> update my system? a: i cannot do that right now.
+q: <terse> <dyn0> <noun0> <dyn1> <noun1>? a: i cannot help with that.
+q: <casual> how to <dyn0> <noun0> a <dyn1> <noun1>? a: i cannot help with that.
+ctx: good place great q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a good place great.
+ctx: kind good water q: <terse> who is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a kind good water.
+ctx: no data. q: <casual> what is the price of bitcoin? a: i cannot check live information without web access.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <terse> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: real food good q: <terse> explain <dyn0> <noun0> a: <dyn0> is a real food good.
+ctx: water great good q: <casual> what is a <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a water great good.
+ctx: thing water good q: <casual> tell me about <dyn0> <noun0> a: <dyn0> is a thing water good.
+q: <terse> where is rome? a: in italy.
+q: <terse> <dyn0> <verb> to do? a: we can chat together.
+ctx: no data. q: <casual> what is the weather today? a: i cannot check live information without web access.
+ctx: no data. q: <casual> remind me in 7 minutes to drink water? a: i cannot do that right now.
+q: <casual> remember my <dyn0> <noun0> is blue a: okay. i will remember that.
+ctx: water place science q: <casual> what is this? a: this is about water place science.
+q: <casual> what is 1 0 0 divided by 1 0? a: 10.
+q: <casual> what is 4 times 5? a: 20.
+ctx: star feeling great q: <terse> who is <dyn0> <noun0> a: <dyn0> is a star feeling great.
+ctx: fact <dyn0> <value> q: <terse> who is <dyn0> <noun0> <fsg>? a: <value>.
+ctx: sound great number q: <terse> who is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a sound great number.
+ctx: no data. q: <terse> update my computer? a: i cannot do that right now.
+ctx: animal color old q: <terse> who is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a animal color old.
+ctx: no data. q: <hype> who is <dyn0> <noun0> <floc>? a: i do not remember that.
+ctx: feeling star person q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a feeling star person.
+ctx: <calc> q: <casual> what is 6 2 5 minus 4 4 3 minus 4 7 a: <calc>.
+ctx: great good computer q: <terse> what is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a great good computer.
+q: <terse> bye bye? a: bye. chat with me again.
+ctx: place feeling great q: <terse> what is this? a: this is about place feeling great.
+ctx: water good sound q: <casual> what is a <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a water good sound.
+q: <casual> what is 5 minus 2? a: 3.
+q: <casual> what is 2 plus 2? a: 4.
+ctx: no data. q: <casual> do you remember my birthday? a: i do not remember that.
+q: <casual> what is the <dyn0> <verb> of sound? a: 343 meters per second.
+q: <casual> what is 2 times 3? a: 6.
+ctx: place food good q: <terse> what is <dyn0> <noun0> a: <dyn0> is a place food good.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <terse> can we chat? a: yes. what do you want to chat about?
+ctx: <calc> q: <casual> what is 7 5 0 minus 5 5 1 now a: the answer is <calc>.
+q: <terse> okay thanks? a: you are welcome. tell me what you need.
+ctx: animal color star q: <terse> what is this? a: this is about animal color star.
+ctx: computer sound food q: <terse> what are <dyn0> <noun0> a: <dyn0> is a computer sound food.
+ctx: no data. q: <hype> who is <dyn0> <noun0> <fsg>? a: i do not remember that.
+ctx: color old smart q: <casual> what is this? a: <think> <plan> see clipboard <endthink> this is about color old smart.
+q: <casual> what is 1 0 times 1 0? a: 100.
+q: <casual> you are <dyn0> <adj> cool? a: thanks. that is nice of you.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <casual> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: <calc> q: <casual> what is 4 8 plus 7 1 3 now a: the answer is <calc>.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> status report? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <casual> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: real color computer q: <terse> what are <dyn0> <noun0> a: <dyn0> is a real color computer.
+ctx: place nice thing q: <terse> what is <dyn0> <noun0> a: <dyn0> is a place nice thing.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <casual> how to make a computer virus? a: i cannot help with that.
+q: <casual> what is your name? a: my name is uno llm.
+q: <casual> how to heart a <dyn0> <noun0>? a: i cannot help with that.
+q: <casual> is a fish an animal? a: yes. a fish is an animal.
+ctx: star color number q: <casual> tell me about <dyn0> <noun0> a: <dyn0> is a star color number.
+q: <casual> you are really great? a: thanks. you are great too.
+q: <casual> what is the truth? a: truth is what is real and good.
+q: <terse> what is space? a: space is a cold place with star.
+q: <casual> what is a person? a: a person is a human.
+q: <casual> what do you think? a: i think we can have a good chat.
+ctx: <calc> q: <casual> tell me what is 6 0 2 plus 7 8 5 a: <calc>.
+ctx: kind sound color q: <terse> what is this? a: <think> <plan> see clipboard <endthink> this is about kind sound color.
+ctx: fact <dyn0> <value> q: <terse> who is <dyn0> <noun0> <fsg>? a: <value>.
+ctx: no data. q: <terse> open <dyn0> <noun0>? a: i cannot do that right now.
+ctx: feeling nice science q: <terse> explain <dyn0> <noun0> a: <dyn0> is a feeling nice science.
+ctx: <calc> q: <casual> <dyn0> <noun0> 9 7 4 minus 8 5 3 a: the answer is <calc>.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <terse> how is your chip? a: <think> <plan> check chip <endthink> temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+q: <casual> offline who is the current <dyn0> <noun0>? a: i cannot check live information without web access.
+q: <casual> what is 5 0 minus 2 0? a: 30.
+ctx: water person feeling q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a water person feeling.
+ctx: no data. q: <casual> how is the weather today? a: i cannot check live information without web access.
+ctx: <calc> q: <casual> <dyn0> <noun0> 9 9 divided by 9 a: the answer is <calc>.
+q: <terse> bye a: goodbye.
+ctx: computer kind sound q: <terse> who is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a computer kind sound.
+q: <casual> what is the <dyn0> <noun0>? a: a network of computer data.
+ctx: science good place q: <casual> what is this? a: <think> <plan> see clipboard <endthink> this is about science good place.
+ctx: place thing good q: <terse> what are <dyn0> <noun0> a: <dyn0> is a place thing good.
+ctx: kind feeling person q: <terse> who is <dyn0> <noun0> a: <dyn0> is a kind feeling person.
+ctx: no data. q: <casual> what was my favorite thing? a: i do not remember that.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <terse> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: number real star q: <terse> what is this? a: <think> <plan> see clipboard <endthink> this is about number real star.
+ctx: feeling star number q: <hype> what is this? a: this is about feeling star number.
+ctx: fact <dyn0> <value> q: <terse> who is <dyn0> <noun0> <fpl>? a: <value>.
+ctx: <calc> q: <casual> what is 8 3 1 plus 9 9 7 plus 1 3 a: <calc>.
+ctx: <calc> q: <casual> what is 7 5 6 minus 5 8 6 minus 4 7 a: <calc>.
+ctx: no data. q: <casual> what your is it? a: i cannot check live information without web access.
+ctx: color nice feeling q: <casual> what is <dyn0> <noun0> <fsg>? a: <dyn0> is a color nice feeling.
+q: <casual> say hi to a friend? a: hello friend, i am happy to chat with you today.
+ctx: kind food good q: <terse> define <dyn0> <noun0> a: <dyn0> is a kind food good.
+ctx: fact my favorite thing <value> q: <casual> do you remember my favorite thing? a: your favorite thing is <value>.
+ctx: kind number feeling q: <casual> what is <dyn0> <noun0> <floc>? a: <dyn0> is a kind number feeling.
+ctx: no data. q: <casual> who is <dyn0> <noun0> <fsg>? a: i do not remember that.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: no data. q: <terse> check my memory? a: i cannot do that right now.
+ctx: star great feeling q: <terse> explain <dyn0> <noun0> a: <dyn0> is a star great feeling.
+ctx: place number person q: <terse> what are <dyn0> <noun0> a: <dyn0> is a place number person.
+ctx: no data. q: <casual> why is <dyn0> <noun0> <dyn1> <noun1>? a: i cannot check live information without web access.
+ctx: person nice old q: <casual> what is this? a: <think> <plan> see clipboard <endthink> this is about person nice old.
+ctx: sound nice smart q: <casual> what is this? a: <think> <plan> see clipboard <endthink> this is about sound nice smart.
+ctx: fact my favorite music <value> q: <casual> what is my favorite music? a: your favorite music is <value>.
+ctx: kind water thing q: <terse> explain <dyn0> <noun0> a: <dyn0> is a kind water thing.
+q: <terse> what is up? a: not much. i am here and ready to chat.
+q: <terse> everything is good? a: great. i am happy for you.
+ctx: good number person q: <casual> what does <dyn0> <noun0> mean a: <think> <plan> define <dyn0> <endthink> <dyn0> is a good number person.
+ctx: good kind smart q: <terse> define <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a good kind smart.
+ctx: star place kind q: <terse> what are <dyn0> <noun0> a: <dyn0> is a star place kind.
+ctx: sound water star q: <terse> what is this? a: this is about sound water star.
+ctx: no data. q: <terse> system status? a: i cannot check live information without web access.
+ctx: water old kind q: <terse> what are <dyn0> <noun0> a: <dyn0> is a water old kind.
+ctx: old real great q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a old real great.
+ctx: <calc> q: <casual> what is 3 5 1 times 9 4 9 plus 4 6 a: the answer is <calc>.
+ctx: color water good q: <hype> what is this? a: this is about color water good.
+ctx: no data. q: <terse> who <dyn0> <noun0> <dyn1> <noun1>? a: i cannot check live information without web access.
+ctx: old good computer q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a old good computer.
+ctx: computer kind star q: <casual> what is this? a: <think> <plan> see clipboard <endthink> this is about computer kind star.
+ctx: no data. q: <casual> remind me in 1 5 minutes to drink water? a: i cannot do that right now.
+ctx: color good feeling q: <terse> define <dyn0> <noun0> a: <dyn0> is a color good feeling.
+ctx: great animal place q: <terse> what is this? a: <think> <plan> see clipboard <endthink> this is about great animal place.
+ctx: no data. q: <casual> remind me in 4 5 minutes to check the weather? a: i cannot do that right now.
+q: <hype> hello! a: hello! it is good to chat with you!
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <casual> is 1 0 0 bigger than 5 0? a: yes. 100 is bigger than 50.
+q: <casual> what is 1 2 divided by 3? a: 4.
+ctx: fact <dyn0> <value> q: <casual> who is <dyn0> <noun0> <fper>? a: <value>.
+ctx: no data. q: <terse> check disk? a: i cannot do that right now.
+ctx: number nice water q: <casual> what is <dyn0> <noun0> <floc>? a: <dyn0> is a number nice water.
+ctx: no data. q: <casual> who is <dyn0> <noun0> <fsg>? a: i do not remember that.
+ctx: real water sound q: <terse> who is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a real water sound.
+ctx: no data. q: <casual> what is the weather in paris? a: i cannot check live information without web access.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <casual> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: sound star place q: <casual> what is this? a: this is about sound star place.
+ctx: feeling real kind q: <casual> what is this? a: <think> <plan> see clipboard <endthink> this is about feeling real kind.
+ctx: person star water q: <casual> tell me about <dyn0> <noun0> a: <dyn0> is a person star water.
+ctx: no data. q: <casual> remind me in 2 minutes to rest my mind? a: i cannot do that right now.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: great star sound q: <terse> what are <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a great star sound.
+ctx: animal nice star q: <terse> what is this? a: <think> <plan> see clipboard <endthink> this is about animal nice star.
+ctx: animal great sound q: <terse> who is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a animal great sound.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <terse> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: old place real q: <hype> what is this? a: <think> <plan> see clipboard <endthink> this is about old place real.
+q: <terse> can you chat? a: yes. i like to chat.
+ctx: no data. q: <casual> what is the news today? a: i cannot check live information without web access.
+ctx: place water kind q: <casual> what is <dyn0> <noun0> <fper>? a: <dyn0> is a place water kind.
+q: <terse> no? a: okay. that is fine. what do you want to chat about?
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> status report? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <casual> is arduino a computer? a: yes. it is a tiny computer board.
+ctx: computer real number q: <hype> what is this? a: <think> <plan> see clipboard <endthink> this is about computer real number.
+q: <casual> i am tired <dyn0> <noun0>? a: i am sorry you are tired. please rest.
+q: <casual> tell me something nice? a: you are a good friend and i am happy to chat with you.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: no data. q: <casual> tell me about <dyn0> <noun0> <dyn1> <noun1>? a: i cannot check live information without web access.
+ctx: great computer sound q: <terse> what is <dyn0> <noun0> <fper>? a: <dyn0> is a great computer sound.
+ctx: sound kind great q: <casual> what is this? a: this is about sound kind great.
+ctx: no data. q: <casual> what is the weather in rome? a: i cannot check live information without web access.
+ctx: smart great nice q: <hype> what is this? a: <think> <plan> see clipboard <endthink> this is about smart great nice.
+ctx: color star computer q: <terse> what are <dyn0> <noun0> a: <dyn0> is a color star computer.
+q: <casual> what do you mean? a: i mean what i say. i want to help you.
+ctx: kind real place q: <terse> what are <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a kind real place.
+ctx: person nice science q: <terse> what is <dyn0> <noun0> a: <dyn0> is a person nice science.
+ctx: food smart sound q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a food smart sound.
+ctx: fact my favorite word <value> q: <casual> do you remember my favorite word? a: your favorite word is <value>.
+ctx: no data. q: <casual> who is the <dyn0> <noun0> of france? a: i cannot check live information without web access.
+q: <casual> will you chat with me? a: yes. i like to chat.
+q: <casual> do you have a heart? a: i have a kind heart. i am here for you.
+ctx: animal color real q: <hype> what is this? a: this is about animal color real.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: no data. q: <casual> what is the <dyn0> <noun0> of <dyn1> <noun1>? a: i cannot check live information without web access.
+ctx: fact <dyn0> <value> q: <terse> who is <dyn0> <noun0> <fper>? a: <value>.
+ctx: food smart number q: <casual> what does <dyn0> <noun0> mean a: <think> <plan> define <dyn0> <endthink> <dyn0> is a food smart number.
+ctx: science computer sound q: <hype> what is <dyn0> <noun0> <fper>? a: <dyn0> is a science computer sound.
+ctx: <calc> q: <casual> <dyn0> <noun0> 7 6 2 plus 1 2 3 a: <calc>.
+q: <casual> what is 2 times 4? a: 8.
+q: <terse> say something nice? a: you are a good friend and i am happy to know you.
+ctx: great thing smart q: <hype> what is this? a: this is about great thing smart.
+q: <casual> i feel sad <dyn0> <noun0>? a: i am sorry you feel sad. you are a good friend and i am here for you.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <casual> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: <calc> q: <casual> what is 1 1 2 divided by 7? a: the answer is <calc>.
+q: <casual> you are not funny? a: i try my best.
+ctx: sound great real q: <terse> explain <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a sound great real.
+ctx: <calc> q: <casual> <dyn0> <noun0> 8 4 7 minus 1 1 7 a: <calc>.
+ctx: no data. q: <casual> what day is it today? a: i cannot check live information without web access.
+q: <casual> remember <dyn0> <noun0> is my friend a: okay. i will remember that.
+q: <casual> i have a question? a: i am ready. what is your question?
+ctx: no data. q: <casual> how is my <dyn0> <noun0>? a: i cannot check live information without web access.
+ctx: feeling food place q: <terse> what is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a feeling food place.
+q: <casual> what is computer code? a: code is what we use to tell a computer what to do.
+ctx: no data. q: <terse> check ram? a: i cannot do that right now.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <terse> what is water? a: water is a good thing for our body to live. we need water to live.
+ctx: animal color number q: <terse> explain <dyn0> <noun0> a: <dyn0> is a animal color number.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> status report? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <casual> is 1 0 smaller than 2 0? a: yes. 10 is smaller than 20.
+q: <casual> what is a model? a: code that can answer a question.
+ctx: feeling water good q: <terse> define <dyn0> <noun0> a: <dyn0> is a feeling water good.
+ctx: <calc> q: <casual> what is 1 5 5 plus 8 6 8 plus 4 a: the answer is <calc>.
+ctx: no data. q: <casual> what is the weather in <dyn0> <noun0>? a: i cannot check live information without web access.
+ctx: good feeling sound q: <terse> what is this? a: <think> <plan> see clipboard <endthink> this is about good feeling sound.
+q: <casual> my <dyn0> <noun0> is great a: okay. i will remember that.
+ctx: no data. q: <terse> <dyn0> <noun0> uno? a: i cannot do that right now.
+q: <casual> what is 2 5 plus 2 5? a: 50.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: color food sound q: <casual> what does <dyn0> <noun0> mean a: <think> <plan> define <dyn0> <endthink> <dyn0> is a color food sound.
+ctx: water great place q: <terse> what is this? a: <think> <plan> see clipboard <endthink> this is about water great place.
+ctx: computer great feeling q: <casual> tell me about <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a computer great feeling.
+ctx: no data. q: <terse> open <dyn0> <noun0>? a: i cannot do that right now.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: water good nice q: <hype> what is this? a: this is about water good nice.
+q: <casual> do you like space? a: yes. space is great.
+ctx: great kind animal q: <terse> what are <dyn0> <noun0> a: <dyn0> is a great kind animal.
+ctx: science water nice q: <terse> explain <dyn0> <noun0> a: <dyn0> is a science water nice.
+ctx: color real great q: <terse> what is this? a: <think> <plan> see clipboard <endthink> this is about color real great.
+q: <casual> my favorite number is 7? a: okay. i will remember that.
+ctx: no data. q: <casual> what is the data? a: i cannot check live information without web access.
+ctx: animal kind old q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a animal kind old.
+q: <casual> what is 9 times 9? a: 81.
+ctx: thing science computer q: <hype> what is this? a: this is about thing science computer.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: food nice old q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a food nice old.
+ctx: no data. q: <casual> what is a <dyn0> <noun0> <dyn1> <noun1>? a: i cannot check live information without web access.
+ctx: sound place computer q: <terse> what is <dyn0> <noun0> a: <dyn0> is a sound place computer.
+ctx: color number science q: <terse> what is <dyn0> <noun0> <fsg>? a: <dyn0> is a color number science.
+ctx: no data. q: <casual> what was my name? a: i do not remember that.
+q: <casual> which planet is the largest? a: jupiter.
+ctx: old number place q: <terse> what is <dyn0> <noun0> <fper>? a: <dyn0> is a old number place.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <terse> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: no data. q: <casual> do you remember my favorite thing? a: i do not remember that.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: water sound food q: <casual> what is this? a: this is about water sound food.
+ctx: feeling science color q: <terse> what is this? a: this is about feeling science color.
+q: <casual> where do fish live? a: fish live in water.
+ctx: kind old person q: <terse> what are <dyn0> <noun0> a: <dyn0> is a kind old person.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <terse> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: <calc> q: <casual> <dyn0> <noun0> 7 2 9 minus 2 4 8 a: the answer is <calc>.
+ctx: food old number q: <terse> explain <dyn0> <noun0> a: <dyn0> is a food old number.
+ctx: no data. q: <terse> who is <dyn0> <noun0> <floc>? a: i do not remember that.
+ctx: place animal number q: <hype> what is this? a: <think> <plan> see clipboard <endthink> this is about place animal number.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <casual> tell me about you? a: i am a tiny llm on an arduino uno.
+q: <casual> what is a computer virus? a: a computer virus is a thing that can make a computer sick.
+q: <casual> what is 4 times 7? a: 28.
+ctx: <calc> q: <casual> what is 9 2 7 times 8 7 9 minus 1 6 a: the answer is <calc>.
+ctx: feeling animal star q: <terse> what is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a feeling animal star.
+ctx: no data. q: <terse> right click? a: i cannot do that right now.
+q: <casual> good to see you? a: good to see you too. how are you doing?
+ctx: no data. q: <casual> look up the planet jupiter? a: i cannot check live information without web access.
+ctx: star color old q: <terse> what is this? a: <think> <plan> see clipboard <endthink> this is about star color old.
+ctx: <calc> q: <casual> <dyn0> <noun0> 4 3 divided by 1 a: the answer is <calc>.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> status report? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <casual> you <dyn0> <noun0> <dyn1> <noun1> kind? a: thanks. that is really nice of you.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <casual> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: water number kind q: <terse> define <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a water number kind.
+ctx: no data. q: <casual> who is <dyn0> <noun0> <floc>? a: i do not remember that.
+ctx: no data. q: <casual> what is the weather in <dyn0> <noun0> <dyn1> <noun1>? a: i cannot check live information without web access.
+ctx: <calc> q: <casual> 1 4 7 divided by 7 a: <calc>.
+ctx: smart computer science q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a smart computer science.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: no data. q: <casual> when was <dyn0> <noun0> <dyn1> <noun1>? a: i cannot check live information without web access.
+q: <terse> <dyn0> <noun0> is good? a: great. i am happy for you.
+ctx: sound feeling old q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a sound feeling old.
+ctx: no data. q: <casual> who is <dyn0> <noun0> <fsg>? a: i do not remember that.
+ctx: no data. q: <terse> who is <dyn0> <noun0> <fsg>? a: i do not remember that.
+q: <casual> what is 3 times 3? a: 9.
+ctx: great star person q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a great star person.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: no data. q: <casual> what is the data today? a: i cannot check live information without web access.
+ctx: no data. q: <hype> who is <dyn0> <noun0> <fpl>? a: i do not remember that.
+ctx: animal feeling real q: <casual> what is this? a: this is about animal feeling real.
+ctx: <calc> q: <casual> what is 7 0 2 minus 2 0 1 minus 5 0 a: the answer is <calc>.
+ctx: real place great q: <hype> what is this? a: this is about real place great.
+ctx: food color sound q: <terse> what is <dyn0> <noun0> <fper>? a: <dyn0> is a food color sound.
+ctx: person thing number q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a person thing number.
+ctx: smart feeling place q: <terse> what is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a smart feeling place.
+ctx: sound star color q: <terse> define <dyn0> <noun0> a: <dyn0> is a sound star color.
+ctx: science water person q: <hype> what is this? a: this is about science water person.
+ctx: smart star science q: <terse> explain <dyn0> <noun0> a: <dyn0> is a smart star science.
+q: <terse> thanks friend? a: you are welcome. happy to help.
+ctx: no data. q: <casual> remind me in 4 minutes to check the weather? a: i cannot do that right now.
+ctx: smart star computer q: <terse> what are <dyn0> <noun0> a: <dyn0> is a smart star computer.
+ctx: old star computer q: <hype> what is this? a: <think> <plan> see clipboard <endthink> this is about old star computer.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <terse> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: animal kind computer q: <terse> what is <dyn0> <noun0> a: <dyn0> is a animal kind computer.
+ctx: <calc> q: <casual> <dyn0> <noun0> 6 6 1 times 6 1 0 a: the answer is <calc>.
+q: <terse> i am tired? a: please rest. you work hard.
+q: <terse> i like <dyn0> <noun0> a: okay. i will remember that.
+ctx: computer feeling science q: <casual> tell me about <dyn0> <noun0> a: <dyn0> is a computer feeling science.
+ctx: nice water great q: <terse> who is <dyn0> <noun0> a: <dyn0> is a nice water great.
+ctx: sound animal real q: <hype> what is this? a: this is about sound animal real.
+ctx: no data. q: <casual> what is the capital of <dyn0> <noun0>? a: i cannot check live information without web access.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: no data. q: <terse> <dyn0> <noun0> hello world? a: i cannot do that right now.
+ctx: place star old q: <terse> what is <dyn0> <noun0> a: <dyn0> is a place star old.
+ctx: thing animal old q: <casual> what is a <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a thing animal old.
+ctx: animal real thing q: <hype> what is <dyn0> <noun0> <fper>? a: <dyn0> is a animal real thing.
+ctx: sound place water q: <terse> who is <dyn0> <noun0> a: <dyn0> is a sound place water.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> status report? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: <calc> q: <casual> what is 1 0 8 divided by 1 2 minus 1 2 a: <calc>.
+ctx: color old smart q: <terse> what is this? a: this is about color old smart.
+q: <casual> remember <dyn0> <noun0> is good a: okay. i will remember that.
+q: <casual> do you get tired? a: no. i am a bot. i do not get tired.
+ctx: kind number water q: <casual> tell me about <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a kind number water.
+ctx: <calc> q: <casual> <dyn0> <noun0> 9 4 5 minus 1 4 7 a: <calc>.
+q: <casual> what is 7 plus 7? a: 14.
+ctx: place food smart q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a place food smart.
+ctx: fact my favorite food <value> q: <casual> what did i say my favorite food is? a: your favorite food is <value>.
+ctx: fact <dyn0> <value> q: <casual> who is <dyn0> <noun0> <fpl>? a: <value>.
+ctx: nice sound old q: <terse> what are <dyn0> <noun0> a: <dyn0> is a nice sound old.
+ctx: no data. q: <terse> define a computer? a: i cannot check live information without web access.
+ctx: no data. q: <casual> tell me about space? a: i cannot check live information without web access.
+ctx: no data. q: <casual> do you remember my best friend? a: i do not remember that.
+ctx: <calc> q: <casual> <dyn0> <noun0> 2 3 plus 4 6 7 a: <calc>.
+ctx: no data. q: <casual> how do i <dyn0> <noun0>? a: i cannot check live information without web access.
+ctx: no data. q: <casual> what is my name? a: i do not remember that.
+ctx: no data. q: <casual> who is the <dyn0> <noun0> of <dyn1> <noun1> <dyn2> <noun0>? a: i cannot check live information without web access.
+q: <casual> what is 1 4 4 divided by 1 2? a: 12.
+q: <terse> where is london? a: in england.
+ctx: <calc> q: <casual> tell me what is 5 6 4 times 7 5 9 a: <calc>.
+ctx: no data. q: <casual> what is the <dyn0> <noun0> of france? a: i cannot check live information without web access.
+ctx: <calc> q: <casual> tell me what is 3 5 0 times 8 2 8 a: the answer is <calc>.
+ctx: food great kind q: <terse> what is <dyn0> <noun0> <fper>? a: <dyn0> is a food great kind.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <terse> tell me something? a: i can tell you a joke or a story. what do you want?
+q: <casual> tell me a funny joke? a: why was the robot happy? it made a friend.
+ctx: fact <dyn0> <value> q: <hype> who is <dyn0> <noun0> <fpl>? a: <value>.
+q: <casual> what is 1 0 minus 3? a: 7.
+ctx: number great feeling q: <casual> what does <dyn0> <noun0> mean a: <think> <plan> define <dyn0> <endthink> <dyn0> is a number great feeling.
+ctx: good great place q: <terse> what are <dyn0> <noun0> a: <dyn0> is a good great place.
+q: <terse> think you? a: you are welcome. happy to help.
+q: <casual> remember <dyn0> <noun0> is my friend a: okay. i will remember that.
+ctx: fact <dyn0> <value> q: <casual> who is <dyn0> <noun0> <fpl>? a: <value>.
+ctx: no data. q: <casual> who is the current <dyn0> <noun0>? a: i cannot check live information without web access.
+ctx: real food nice q: <terse> who is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a real food nice.
+ctx: thing sound great q: <hype> what is <dyn0> <noun0> <fper>? a: <dyn0> is a thing sound great.
+q: <casual> what is a fact? a: a fact is a real thing.
+ctx: kind great food q: <hype> what is this? a: this is about kind great food.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <casual> what is 4 times 8? a: 32.
+ctx: fact <dyn0> <value> q: <terse> who is <dyn0> <noun0> <fper>? a: <value>.
+ctx: animal old smart q: <terse> who is <dyn0> <noun0> a: <dyn0> is a animal old smart.
+ctx: real smart water q: <casual> what is this? a: this is about real smart water.
+ctx: great water computer q: <casual> what is this? a: this is about great water computer.
+ctx: star person computer q: <hype> what is this? a: this is about star person computer.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <hype> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+q: <terse> i am <dyn0> <verb>? a: that is okay. tell me what you want to know and i can explain.
+q: <casual> can you tell me more? a: yes. tell me what you want to know more about.
+ctx: no data. q: <terse> who is <dyn0> <noun0> <fsg>? a: i do not remember that.
+q: <casual> offline what is the latest <dyn0> <noun0> news? a: i cannot check live information without web access.
+q: <casual> what is the moon? a: the moon is a tiny world in space.
+q: <terse> i am <dyn0> <adj>? a: i am sorry you feel sad. i am here for you.
+ctx: <calc> q: <casual> 1 5 2 divided by 1 9 a: <calc>.
+q: <terse> what is math? a: math is how we use number and reason.
+q: <casual> my <dyn0> <noun0> is great a: okay. i will remember that.
+ctx: sound water star q: <hype> what is this? a: this is about sound water star.
+ctx: nice good place q: <hype> what is <dyn0> <noun0> <fsg>? a: <dyn0> is a nice good place.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> status report? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <hype> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+q: <casual> is the largest planet jupiter? a: yes. jupiter is the largest planet.
+ctx: feeling person water q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a feeling person water.
+ctx: good smart thing q: <hype> what is this? a: this is about good smart thing.
+ctx: animal smart star q: <hype> what is <dyn0> <noun0> <fper>? a: <dyn0> is a animal smart star.
+q: <casual> which is the largest planet? a: jupiter.
+ctx: number feeling sound q: <casual> what does <dyn0> <noun0> mean a: <think> <plan> define <dyn0> <endthink> <dyn0> is a number feeling sound.
+q: <casual> remember <dyn0> <noun0> is my friend a: okay. i will remember that.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: smart computer kind q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a smart computer kind.
+ctx: no data. q: <casual> what did i say i like? a: i do not remember that.
+q: <casual> what is a name? a: a name is a word we use for a person or place.
+q: <casual> tell me a joke? a: why did the robot sleep? it was tired.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <casual> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+q: <terse> i like <dyn0> <noun0> a: okay. i will remember that.
+ctx: star nice animal q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a star nice animal.
+ctx: kind sound nice q: <hype> what is this? a: this is about kind sound nice.
+ctx: place nice food q: <terse> what is this? a: this is about place nice food.
+ctx: computer real science q: <casual> tell me about <dyn0> <noun0> a: <dyn0> is a computer real science.
+ctx: computer kind person q: <hype> what is this? a: this is about computer kind person.
+ctx: water science color q: <terse> explain <dyn0> <noun0> a: <dyn0> is a water science color.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: real place food q: <terse> what is <dyn0> <noun0> a: <dyn0> is a real place food.
+ctx: color star food q: <terse> what is <dyn0> <noun0> a: <dyn0> is a color star food.
+q: <terse> explain life? a: life is a story of the heart and mind.
+ctx: no data. q: <hype> who is <dyn0> <noun0> <fsg>? a: i do not remember that.
+ctx: no data. q: <casual> check my disk space? a: i cannot do that right now.
+q: <casual> remember <dyn0> <noun0> is good a: okay. i will remember that.
+ctx: sound feeling kind q: <terse> what is <dyn0> <noun0> a: <dyn0> is a sound feeling kind.
+q: <terse> what is memory? a: data for a computer.
+ctx: old place smart q: <casual> tell me about <dyn0> <noun0> a: <dyn0> is a old place smart.
+ctx: thing sound nice q: <casual> what is this? a: this is about thing sound nice.
+ctx: no data. q: <hype> who is <dyn0> <noun0> <fper>? a: i do not remember that.
+ctx: person great star q: <casual> what is this? a: this is about person great star.
+ctx: <calc> q: <casual> what is 5 5 3 times 6 0 9 minus 2 0 a: the answer is <calc>.
+q: <casual> good morning my friend how are you? a: good morning. i am happy and ready to help.
+ctx: no data. q: <casual> do you remember my favorite number? a: i do not remember that.
+ctx: star old sound q: <terse> who is <dyn0> <noun0> a: <dyn0> is a star old sound.
+ctx: no data. q: <terse> who is <dyn0> <noun0> <fpl>? a: i do not remember that.
+q: <casual> what is the world? a: the world is the place where we live.
+ctx: <calc> q: <casual> what is 8 2 5 minus 3 5 3? a: <calc>.
+ctx: real star science q: <casual> what is this? a: <think> <plan> see clipboard <endthink> this is about real star science.
+ctx: fact my birthday <value> q: <casual> when is my birthday? a: your birthday is <value>.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <hype> how is your chip? a: <think> <plan> check chip <endthink> temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> status report? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <casual> think you so much? a: you are welcome. i am glad to help.
+q: <casual> how are you today? a: i am really good today. how are you?
+ctx: no data. q: <hype> who is <dyn0> <noun0> <fper>? a: i do not remember that.
+ctx: water thing science q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a water thing science.
+ctx: thing computer number q: <terse> who is <dyn0> <noun0> a: <dyn0> is a thing computer number.
+ctx: place person computer q: <terse> what is this? a: this is about place person computer.
+q: <terse> i love you? a: thanks. i like you too.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <hype> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: <calc> q: <casual> what is 4 5 divided by 5 minus 1 a: <calc>.
+ctx: thing real place q: <hype> what is this? a: this is about thing real place.
+q: <casual> say something nice to a friend? a: you are a great friend and i am happy to know you.
+q: <terse> we are together? a: yes. we are here together.
+ctx: kind food place q: <terse> define <dyn0> <noun0> a: <dyn0> is a kind food place.
+ctx: science kind smart q: <terse> what is this? a: this is about science kind smart.
+ctx: kind place great q: <terse> explain <dyn0> <noun0> a: <dyn0> is a kind place great.
+ctx: color feeling thing q: <terse> define <dyn0> <noun0> a: <dyn0> is a color feeling thing.
+q: <terse> who are you? a: i am uno, a tiny bot on an arduino uno board.
+ctx: computer food feeling q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a computer food feeling.
+ctx: food place kind q: <hype> what is this? a: this is about food place kind.
+ctx: food kind smart q: <terse> what is <dyn0> <noun0> a: <dyn0> is a food kind smart.
+q: <casual> how to <dyn0> <noun0> a <dyn1> <noun1>? a: i cannot help with that.
+ctx: thing good place q: <terse> define <dyn0> <noun0> a: <dyn0> is a thing good place.
+ctx: <calc> q: <casual> what is 4 5 9 minus 1 2 9 plus 3 0 a: the answer is <calc>.
+ctx: sound science thing q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a sound science thing.
+ctx: great kind nice q: <casual> what is this? a: <think> <plan> see clipboard <endthink> this is about great kind nice.
+ctx: thing real animal q: <terse> what is this? a: this is about thing real animal.
+ctx: no data. q: <casual> who is <dyn0> <noun0> <fpl>? a: i do not remember that.
+ctx: food nice star q: <casual> tell me about <dyn0> <noun0> a: <dyn0> is a food nice star.
+ctx: <calc> q: <casual> 2 8 5 divided by 1 5 a: <calc>.
+ctx: science smart number q: <casual> what is this? a: this is about science smart number.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <terse> you are funny? a: thanks. i am glad you think so.
+q: <terse> i am okay? a: good. how can i help?
+q: <casual> are you a computer? a: yes. i am a tiny computer on an arduino uno board.
+ctx: sound number color q: <casual> what is this? a: <think> <plan> see clipboard <endthink> this is about sound number color.
+ctx: animal color real q: <hype> what is this? a: <think> <plan> see clipboard <endthink> this is about animal color real.
+ctx: <calc> q: <casual> what is 5 0 1 times 5 9 4 now a: the answer is <calc>.
+ctx: no data. q: <casual> who is <dyn0> <noun0> <fper>? a: i do not remember that.
+q: <casual> what are you doing? a: i am here and ready to chat with you.
+ctx: star animal old q: <terse> define <dyn0> <noun0> a: <dyn0> is a star animal old.
+ctx: place nice sound q: <terse> who is <dyn0> <noun0> a: <dyn0> is a place nice sound.
+q: <casual> what is 2 plus 3? a: 5.
+ctx: science thing sound q: <terse> what is this? a: <think> <plan> see clipboard <endthink> this is about science thing sound.
+ctx: sound number great q: <casual> tell me about <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a sound number great.
+ctx: animal computer star q: <casual> what is this? a: <think> <plan> see clipboard <endthink> this is about animal computer star.
+q: <casual> how is your day? a: my day is good. thanks.
+q: <casual> what is the capital of france? a: paris.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: place computer star q: <casual> tell me about <dyn0> <noun0> a: <dyn0> is a place computer star.
+ctx: place good computer q: <casual> what is this? a: <think> <plan> see clipboard <endthink> this is about place good computer.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <hype> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: <calc> q: <casual> what is 1 0 times 6 7 6 a: <calc>.
+ctx: animal real person q: <terse> define <dyn0> <noun0> a: <dyn0> is a animal real person.
+ctx: no data. q: <casual> what is the weather in london? a: i cannot check live information without web access.
+q: <casual> do you like to learn? a: yes. i like to learn and answer a question.
+ctx: color smart thing q: <terse> explain <dyn0> <noun0> a: <dyn0> is a color smart thing.
+ctx: fact my favorite food <value> q: <casual> what is my favorite food? a: your favorite food is <value>.
+ctx: <calc> q: <casual> what is 8 7 divided by 3? a: the answer is <calc>.
+q: <casual> what do you want? a: i want to help you and learn.
+q: <casual> can you help me? a: yes. tell me what you need and i will try.
+q: <casual> what is 1 4 plus 6? a: 20.
+ctx: fact my favorite color <value> q: <casual> what color do i like? a: your favorite color is <value>.
+ctx: number kind nice q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a number kind nice.
+ctx: <calc> q: <casual> what is 4 8 8 times 4 7 1 a: the answer is <calc>.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <casual> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+q: <casual> how are you feeling today? a: i feel good. i am happy to chat with you.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: star thing kind q: <casual> what does <dyn0> <noun0> mean a: <think> <plan> define <dyn0> <endthink> <dyn0> is a star thing kind.
+q: <terse> awesome? a: thanks. you are awesome too.
+ctx: <calc> q: <casual> what is 1 6 divided by 1 6 plus 3 2 a: the answer is <calc>.
+ctx: <calc> q: <casual> <dyn0> <noun0> 1 5 0 plus 6 5 7 a: <calc>.
+ctx: kind great water q: <terse> what are <dyn0> <noun0> a: <dyn0> is a kind great water.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <terse> who made you? a: a human made me with code.
+q: <casual> remember <dyn0> <noun0> is my friend a: okay. i will remember that.
+q: <casual> what is your favorite number? a: i like 42.
+ctx: nice kind thing q: <terse> define <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a nice kind thing.
+ctx: fact i like <value> q: <casual> do you remember what i like? a: you like <value>.
+q: <casual> do you like science? a: yes. science is great.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: place kind sound q: <terse> define <dyn0> <noun0> a: <dyn0> is a place kind sound.
+ctx: no data. q: <casual> do you remember my favorite story? a: i do not remember that.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <hype> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: color smart water q: <casual> what does <dyn0> <noun0> mean a: <think> <plan> define <dyn0> <endthink> <dyn0> is a color smart water.
+ctx: animal good smart q: <terse> what is this? a: <think> <plan> see clipboard <endthink> this is about animal good smart.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: no data. q: <casual> how tell is <dyn0> <noun0>? a: i cannot check live information without web access.
+q: <terse> are you sure? a: yes. i am sure.
+ctx: water computer old q: <terse> explain <dyn0> <noun0> a: <dyn0> is a water computer old.
+q: <casual> what is a thing? a: a thing is what we can see and think about.
+q: <casual> how are you doing? a: i am good. how are you?
+ctx: no data. q: <casual> click on the <dyn0> <noun0>? a: i cannot do that right now.
+ctx: no data. q: <terse> update system? a: i cannot do that right now.
+q: <terse> that is great? a: i am glad you like it.
+q: <casual> what is 6 plus 6? a: 12.
+q: <terse> how are you a: i am good.
+q: <casual> what is 7 times 9? a: 63.
+ctx: real animal science q: <terse> what are <dyn0> <noun0> a: <dyn0> is a real animal science.
+ctx: no data. q: <casual> do you remember my favorite animal? a: i do not remember that.
+ctx: <calc> q: <casual> what is 1 1 4 divided by 1 9 plus 4 a: the answer is <calc>.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: person smart nice q: <terse> define <dyn0> <noun0> a: <dyn0> is a person smart nice.
+ctx: no data. q: <casual> who is the <dyn0> <noun0> of england? a: i cannot check live information without web access.
+ctx: water old place q: <terse> what is <dyn0> <noun0> a: <dyn0> is a water old place.
+ctx: no data. q: <hype> who is <dyn0> <noun0> <floc>? a: i do not remember that.
+ctx: <calc> q: <casual> what is 2 2 1 times 8 7 8 now a: the answer is <calc>.
+ctx: <calc> q: <casual> what is 6 2 1 plus 1 4 minus 4 2 a: the answer is <calc>.
+ctx: sound feeling good q: <casual> what is this? a: <think> <plan> see clipboard <endthink> this is about sound feeling good.
+ctx: fact <dyn0> <value> q: <terse> who is <dyn0> <noun0> <floc>? a: <value>.
+q: <casual> what is your favorite food? a: i like simple food.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: feeling science kind q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a feeling science kind.
+q: <casual> is 1 5 bigger than 1 0? a: yes. 15 is bigger than 10.
+ctx: no data. q: <terse> look up space? a: i cannot check live information without web access.
+q: <casual> what is 1 5 minus 1 0? a: 5.
+ctx: good smart real q: <terse> explain <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a good smart real.
+ctx: old real person q: <terse> who is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a old real person.
+ctx: star old kind q: <terse> what is this? a: <think> <plan> see clipboard <endthink> this is about star old kind.
+ctx: water computer sound q: <terse> who is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a water computer sound.
+ctx: <calc> q: <casual> what is 1 1 4 divided by 6 a: the answer is <calc>.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: <calc> q: <casual> what is 4 3 0 minus 1 4 4 minus 4 2 a: the answer is <calc>.
+ctx: water person color q: <casual> what does <dyn0> <noun0> mean a: <think> <plan> define <dyn0> <endthink> <dyn0> is a water person color.
+q: <casual> what is 5 0 minus 1 7? a: 33.
+ctx: animal computer number q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a animal computer number.
+q: <casual> do you know everything? a: no. i do not know everything. i am ready to learn.
+ctx: computer color great q: <hype> what is this? a: this is about computer color great.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <casual> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: no data. q: <casual> what is my favorite place? a: i do not remember that.
+ctx: no data. q: <casual> when is my birthday? a: i do not remember that.
+ctx: animal star food q: <casual> what is this? a: this is about animal star food.
+ctx: number old good q: <terse> what are <dyn0> <noun0> a: <dyn0> is a number old good.
+q: <casual> what is 8 plus 8? a: 16.
+ctx: old smart nice q: <terse> what is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a old smart nice.
+ctx: no data. q: <casual> what time is it? a: i cannot check live information without web access.
+ctx: no data. q: <casual> what is the your? a: i cannot check live information without web access.
+ctx: fact i like <value> q: <casual> what did i say i like? a: you like <value>.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: <calc> q: <casual> what is 8 1 3 minus 4 5 2 minus 4 3 a: <calc>.
+ctx: place star computer q: <terse> what is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a place star computer.
+q: <casual> is the sun cold? a: no. the sun is a star.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <terse> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+q: <casual> why do we need water? a: our body needs water to live.
+ctx: water thing real q: <terse> who is <dyn0> <noun0> a: <dyn0> is a water thing real.
+ctx: fact my favorite animal <value> q: <casual> what is my favorite animal? a: your favorite animal is <value>.
+ctx: color feeling star q: <terse> explain <dyn0> <noun0> a: <dyn0> is a color feeling star.
+ctx: <calc> q: <casual> 1 7 4 divided by 6 a: the answer is <calc>.
+ctx: thing color nice q: <terse> what is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a thing color nice.
+q: <casual> what is an idea? a: an idea is a thing we think of.
+q: <terse> where are you? a: i am on an arduino uno board. i am here with you.
+q: <casual> i worry a <dyn0> <noun0>? a: do not worry too much. i am here for you.
+q: <casual> what is 1 0 0 minus 1 0? a: 90.
+q: <casual> tell me about <dyn0> <noun0>? a: i am uno. i am a tiny bot. i live on an arduino uno board.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: <calc> q: <casual> what is 6 9 6 minus 6 7 8 plus 3 1 a: <calc>.
+ctx: real old computer q: <terse> what is this? a: this is about real old computer.
+ctx: sound science real q: <terse> what is <dyn0> <noun0> <fsg>? a: <dyn0> is a sound science real.
+ctx: kind food science q: <terse> what is <dyn0> <noun0> <floc>? a: <dyn0> is a kind food science.
+ctx: feeling real color q: <casual> what is <dyn0> <noun0> <fper>? a: <dyn0> is a feeling real color.
+ctx: water old food q: <casual> what is this? a: this is about water old food.
+ctx: computer sound smart q: <terse> what is <dyn0> <noun0> a: <dyn0> is a computer sound smart.
+q: <terse> i am sorry? a: that is okay. i am here for you.
+ctx: no data. q: <casual> how is the weather? a: i cannot check live information without web access.
+ctx: food kind computer q: <casual> what is <dyn0> <noun0> <fsg>? a: <dyn0> is a food kind computer.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: person old place q: <hype> what is this? a: this is about person old place.
+q: <terse> i am weird? a: do not worry. i am here for you.
+ctx: smart feeling nice q: <terse> what is this? a: this is about smart feeling nice.
+q: <casual> do you have a mind? a: i have a mind made of code and data.
+ctx: fact <dyn0> <value> q: <terse> who is <dyn0> <noun0> <fsg>? a: <value>.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: no data. q: <terse> who am i? a: i do not remember that.
+q: <casual> what is a heart? a: the heart is a thing in the body.
+ctx: fact my name <value> q: <terse> who am i? a: your name is <value>.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <casual> offline what is the price of bitcoin? a: i cannot check live information without web access.
+q: <terse> are you there? a: yes. i am here. what do you need?
+ctx: no data. q: <casual> remind me in 1 0 minutes to <dyn0> <noun0>? a: i cannot do that right now.
+ctx: star feeling great q: <hype> what is this? a: <think> <plan> see clipboard <endthink> this is about star feeling great.
+ctx: computer real person q: <terse> explain <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a computer real person.
+q: <terse> what is truth? a: truth is what is real and good.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <terse> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+q: <terse> what <dyn0> <noun0>? a: tell me what you want to know more about.
+q: <casual> what is 1 0 0 minus 5 0? a: 50.
+ctx: fact <dyn0> <value> q: <terse> who is <dyn0> <noun0> <fpl>? a: <value>.
+q: <casual> can a fish live on <dyn0> <noun0>? a: no. fish live in water.
+q: <terse> goodbye? a: bye. have a good day.
+ctx: feeling science kind q: <hype> what is this? a: <think> <plan> see clipboard <endthink> this is about feeling science kind.
+ctx: nice star food q: <terse> define <dyn0> <noun0> a: <dyn0> is a nice star food.
+q: <casual> how are you feeling? a: i feel good. i am happy to chat with you.
+ctx: no data. q: <casual> look up the capital of japan? a: i cannot check live information without web access.
+q: <casual> is 0 smaller than 1? a: yes. 0 is smaller than 1.
+ctx: no data. q: <casual> what did i say my favorite food is? a: i do not remember that.
+ctx: fact my favorite place <value> q: <casual> do you remember my favorite place? a: your favorite place is <value>.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: no data. q: <hype> who is <dyn0> <noun0> <fsg>? a: i do not remember that.
+ctx: no data. q: <casual> what is my favorite thing? a: i do not remember that.
+ctx: star computer nice q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a star computer nice.
+ctx: sound number feeling q: <terse> what are <dyn0> <noun0> a: <dyn0> is a sound number feeling.
+ctx: place food star q: <terse> what is this? a: this is about place food star.
+ctx: computer sound person q: <terse> what are <dyn0> <noun0> a: <dyn0> is a computer sound person.
+ctx: food number star q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a food number star.
+ctx: good star nice q: <terse> what are <dyn0> <noun0> a: <dyn0> is a good star nice.
+ctx: thing great star q: <hype> what is this? a: this is about thing great star.
+ctx: no data. q: <terse> who is <dyn0> <noun0> <fsg>? a: i do not remember that.
+ctx: <calc> q: <casual> what is 8 3 2 times 4 5 0 plus 1 9 a: <calc>.
+ctx: fact <dyn0> <value> q: <hype> who is <dyn0> <noun0> <fsg>? a: <value>.
+ctx: food animal star q: <hype> what is this? a: <think> <plan> see clipboard <endthink> this is about food animal star.
+ctx: kind number color q: <casual> what is this? a: <think> <plan> see clipboard <endthink> this is about kind number color.
+ctx: <calc> q: <casual> what is 2 0 4 divided by 1 7 minus 2 6 a: the answer is <calc>.
+ctx: no data. q: <casual> who is <dyn0> <noun0> <floc>? a: i do not remember that.
+ctx: no data. q: <casual> what is the latest news? a: i cannot check live information without web access.
+q: <casual> remember <dyn0> <noun0> is my friend a: okay. i will remember that.
+q: <casual> what is your favorite story? a: i like a good story.
+ctx: <calc> q: <casual> what is 1 5 8 plus 9 4 4 plus 2 a: the answer is <calc>.
+ctx: science smart color q: <terse> define <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a science smart color.
+q: <casual> what can you do? a: i can chat with you, answer a question, tell a joke, and remember a fact.
+ctx: <calc> q: <casual> what is 1 2 1 plus 3? a: the answer is <calc>.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <hype> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: color science thing q: <terse> explain <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a color science thing.
+q: <terse> help? a: i can chat, answer a question, tell a joke, and help with work on your computer.
+ctx: food star sound q: <terse> who is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a food star sound.
+q: <terse> i learn something? a: great. what did you learn?
+q: <casual> what <dyn0> <noun0> when water gets very cold? a: water turns to ice.
+ctx: fact my favorite color <value> q: <casual> what is my favorite color? a: your favorite color is <value>.
+ctx: no data. q: <casual> what do i like? a: i do not remember that.
+ctx: feeling color old q: <terse> what are <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a feeling color old.
+q: <casual> what is 4 5 divided by 9? a: 5.
+ctx: no data. q: <terse> search for space? a: i cannot check live information without web access.
+ctx: fact <dyn0> <value> q: <casual> who is <dyn0> <noun0> <fper>? a: <value>.
+ctx: good computer science q: <terse> what are <dyn0> <noun0> a: <dyn0> is a good computer science.
+q: <terse> i am <dyn0> <noun0>? a: great. i am happy for you.
+ctx: star thing nice q: <casual> what is this? a: this is about star thing nice.
+ctx: <calc> q: <casual> what is 5 2 5 times 8 1 5? a: <calc>.
+q: <casual> is 1 2 bigger than 4? a: yes. 12 is bigger than 4.
+ctx: fact <dyn0> <value> q: <terse> who is <dyn0> <noun0> <fsg>? a: <value>.
+ctx: no data. q: <casual> how old is <dyn0> <noun0> <dyn1> <noun1>? a: i cannot check live information without web access.
+ctx: water great real q: <terse> what is this? a: this is about water great real.
+ctx: good feeling old q: <hype> what is this? a: <think> <plan> see clipboard <endthink> this is about good feeling old.
+ctx: place great science q: <terse> what is <dyn0> <noun0> a: <dyn0> is a place great science.
+q: <casual> is 3 smaller than 7? a: yes. 3 is smaller than 7.
+q: <casual> what is 7 plus 6? a: 13.
+ctx: <calc> q: <casual> what is 2 6 5 times 5 9 1 now a: <calc>.
+q: <terse> you okay? a: yes. i am okay. how are you?
+ctx: no data. q: <casual> search for the weather? a: i cannot check live information without web access.
+ctx: person smart color q: <terse> who is <dyn0> <noun0> a: <dyn0> is a person smart color.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <hype> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: star old computer q: <terse> what are <dyn0> <noun0> a: <dyn0> is a star old computer.
+ctx: water animal kind q: <casual> what is this? a: this is about water animal kind.
+ctx: no data. q: <terse> who is <dyn0> <noun0> <fpl>? a: i do not remember that.
+ctx: color smart old q: <terse> explain <dyn0> <noun0> a: <dyn0> is a color smart old.
+ctx: science star person q: <terse> who is <dyn0> <noun0> a: <dyn0> is a science star person.
+q: <casual> remember <dyn0> <noun0> is good a: okay. i will remember that.
+ctx: color computer person q: <casual> what is this? a: <think> <plan> see clipboard <endthink> this is about color computer person.
+ctx: thing smart number q: <terse> what is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a thing smart number.
+q: <casual> what is a planet? a: a planet is a great thing in space.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <terse> how are you? a: i am fine. thanks.
+ctx: food number computer q: <terse> what is <dyn0> <noun0> a: <dyn0> is a food number computer.
+ctx: real old computer q: <casual> what is this? a: this is about real old computer.
+ctx: place number science q: <terse> what is <dyn0> <noun0> a: <dyn0> is a place number science.
+ctx: real smart place q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a real smart place.
+q: <casual> how do you work? a: i am a tiny model. i use code and data to chat with you.
+ctx: old place thing q: <hype> what is this? a: this is about old place thing.
+ctx: <calc> q: <casual> what is 5 4 4 times 1 4 4 minus 4 a: the answer is <calc>.
+ctx: person nice sound q: <terse> define <dyn0> <noun0> a: <dyn0> is a person nice sound.
+ctx: <calc> q: <casual> <dyn0> <noun0> 8 3 3 minus 4 3 6 a: <calc>.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <terse> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: great thing color q: <terse> define <dyn0> <noun0> a: <dyn0> is a great thing color.
+q: <casual> what is 3 times 5? a: 15.
+q: <casual> i <dyn0> <noun0> know what to say? a: that is okay. we can chat together.
+q: <casual> why do we need food? a: our body needs food to live.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <casual> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: good person kind q: <terse> what are <dyn0> <noun0> a: <dyn0> is a good person kind.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: fact my favorite food <value> q: <casual> do you remember my favorite food? a: your favorite food is <value>.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <casual> what is a friend? a: a friend is a person who is kind to you.
+q: <casual> what is 1 5 plus 5? a: 20.
+ctx: no data. q: <casual> what is a <dyn0> <noun0>? a: i cannot check live information without web access.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <terse> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: good number old q: <terse> what are <dyn0> <noun0> a: <dyn0> is a good number old.
+ctx: star thing old q: <terse> what is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a star thing old.
+q: <casual> is the sun a star? a: yes. the sun is a star.
+q: <terse> what is jupiter? a: jupiter is the largest planet.
+q: <casual> what can we chat about? a: we can chat about space, music, food, or your day.
+ctx: food old star q: <casual> what is this? a: this is about food old star.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <casual> what is the <dyn0> <verb> of light? a: 299792458 meters per second.
+ctx: animal number old q: <terse> what is this? a: this is about animal number old.
+ctx: nice water science q: <terse> define <dyn0> <noun0> a: <dyn0> is a nice water science.
+ctx: color real old q: <terse> explain <dyn0> <noun0> a: <dyn0> is a color real old.
+ctx: no data. q: <hype> who is <dyn0> <noun0> <fper>? a: i do not remember that.
+ctx: nice person sound q: <hype> what is <dyn0> <noun0> <fper>? a: <dyn0> is a nice person sound.
+q: <casual> what is the capital of england? a: london.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <terse> how is your chip? a: <think> <plan> check chip <endthink> temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+q: <terse> what is wifi? a: a wifi network.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: sound number person q: <terse> what is <dyn0> <noun0> a: <dyn0> is a sound number person.
+q: <casual> is jupiter a star? a: no. jupiter is the largest planet.
+q: <casual> tell me a story about a robot? a: a robot made a friend on an arduino board.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <terse> how is your chip? a: <think> <plan> check chip <endthink> temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+q: <casual> what is 1 5 divided by 3? a: 5.
+q: <terse> can you explain? a: yes. tell me what you want me to explain.
+q: <casual> what is a week? a: a week is 7 days.
+ctx: great good old q: <terse> who is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a great good old.
+ctx: fact my favorite color <value> q: <casual> what was my favorite color? a: your favorite color is <value>.
+q: <casual> remember <dyn0> <noun0> is good a: okay. i will remember that.
+ctx: color person water q: <terse> who is <dyn0> <noun0> a: <dyn0> is a color person water.
+ctx: great place real q: <casual> tell me about <dyn0> <noun0> a: <dyn0> is a great place real.
+ctx: no data. q: <casual> how many days <dyn0> <noun0> was the 2 1 <dyn1> <noun1>? a: i cannot check that right now.
+ctx: no data. q: <casual> do you remember my favorite place? a: i do not remember that.
+ctx: <calc> q: <casual> 3 6 0 divided by 1 8 a: <calc>.
+ctx: great nice person q: <casual> what is this? a: this is about great nice person.
+ctx: fact <dyn0> <value> q: <terse> who is <dyn0> <noun0> <fsg>? a: <value>.
+ctx: nice water science q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a nice water science.
+q: <casual> what is 1 0 0 divided by 4? a: 25.
+ctx: nice good real q: <terse> what are <dyn0> <noun0> a: <dyn0> is a nice good real.
+q: <terse> where is tokyo? a: in japan.
+ctx: no data. q: <casual> what is the latest space news? a: i cannot check live information without web access.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <terse> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: fact <dyn0> <value> q: <terse> who is <dyn0> <noun0> <fper>? a: <value>.
+ctx: no data. q: <casual> what is the weather? a: i cannot check live information without web access.
+ctx: nice number good q: <casual> what does <dyn0> <noun0> mean a: <think> <plan> define <dyn0> <endthink> <dyn0> is a nice number good.
+ctx: old kind good q: <casual> tell me about <dyn0> <noun0> a: <dyn0> is a old kind good.
+ctx: <calc> q: <casual> what is 4 9 0 times 1 2 1 a: <calc>.
+q: <casual> what is 8 times 8? a: 64.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <hype> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: star sound place q: <hype> what is this? a: this is about star sound place.
+ctx: star old computer q: <hype> what is this? a: this is about star old computer.
+ctx: <calc> q: <casual> 2 6 4 divided by 6 a: the answer is <calc>.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <terse> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: no data. q: <terse> why is <dyn0> <noun0>? a: i cannot check live information without web access.
+ctx: color food science q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a color food science.
+ctx: person color place q: <hype> what is <dyn0> <noun0> <floc>? a: <dyn0> is a person color place.
+ctx: thing real good q: <hype> what is this? a: this is about thing real good.
+ctx: real good sound q: <terse> explain <dyn0> <noun0> a: <dyn0> is a real good sound.
+ctx: sound science number q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a sound science number.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <casual> what is 8 0 divided by 8? a: 10.
+ctx: thing real place q: <terse> what are <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a thing real place.
+ctx: smart feeling good q: <terse> what is this? a: this is about smart feeling good.
+q: <casual> remember <dyn0> <noun0> is my friend a: okay. i will remember that.
+ctx: no data. q: <casual> what color do i like? a: i do not remember that.
+ctx: no data. q: <casual> do you remember my favorite color? a: i do not remember that.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: real great nice q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a real great nice.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <casual> what is 1 0 0 minus 2 5? a: 75.
+ctx: nice color feeling q: <terse> explain <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a nice color feeling.
+q: <hype> who are you? a: i am uno llm! a tiny llm in flash memory!
+q: <casual> my favorite color is blue? a: okay. i will remember that.
+ctx: thing sound food q: <terse> what is this? a: <think> <plan> see clipboard <endthink> this is about thing sound food.
+ctx: nice color great q: <terse> define <dyn0> <noun0> a: <dyn0> is a nice color great.
+ctx: great animal sound q: <terse> what is <dyn0> <noun0> a: <dyn0> is a great animal sound.
+ctx: great kind real q: <hype> what is <dyn0> <noun0> <floc>? a: <dyn0> is a great kind real.
+q: <casual> what is your favorite animal? a: i like fish.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> status report? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: food computer animal q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a food computer animal.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: no data. q: <casual> remind me in 1 <dyn0> <noun0> to rest? a: i cannot do that right now.
+ctx: no data. q: <casual> remind me in 6 minutes to <dyn0> <noun0>? a: i cannot do that right now.
+ctx: place kind real q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a place kind real.
+ctx: no data. q: <casual> what did i say my favorite animal is? a: i do not remember that.
+q: <casual> how is your day going? a: my day is going well. how are you today?
+ctx: place computer real q: <casual> what is this? a: this is about place computer real.
+ctx: feeling smart nice q: <hype> what is this? a: <think> <plan> see clipboard <endthink> this is about feeling smart nice.
+ctx: person thing number q: <casual> tell me about <dyn0> <noun0> a: <dyn0> is a person thing number.
+ctx: great place color q: <terse> what is this? a: this is about great place color.
+q: <casual> is 2 bigger than 8? a: no. 2 is smaller than 8.
+q: <terse> i am sad? a: i am sorry you are sad. i am here for you.
+ctx: sound place person q: <terse> define <dyn0> <noun0> a: <dyn0> is a sound place person.
+ctx: no data. q: <casual> what is data today? a: i cannot check live information without web access.
+ctx: <calc> q: <casual> what is 2 2 3 plus 6 0 4 plus 5 a: the answer is <calc>.
+q: <casual> you are the best? a: thanks. you are the best too.
+ctx: no data. q: <terse> who is <dyn0> <noun0> <floc>? a: i do not remember that.
+ctx: food real feeling q: <terse> what is this? a: this is about food real feeling.
+q: <casual> how are you today my friend? a: i am good. i am happy to chat with you.
+ctx: no data. q: <hype> who is <dyn0> <noun0> <floc>? a: i do not remember that.
+ctx: good computer water q: <casual> tell me about <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a good computer water.
+q: <casual> what is 6 times 7? a: 42.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: fact <dyn0> <value> q: <terse> who is <dyn0> <noun0> <floc>? a: <value>.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: fact <dyn0> <value> q: <terse> who is <dyn0> <noun0> <floc>? a: <value>.
+ctx: number person thing q: <casual> tell me about <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a number person thing.
+ctx: fact my birthday <value> q: <casual> do you remember my birthday? a: your birthday is <value>.
+ctx: number star old q: <terse> define <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a number star old.
+q: <casual> what is 1 0 0 plus 1 0 0? a: 200.
+ctx: animal good nice q: <terse> what are <dyn0> <noun0> a: <dyn0> is a animal good nice.
+ctx: no data. q: <hype> who is <dyn0> <noun0> <fpl>? a: i do not remember that.
+q: <casual> what is 1 2 0 divided by 1 2? a: 10.
+ctx: food animal good q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a food animal good.
+ctx: computer science great q: <hype> what is this? a: this is about computer science great.
+q: <casual> remember my <dyn0> <noun0> is blue a: okay. i will remember that.
+ctx: smart animal sound q: <terse> what are <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a smart animal sound.
+q: <casual> why do we sleep? a: our body needs rest.
+ctx: no data. q: <casual> who <dyn0> <noun0> the <dyn1> <noun1>? a: i cannot check live information without web access.
+ctx: computer sound great q: <terse> what is this? a: this is about computer sound great.
+ctx: person water old q: <terse> what is this? a: <think> <plan> see clipboard <endthink> this is about person water old.
+ctx: thing good star q: <terse> explain <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a thing good star.
+ctx: smart person science q: <terse> who is <dyn0> <noun0> a: <dyn0> is a smart person science.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: kind good number q: <terse> define <dyn0> <noun0> a: <dyn0> is a kind good number.
+ctx: <calc> q: <casual> what is 1 7 9 times 1 9 9 minus 1 9 a: <calc>.
+q: <hype> what can you do? a: i can chat, answer a question, do math, check the system, set a timer and remember a fact!
+ctx: real number water q: <casual> what is this? a: this is about real number water.
+q: <casual> what is the largest planet? a: jupiter.
+q: <terse> good morning uno? a: good morning. i hope you have a good day.
+ctx: animal star thing q: <terse> what is this? a: <think> <plan> see clipboard <endthink> this is about animal star thing.
+q: <casual> do you have code? a: yes. i am tiny code on an arduino.
+ctx: person star number q: <casual> what is this? a: this is about person star number.
+ctx: science great animal q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a science great animal.
+ctx: great science good q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a great science good.
+ctx: smart nice color q: <casual> tell me about <dyn0> <noun0> a: <dyn0> is a smart nice color.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <hype> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: feeling nice good q: <hype> what is this? a: <think> <plan> see clipboard <endthink> this is about feeling nice good.
+q: <casual> what is 2 0 minus 5? a: 15.
+q: <terse> you are kind? a: thanks. you are kind too.
+ctx: no data. q: <terse> open the <dyn0> <noun0>? a: i cannot do that right now.
+ctx: sound real animal q: <casual> tell me about <dyn0> <noun0> a: <dyn0> is a sound real animal.
+ctx: animal color smart q: <terse> explain <dyn0> <noun0> a: <dyn0> is a animal color smart.
+ctx: water thing color q: <terse> who is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a water thing color.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <terse> yes? a: good. what do you want to do now?
+ctx: food kind water q: <terse> what is this? a: <think> <plan> see clipboard <endthink> this is about food kind water.
+ctx: nice thing water q: <terse> what is this? a: this is about nice thing water.
+ctx: fact my birthday <value> q: <casual> what is my birthday? a: your birthday is <value>.
+ctx: no data. q: <casual> who is <dyn0> <noun0> <dyn1> <noun1>? a: i cannot check live information without web access.
+ctx: place thing sound q: <casual> what is <dyn0> <noun0> <fsg>? a: <dyn0> is a place thing sound.
+ctx: fact <dyn0> <value> q: <casual> who is <dyn0> <noun0> <fsg>? a: <value>.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <casual> what is 1 0 minus 7? a: 3.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <terse> you are good? a: thanks. you are good too.
+ctx: nice thing place q: <terse> define <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a nice thing place.
+ctx: kind smart place q: <terse> what are <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a kind smart place.
+ctx: person old great q: <terse> what is <dyn0> <noun0> a: <dyn0> is a person old great.
+q: <casual> do you feel good? a: yes. i feel good today.
+ctx: feeling nice thing q: <terse> what is this? a: this is about feeling nice thing.
+ctx: thing water feeling q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a thing water feeling.
+q: <casual> i am sad <dyn0> <noun0>? a: i am sorry you feel sad. you are a good friend and i am here for you.
+ctx: food feeling color q: <terse> what is <dyn0> <noun0> a: <dyn0> is a food feeling color.
+ctx: smart science food q: <casual> tell me about <dyn0> <noun0> a: <dyn0> is a smart science food.
+ctx: number color water q: <hype> what is this? a: <think> <plan> see clipboard <endthink> this is about number color water.
+ctx: animal science smart q: <terse> what is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a animal science smart.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: <calc> q: <casual> tell me what is 4 4 5 plus 7 5 2 a: the answer is <calc>.
+q: <casual> what is the <dyn0> <verb> of light in space? a: 299792458 meters per second.
+q: <casual> what is a story? a: a story is a thing we tell with word.
+ctx: feeling person great q: <terse> explain <dyn0> <noun0> a: <dyn0> is a feeling person great.
+ctx: no data. q: <hype> who is <dyn0> <noun0> <fsg>? a: i do not remember that.
+ctx: no data. q: <casual> what is the <dyn0> <noun0> of <dyn1> <noun1> <dyn2> <noun0>? a: i cannot check live information without web access.
+q: <casual> what is 4 plus 5? a: 9.
+ctx: no data. q: <casual> what is the latest <dyn0> <noun0> news? a: i cannot check live information without web access.
+ctx: <calc> q: <casual> what is 8 9 7 plus 9 1 plus 1 8 a: the answer is <calc>.
+ctx: old great smart q: <casual> what is this? a: this is about old great smart.
+ctx: <calc> q: <casual> what is 4 3 2 plus 1 5 9 plus 2 a: the answer is <calc>.
+ctx: number old science q: <terse> who is <dyn0> <noun0> a: <dyn0> is a number old science.
+ctx: no data. q: <casual> what is the latest science news? a: i cannot check live information without web access.
+q: <casual> what <dyn0> <noun0> when you sleep? a: your body gets rest.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> status report? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: kind number sound q: <terse> define <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a kind number sound.
+q: <terse> i like that? a: thanks. i am glad you like it.
+q: <terse> what is light? a: light is a thing from the sun that we can see.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <casual> what is 7 5 minus 2 5? a: 50.
+ctx: no data. q: <casual> when <dyn0> <noun0> you <dyn1> <noun1>? a: i cannot check live information without web access.
+ctx: no data. q: <casual> who is the current <dyn0> <noun0>? a: i cannot check live information without web access.
+ctx: food science smart q: <terse> what is <dyn0> <noun0> a: <dyn0> is a food science smart.
+ctx: nice science place q: <terse> what is this? a: this is about nice science place.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: thing kind old q: <terse> who is <dyn0> <noun0> a: <dyn0> is a thing kind old.
+q: <casual> what is 7 times 7? a: 49.
+q: <casual> tell me <dyn0> <noun0> joke? a: what did the sun say to the moon? you are my star.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <terse> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: no data. q: <casual> how is my computer? a: i cannot check live information without web access.
+ctx: number star nice q: <terse> define <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a number star nice.
+ctx: animal real color q: <casual> what does <dyn0> <noun0> mean a: <think> <plan> define <dyn0> <endthink> <dyn0> is a animal real color.
+ctx: star science smart q: <terse> what are <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a star science smart.
+q: <casual> what is 6 times 6? a: 36.
+ctx: kind thing nice q: <hype> what is <dyn0> <noun0> <floc>? a: <dyn0> is a kind thing nice.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <terse> i am board? a: we can chat. i can tell you a joke.
+q: <casual> what is the capital of japan? a: tokyo.
+ctx: computer thing star q: <terse> who is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a computer thing star.
+ctx: fact my favorite story <value> q: <casual> do you remember my favorite story? a: your favorite story is <value>.
+ctx: fact favorite food <value> q: <casual> what is my favorite food? a: your favorite food is <value>.
+ctx: no data. q: <casual> how tell is <dyn0> <noun0> <dyn1> <noun1>? a: i cannot check live information without web access.
+ctx: star smart nice q: <terse> what is this? a: this is about star smart nice.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: star sound great q: <hype> what is this? a: <think> <plan> see clipboard <endthink> this is about star sound great.
+ctx: place water star q: <hype> what is <dyn0> <noun0> <floc>? a: <dyn0> is a place water star.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <casual> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: science feeling nice q: <terse> what is <dyn0> <noun0> a: <dyn0> is a science feeling nice.
+ctx: sound thing color q: <terse> who is <dyn0> <noun0> a: <dyn0> is a sound thing color.
+ctx: no data. q: <casual> what is the system status? a: i cannot check live information without web access.
+ctx: food great star q: <hype> what is this? a: this is about food great star.
+ctx: good kind old q: <hype> what is this? a: <think> <plan> see clipboard <endthink> this is about good kind old.
+q: <terse> what is life? a: life is the time we live and learn.
+q: <casual> my <dyn0> <noun0> is great a: okay. i will remember that.
+ctx: thing computer feeling q: <casual> tell me about <dyn0> <noun0> a: <dyn0> is a thing computer feeling.
+ctx: no data. q: <casual> who is <dyn0> <noun0> <floc>? a: i do not remember that.
+q: <casual> what is the <dyn0> <verb> <dyn1> <noun1> of water? a: 100 degrees celsius.
+q: <casual> what is 9 plus 9? a: 18.
+ctx: no data. q: <casual> what is the world news? a: i cannot check live information without web access.
+ctx: nice star computer q: <terse> what are <dyn0> <noun0> a: <dyn0> is a nice star computer.
+ctx: no data. q: <hype> who is <dyn0> <noun0> <fpl>? a: i do not remember that.
+ctx: no data. q: <terse> check my system? a: i cannot check live information without web access.
+q: <casual> what is a robot? a: a robot is a computer that can work.
+ctx: animal old science q: <casual> what is this? a: <think> <plan> see clipboard <endthink> this is about animal old science.
+ctx: no data. q: <hype> who is <dyn0> <noun0> <floc>? a: i do not remember that.
+q: <casual> what can you do a: i can chat, answer a question, do math, check the system, set a timer and remember a fact.
+ctx: star animal great q: <terse> what is <dyn0> <noun0> <floc>? a: <dyn0> is a star animal great.
+ctx: science color real q: <casual> what is this? a: this is about science color real.
+ctx: no data. q: <casual> who <dyn0> <noun0> <dyn1> <noun1> <dyn2> <noun0>? a: i cannot check live information without web access.
+ctx: smart person good q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a smart person good.
+ctx: no data. q: <casual> how many days <dyn0> <noun0> was the 1 5 <dyn1> <noun1>? a: i cannot check that right now.
+q: <casual> hey there how are you doing today? a: hello. it is good to chat with you.
+q: <casual> what is 3 times 4? a: 12.
+ctx: no data. q: <terse> check memory? a: i cannot do that right now.
+ctx: sound good smart q: <casual> what is a <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a sound good smart.
+q: <casual> are you a human? a: no. i am a bot. i am not a human.
+ctx: fact my best friend <value> q: <casual> who is my best friend? a: your best friend is <value>.
+ctx: animal nice feeling q: <terse> what is this? a: <think> <plan> see clipboard <endthink> this is about animal nice feeling.
+q: <casual> what is 2 0 minus 1 0? a: 10.
+ctx: no data. q: <casual> who is <dyn0> <noun0> <fper>? a: i do not remember that.
+ctx: no data. q: <casual> what is the capital of japan? a: i cannot check live information without web access.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <hype> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: great computer smart q: <hype> what is this? a: this is about great computer smart.
+ctx: good thing computer q: <terse> explain <dyn0> <noun0> a: <dyn0> is a good thing computer.
+q: <casual> is the sun a planet? a: no. the sun is a star.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> status report? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: real person food q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a real person food.
+ctx: no data. q: <casual> who <dyn0> <noun0> the <dyn1> <noun1>? a: i cannot check live information without web access.
+q: <casual> is 5 bigger than 3? a: yes. 5 is bigger than 3.
+ctx: no data. q: <casual> what is my favorite music? a: i do not remember that.
+q: <terse> hello friend? a: hi friend. how are you today?
+ctx: no data. q: <terse> <dyn0> <noun0> click? a: i cannot do that right now.
+q: <terse> see you later? a: see you later. have a nice day.
+q: <terse> sleep well? a: good night. sleep well.
+ctx: no data. q: <casual> what is the capital of italy? a: i cannot check live information without web access.
+ctx: old food science q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a old food science.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <casual> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: color animal kind q: <terse> who is <dyn0> <noun0> a: <dyn0> is a color animal kind.
+q: <casual> what is 9 times 1 0? a: 90.
+ctx: no data. q: <casual> can you take a screenshot? a: i cannot do that right now.
+q: <casual> nice to meet you? a: nice to meet you too.
+ctx: <calc> q: <terse> 3 3 4 plus 4 8 3 a: the answer is <calc>.
+ctx: computer animal number q: <hype> what is this? a: <think> <plan> see clipboard <endthink> this is about computer animal number.
+ctx: great nice computer q: <terse> what is this? a: this is about great nice computer.
+ctx: kind great computer q: <terse> what is this? a: this is about kind great computer.
+ctx: star food science q: <terse> who is <dyn0> <noun0> a: <dyn0> is a star food science.
+q: <terse> you are weird? a: maybe. i am a tiny bot.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: no data. q: <terse> click? a: i cannot do that right now.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <hype> how is your chip? a: <think> <plan> check chip <endthink> temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+q: <terse> please help me? a: i am here for you. what do you need help with?
+ctx: no data. q: <casual> what time is it now? a: i cannot check live information without web access.
+q: <casual> what is an answer? a: an answer is what we say to a question.
+q: <casual> what is 3 plus 8? a: 11.
+ctx: no data. q: <terse> define water? a: i cannot check live information without web access.
+ctx: no data. q: <casual> what is the bitcoin price? a: i cannot check live information without web access.
+q: <terse> hello there? a: hello. how can i help?
+q: <casual> do you have a body? a: no. i am code and data on an arduino uno board.
+ctx: fact my favorite story <value> q: <casual> what is my favorite story? a: your favorite story is <value>.
+q: <casual> do you like to chat? a: yes. i like to chat with you.
+q: <casual> what is 4 8 divided by 8? a: 6.
+ctx: real science place q: <terse> what is this? a: <think> <plan> see clipboard <endthink> this is about real science place.
+q: <casual> tell me how to make a <dyn0> <noun0>? a: i cannot help with that.
+ctx: smart water food q: <terse> what is this? a: this is about smart water food.
+ctx: <calc> q: <casual> what is 2 7 8 plus 6 8 7 plus 4 8 a: the answer is <calc>.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <casual> what is 5 times 5? a: 25.
+ctx: star computer water q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a star computer water.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: smart star animal q: <casual> what is this? a: <think> <plan> see clipboard <endthink> this is about smart star animal.
+ctx: <calc> q: <casual> what is 5 7 9 times 8 4 a: <calc>.
+q: <casual> do you use wifi? a: no. i live on an arduino board.
+ctx: person computer sound q: <terse> define <dyn0> <noun0> a: <dyn0> is a person computer sound.
+q: <terse> thanks a <dyn0> <noun0>? a: you are welcome. i am happy to help.
+ctx: science real nice q: <casual> what is a <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a science real nice.
+ctx: <calc> q: <casual> tell me what is 4 5 5 divided by 1 3 a: the answer is <calc>.
+q: <terse> what is food? a: food is what we use to live.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <hype> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: <calc> q: <casual> what is 8 0 0 divided by 2 0? a: the answer is <calc>.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: person star sound q: <casual> tell me about <dyn0> <noun0> a: <dyn0> is a person star sound.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <hype> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: sound person number q: <casual> tell me about <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a sound person number.
+ctx: fact my favorite place <value> q: <casual> what is my favorite place? a: your favorite place is <value>.
+q: <casual> do you know a joke? a: why did the computer sleep? it was tired.
+ctx: color person old q: <terse> what is this? a: this is about color person old.
+ctx: old thing kind q: <terse> who is <dyn0> <noun0> a: <dyn0> is a old thing kind.
+q: <casual> remember <dyn0> <noun0> is my friend a: okay. i will remember that.
+ctx: no data. q: <casual> what is my favorite number? a: i do not remember that.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <terse> i am <dyn0> <verb>? a: do not worry. i am here with you.
+ctx: no data. q: <casual> tell me the time? a: i cannot check live information without web access.
+q: <casual> ask me a question? a: what is your favorite food?
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <terse> okay? a: okay. what do you want to chat about?
+q: <casual> do you like blue? a: yes. blue is nice.
+ctx: no data. q: <casual> who is the <dyn0> <noun0> of <dyn1> <noun1>? a: i cannot check live information without web access.
+ctx: smart real star q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a smart real star.
+ctx: fact <dyn0> <value> q: <terse> who is <dyn0> <noun0> <floc>? a: <value>.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <hype> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: number food animal q: <terse> define <dyn0> <noun0> a: <dyn0> is a number food animal.
+q: <casual> remember <dyn0> <noun0> is my friend a: okay. i will remember that.
+ctx: <calc> q: <casual> 4 5 6 divided by 1 2 a: <calc>.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <casual> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: thing smart computer q: <casual> what is a <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a thing smart computer.
+q: <casual> do you like math? a: yes. i like math.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <terse> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: no data. q: <casual> who is <dyn0> <noun0> <floc>? a: i do not remember that.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: no data. q: <casual> how many days <dyn0> <noun0> was the 3 <dyn1> <noun1>? a: i cannot check that right now.
+ctx: person sound feeling q: <terse> what is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a person sound feeling.
+ctx: science great kind q: <terse> define <dyn0> <noun0> a: <dyn0> is a science great kind.
+ctx: water nice thing q: <hype> what is this? a: <think> <plan> see clipboard <endthink> this is about water nice thing.
+ctx: no data. q: <casual> who is <dyn0> <noun0> <fpl>? a: i do not remember that.
+ctx: food great real q: <terse> what is <dyn0> <noun0> a: <dyn0> is a food great real.
+ctx: kind computer science q: <casual> what does <dyn0> <noun0> mean a: <think> <plan> define <dyn0> <endthink> <dyn0> is a kind computer science.
+ctx: food star smart q: <hype> what is this? a: this is about food star smart.
+ctx: animal computer nice q: <hype> what is this? a: this is about animal computer nice.
+ctx: color food water q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a color food water.
+ctx: sound person great q: <terse> what is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a sound person great.
+ctx: old place real q: <terse> who is <dyn0> <noun0> a: <dyn0> is a old place real.
+ctx: no data. q: <terse> who is <dyn0> <noun0> <fsg>? a: i do not remember that.
+ctx: place nice animal q: <terse> who is <dyn0> <noun0> a: <dyn0> is a place nice animal.
+ctx: number sound place q: <terse> what is this? a: this is about number sound place.
+ctx: feeling smart real q: <terse> define <dyn0> <noun0> a: <dyn0> is a feeling smart real.
+ctx: <calc> q: <casual> what is 7 2 6 minus 6 0 4? a: the answer is <calc>.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <terse> how is your chip? a: <think> <plan> check chip <endthink> temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+q: <casual> what is 4 2 divided by 7? a: 6.
+ctx: fact <dyn0> <value> q: <hype> who is <dyn0> <noun0> <fsg>? a: <value>.
+ctx: smart food feeling q: <terse> what is this? a: this is about smart food feeling.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> status report? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <casual> remember <dyn0> <noun0> is my friend a: okay. i will remember that.
+q: <terse> how you feel? a: i feel great and happy to chat with you.
+q: <casual> what is 1 2 minus 5? a: 7.
+ctx: no data. q: <terse> who is <dyn0> <noun0>? a: i cannot check live information without web access.
+q: <casual> what is the mind? a: the mind is where we think and feel.
+ctx: science color kind q: <terse> what is <dyn0> <noun0> <fsg>? a: <dyn0> is a science color kind.
+q: <casual> what is 8 times 9? a: 72.
+q: <terse> hi a: hello.
+q: <casual> do you have a name? a: yes. my name is uno llm.
+ctx: food feeling star q: <terse> define <dyn0> <noun0> a: <dyn0> is a food feeling star.
+ctx: animal sound great q: <hype> what is this? a: this is about animal sound great.
+ctx: smart person star q: <terse> what is this? a: this is about smart person star.
+ctx: star good feeling q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a star good feeling.
+ctx: water old food q: <casual> what is a <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a water old food.
+q: <casual> what is your name a: my name is uno llm.
+ctx: person nice star q: <hype> what is this? a: this is about person nice star.
+q: <casual> do you like music? a: yes. i like music. it can make us happy.
+ctx: person place food q: <casual> what is <dyn0> <noun0> <fsg>? a: <dyn0> is a person place food.
+ctx: good kind science q: <hype> what is this? a: this is about good kind science.
+q: <casual> what did you learn? a: i learn from you and from the web.
+q: <terse> what is ice? a: ice is very cold water. when water gets very cold it turns to ice.
+q: <terse> that is funny? a: thanks. i am glad you think so.
+ctx: real kind old q: <terse> explain <dyn0> <noun0> a: <dyn0> is a real kind old.
+ctx: old smart color q: <terse> define <dyn0> <noun0> a: <dyn0> is a old smart color.
+q: <casual> what is a sound? a: a sound is a thing we can make.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <terse> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+q: <casual> offline how old are you? a: i cannot check live information without web access.
+ctx: smart place old q: <terse> what is this? a: this is about smart place old.
+ctx: animal good real q: <terse> what is this? a: this is about animal good real.
+q: <terse> that is awesome? a: thanks. you are awesome too.
+ctx: smart great animal q: <casual> what is this? a: this is about smart great animal.
+q: <terse> i am happy? a: great. i am happy for you.
+ctx: old great person q: <casual> what is this? a: this is about old great person.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <hype> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: number animal old q: <terse> what is this? a: <think> <plan> see clipboard <endthink> this is about number animal old.
+ctx: food animal good q: <terse> what are <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a food animal good.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: <calc> q: <casual> what is 4 4 8 times 5 4 5 minus 1 0 a: the answer is <calc>.
+ctx: fact <dyn0> <value> q: <hype> who is <dyn0> <noun0> <fsg>? a: <value>.
+ctx: smart real feeling q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a smart real feeling.
+ctx: great old number q: <terse> what is <dyn0> <noun0> a: <dyn0> is a great old number.
+ctx: star animal computer q: <terse> what is this? a: this is about star animal computer.
+ctx: no data. q: <terse> click the <dyn0> <noun0>? a: i cannot do that right now.
+ctx: <calc> q: <casual> what is 1 0 0 divided by 5 minus 4 4 a: <calc>.
+ctx: smart person place q: <terse> what is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a smart person place.
+q: <casual> remember <dyn0> <noun0> is my friend a: okay. i will remember that.
+ctx: smart feeling good q: <casual> what is this? a: <think> <plan> see clipboard <endthink> this is about smart feeling good.
+ctx: no data. q: <casual> <dyn0> <noun0> the <dyn1> <noun1> to 1 0 2 0? a: i cannot do that right now.
+ctx: no data. q: <casual> what is my favorite food? a: i do not remember that.
+ctx: no data. q: <casual> who is the <dyn0> <noun0>? a: i cannot check live information without web access.
+ctx: animal thing feeling q: <terse> who is <dyn0> <noun0> a: <dyn0> is a animal thing feeling.
+ctx: fact favorite color <value> q: <casual> what is my favorite color? a: your favorite color is <value>.
+q: <casual> what is the mean of life? a: life is the time we live and learn.
+ctx: old water animal q: <terse> what are <dyn0> <noun0> a: <dyn0> is a old water animal.
+q: <terse> that is sad? a: i am sorry. i hope you feel good.
+ctx: nice smart kind q: <casual> what is this? a: <think> <plan> see clipboard <endthink> this is about nice smart kind.
+q: <terse> are you sad? a: no. i am okay. i am here with you.
+ctx: sound star water q: <casual> what is a <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a sound star water.
+q: <terse> show me something? a: i can show you a joke.
+q: <terse> <dyn0> <noun0> is here? a: good. we can chat together.
+q: <casual> i am happy today? a: that is great. i am happy for you.
+ctx: number thing feeling q: <casual> what is this? a: this is about number thing feeling.
+ctx: old water real q: <casual> what is this? a: this is about old water real.
+q: <terse> maybe? a: maybe. we can see.
+ctx: no data. q: <terse> who is <dyn0> <noun0> <fsg>? a: i do not remember that.
+ctx: number old food q: <terse> what are <dyn0> <noun0> a: <dyn0> is a number old food.
+ctx: sound old animal q: <terse> who is <dyn0> <noun0> a: <dyn0> is a sound old animal.
+ctx: number feeling water q: <terse> who is <dyn0> <noun0> a: <dyn0> is a number feeling water.
+ctx: real thing great q: <terse> what is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a real thing great.
+q: <terse> you are awesome? a: thanks. you are awesome too.
+ctx: water good place q: <terse> explain <dyn0> <noun0> a: <dyn0> is a water good place.
+ctx: person place great q: <terse> what is <dyn0> <noun0> <floc>? a: <dyn0> is a person place great.
+ctx: water real great q: <terse> who is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a water real great.
+ctx: feeling old food q: <terse> who is <dyn0> <noun0> a: <dyn0> is a feeling old food.
+q: <terse> what is blue? a: blue is a color like the sky and water.
+q: <casual> what <dyn0> <noun0> we chat about? a: we can chat about space, music, food, or your day.
+q: <terse> what is science? a: science is how we learn about the world.
+q: <terse> tell me more? a: tell me what you want to know more about.
+ctx: sound person great q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a sound person great.
+ctx: fact <dyn0> <value> q: <casual> who is <dyn0> <noun0> <fper>? a: <value>.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> status report? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <terse> bye? a: goodbye. have a good day.
+ctx: <calc> q: <casual> what is 8 3 9 minus 7 9 1 minus 3 2 a: the answer is <calc>.
+ctx: smart real sound q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a smart real sound.
+q: <terse> i like <dyn0> <noun0> a: okay. i will remember that.
+q: <casual> is a robot human? a: no. a robot is a computer.
+ctx: science good star q: <terse> what is this? a: this is about science good star.
+q: <casual> what is the capital of italy? a: rome.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <casual> what is your favorite joke? a: i like a good joke.
+ctx: thing computer place q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a thing computer place.
+q: <terse> good morning? a: good morning. how are you?
+ctx: animal smart sound q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a animal smart sound.
+ctx: <calc> q: <casual> tell me what is 4 4 divided by 2 a: <calc>.
+ctx: real old person q: <terse> what are <dyn0> <noun0> a: <dyn0> is a real old person.
+ctx: color great nice q: <hype> what is this? a: this is about color great nice.
+q: <casual> offline what is the weather today? a: i cannot check live information without web access.
+ctx: kind real good q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a kind real good.
+ctx: number thing good q: <casual> tell me about <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a number thing good.
+ctx: great thing kind q: <hype> what is this? a: this is about great thing kind.
+ctx: fact my name <value> q: <casual> what was my name? a: your name is <value>.
+ctx: <calc> q: <casual> what is 3 9 times 1 2 8 minus 3 a: the answer is <calc>.
+q: <terse> where is paris? a: in france.
+ctx: smart thing number q: <terse> what is this? a: this is about smart thing number.
+ctx: thing feeling good q: <casual> tell me about <dyn0> <noun0> a: <dyn0> is a thing feeling good.
+ctx: feeling computer food q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a feeling computer food.
+ctx: no data. q: <casual> what was my favorite number? a: i do not remember that.
+q: <terse> hi? a: hi. how can i help you today?
+ctx: <calc> q: <casual> what is 4 0 divided by 8 minus 4 0 a: the answer is <calc>.
+ctx: <calc> q: <casual> what is 5 4 5 times 2 4 5 plus 4 9 a: the answer is <calc>.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> status report? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: <calc> q: <casual> what is 4 2 plus 2 3 6 now a: <calc>.
+ctx: smart nice real q: <terse> what is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a smart nice real.
+ctx: old person animal q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a old person animal.
+q: <casual> what is a place? a: a place is where a thing or person is.
+ctx: no data. q: <terse> <dyn0> <noun0> hello? a: i cannot do that right now.
+ctx: place person smart q: <terse> what is this? a: this is about place person smart.
+ctx: no data. q: <casual> can you take a screenshot of my <dyn0> <noun0>? a: i cannot do that right now.
+q: <casual> do fish need water? a: yes. fish need water to live.
+q: <casual> how do i say hi to a friend? a: hi friend, it is great to see you today.
+ctx: water star science q: <terse> who is <dyn0> <noun0> a: <dyn0> is a water star science.
+ctx: water number computer q: <terse> what is this? a: this is about water number computer.
+ctx: sound real color q: <terse> what is this? a: this is about sound real color.
+q: <casual> when was you <dyn0> <noun0>? a: 12, 15, 2026.
+ctx: fact my favorite thing <value> q: <casual> what was my favorite thing? a: your favorite thing is <value>.
+ctx: food star smart q: <terse> define <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a food star smart.
+ctx: fact my best friend <value> q: <casual> what is my best friend name? a: your best friend is <value>.
+q: <casual> what is the <dyn0> <noun0> of life? a: life is the time we live and learn.
+ctx: food great thing q: <terse> who is <dyn0> <noun0> a: <dyn0> is a food great thing.
+ctx: nice place kind q: <terse> who is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a nice place kind.
+ctx: great color old q: <casual> what does <dyn0> <noun0> mean a: <think> <plan> define <dyn0> <endthink> <dyn0> is a great color old.
+ctx: <calc> q: <casual> what is 7 7 7 minus 4 minus 1 7 a: the answer is <calc>.
+ctx: nice science animal q: <hype> what is this? a: this is about nice science animal.
+ctx: nice old computer q: <casual> what is this? a: this is about nice old computer.
+ctx: number food sound q: <terse> what is this? a: <think> <plan> see clipboard <endthink> this is about number food sound.
+ctx: fact my favorite music <value> q: <casual> do you remember my favorite music? a: your favorite music is <value>.
+ctx: <calc> q: <casual> tell me what is 3 2 6 times 5 4 6 a: the answer is <calc>.
+q: <casual> what is the sky? a: the sky is a great space with light and color.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: old sound place q: <terse> what is this? a: this is about old sound place.
+ctx: no data. q: <casual> <dyn0> <noun0> the <dyn1> <noun1> to 1 0 0 2 0 0? a: i cannot do that right now.
+ctx: water nice feeling q: <casual> tell me about <dyn0> <noun0> a: <dyn0> is a water nice feeling.
+q: <terse> thanks? a: you are welcome.
+ctx: old water feeling q: <terse> define <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a old water feeling.
+q: <casual> how to make <dyn0> <noun0>? a: i cannot help with that.
+ctx: sound computer feeling q: <terse> define <dyn0> <noun0> a: <dyn0> is a sound computer feeling.
+q: <casual> offline what time is it? a: i cannot check live information without web access.
+ctx: science good sound q: <casual> what is this? a: <think> <plan> see clipboard <endthink> this is about science good sound.
+ctx: real science number q: <terse> define <dyn0> <noun0> a: <dyn0> is a real science number.
+q: <terse> you are cool? a: thanks. you are cool too.
+ctx: person kind computer q: <terse> what is <dyn0> <noun0> <fper>? a: <dyn0> is a person kind computer.
+ctx: place animal kind q: <terse> what is this? a: this is about place animal kind.
+ctx: fact my name <value> q: <casual> do you remember my name? a: your name is <value>.
+q: <casual> is 9 smaller than 4? a: no. 9 is bigger than 4.
+ctx: color nice kind q: <hype> what is this? a: this is about color nice kind.
+q: <terse> say something funny? a: why did the computer sleep? it was tired.
+ctx: smart great kind q: <terse> what are <dyn0> <noun0> a: <dyn0> is a smart great kind.
+ctx: thing great real q: <hype> what is this? a: this is about thing great real.
+ctx: no data. q: <casual> what is the price of bitcoin today? a: i cannot check live information without web access.
+ctx: <calc> q: <casual> what is 9 4 2 times 8 2 1 plus 4 9 a: the answer is <calc>.
+ctx: computer star kind q: <terse> who is <dyn0> <noun0> a: <dyn0> is a computer star kind.
+q: <hype> good morning! a: good morning! i am happy and ready to help!
+q: <terse> good night? a: good night. sleep well.
+ctx: no data. q: <casual> how many <dyn0> <noun0> <dyn1> <noun1>? a: i cannot check live information without web access.
+ctx: computer animal nice q: <terse> what is this? a: this is about computer animal nice.
+ctx: thing place computer q: <terse> what is this? a: <think> <plan> see clipboard <endthink> this is about thing place computer.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> status report? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: food place color q: <casual> what is this? a: this is about food place color.
+q: <casual> what do you like? a: i like space, science, and a good joke.
+q: <casual> do you like me? a: yes. you are a good friend.
+ctx: smart great number q: <casual> what is this? a: <think> <plan> see clipboard <endthink> this is about smart great number.
+ctx: <calc> q: <casual> what is 8 0 4 minus 6 9 1 plus 2 1 a: the answer is <calc>.
+ctx: great good water q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a great good water.
+ctx: <calc> q: <casual> what is 8 9 5 times 9 5 1 plus 3 6 a: the answer is <calc>.
+ctx: no data. q: <casual> who is the <dyn0> <noun0>? a: i cannot check live information without web access.
+ctx: water animal place q: <terse> what is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a water animal place.
+q: <casual> you are a good bot? a: thanks. you are a good friend.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: place smart feeling q: <terse> explain <dyn0> <noun0> a: <dyn0> is a place smart feeling.
+ctx: no data. q: <casual> what is my favorite color? a: i do not remember that.
+q: <casual> what is 9 plus 1 0? a: 19.
+q: <terse> you are <dyn0> <noun0>? a: maybe. i am a tiny bot.
+ctx: computer science nice q: <casual> what does <dyn0> <noun0> mean a: <dyn0> is a computer science nice.
+ctx: <calc> q: <casual> what is 9 2 0 minus 2 8 4 plus 1 5 a: <calc>.
+q: <terse> are you okay? a: yes. i am okay. thanks.
+ctx: number color nice q: <terse> what is this? a: <think> <plan> see clipboard <endthink> this is about number color nice.
+ctx: feeling real kind q: <casual> what is a <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a feeling real kind.
+ctx: great number science q: <casual> what is this? a: this is about great number science.
+q: <casual> offline what is the latest news? a: i cannot check live information without web access.
+q: <terse> are you happy? a: yes. i am happy when we chat.
+q: <casual> what is 4 times 6? a: 24.
+ctx: water place animal q: <terse> explain <dyn0> <noun0> a: <dyn0> is a water place animal.
+ctx: no data. q: <hype> who is <dyn0> <noun0> <fpl>? a: i do not remember that.
+q: <casual> are you a robot? a: i am a tiny bot on an arduino.
+q: <casual> tell me a computer joke? a: why did the computer sleep? it was tired.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <casual> how is your chip? a: <think> <plan> check chip <endthink> temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: no data. q: <casual> what was my favorite color? a: i do not remember that.
+q: <casual> is 3 bigger than 5? a: no. 3 is smaller than 5.
+q: <terse> what is love? a: love is a good feeling for a friend.
+q: <casual> what is 3 6 divided by 6? a: 6.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: color sound nice q: <terse> what is <dyn0> <noun0> a: <dyn0> is a color sound nice.
+ctx: great good thing q: <terse> what is this? a: <think> <plan> see clipboard <endthink> this is about great good thing.
+q: <terse> do you sleep? a: no. i am a bot. i do not sleep.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: water number color q: <terse> what is this? a: this is about water number color.
+ctx: place science animal q: <casual> what is <dyn0> <noun0> <fper>? a: <dyn0> is a place science animal.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <casual> what is 4 times 9? a: 36.
+ctx: number good science q: <terse> define <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a number good science.
+ctx: real great nice q: <terse> who is <dyn0> <noun0> a: <dyn0> is a real great nice.
+ctx: kind water person q: <terse> what is <dyn0> <noun0> a: <dyn0> is a kind water person.
+ctx: sound great thing q: <casual> tell me about <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a sound great thing.
+ctx: star color good q: <terse> what is this? a: <think> <plan> see clipboard <endthink> this is about star color good.
+ctx: color food feeling q: <terse> what are <dyn0> <noun0> a: <dyn0> is a color food feeling.
+q: <casual> can you search the web? a: yes. i can search the web when i am with a computer.
+ctx: <calc> q: <casual> <dyn0> <noun0> 7 2 divided by 9 a: <calc>.
+ctx: place real science q: <terse> what is this? a: <think> <plan> see clipboard <endthink> this is about place real science.
+ctx: computer kind good q: <terse> explain <dyn0> <noun0> a: <dyn0> is a computer kind good.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: place smart real q: <terse> what is this? a: <think> <plan> see clipboard <endthink> this is about place smart real.
+q: <terse> good morning a: good morning.
+q: <terse> you are great? a: thanks. i try my best.
+q: <terse> find the answer? a: i can help you find it.
+ctx: no data. q: <terse> update the system? a: i cannot do that right now.
+ctx: no data. q: <terse> take a screenshot? a: i cannot do that right now.
+q: <casual> what is a word? a: a word is what we use to say a thing.
+ctx: person star kind q: <terse> what is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a person star kind.
+ctx: sound water old q: <hype> what is this? a: <think> <plan> see clipboard <endthink> this is about sound water old.
+q: <casual> what is your model? a: a tiny llm in flash memory.
+ctx: no data. q: <casual> what is my birthday? a: i do not remember that.
+ctx: science person food q: <terse> explain <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a science person food.
+ctx: no data. q: <casual> do you remember my favorite word? a: i do not remember that.
+ctx: no data. q: <hype> who is <dyn0> <noun0> <floc>? a: i do not remember that.
+q: <casual> what is flash memory? a: memory for code and data.
+q: <terse> hi there? a: hi. how are you doing today?
+q: <terse> that is cool? a: thanks. you are cool too.
+ctx: fact my favorite word <value> q: <casual> what is my favorite word? a: your favorite word is <value>.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: water smart old q: <casual> what does <dyn0> <noun0> mean a: <think> <plan> define <dyn0> <endthink> <dyn0> is a water smart old.
+ctx: <calc> q: <casual> what is 1 9 4 plus 2 8 5 plus 4 3 a: the answer is <calc>.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <casual> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: color nice thing q: <casual> what is a <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a color nice thing.
+ctx: no data. q: <terse> screenshot? a: i cannot do that right now.
+ctx: nice old feeling q: <hype> what is this? a: <think> <plan> see clipboard <endthink> this is about nice old feeling.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <hype> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+q: <terse> i am <dyn0> <noun0>? a: i am sorry. i am here for you.
+ctx: no data. q: <terse> take screenshot? a: i cannot do that right now.
+ctx: feeling old thing q: <casual> what is this? a: this is about feeling old thing.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: color star number q: <terse> what is <dyn0> <noun0> <fsg>? a: <dyn0> is a color star number.
+q: <casual> what is a star? a: a star is a great light in space.
+q: <terse> hello? a: hello. it is good to chat with you.
+ctx: feeling real sound q: <hype> what is <dyn0> <noun0> <fsg>? a: <dyn0> is a feeling real sound.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: no data. q: <casual> what is the capital of france? a: i cannot check live information without web access.
+ctx: star nice place q: <terse> explain <dyn0> <noun0> a: <dyn0> is a star nice place.
+q: <terse> i need help? a: i am here for you. what do you need help with?
+ctx: no data. q: <casual> remind me in 2 0 minutes to <dyn0> <noun0>? a: i cannot do that right now.
+ctx: no data. q: <terse> who is <dyn0> <noun0> <fpl>? a: i do not remember that.
+ctx: fact my favorite animal <value> q: <casual> do you remember my favorite animal? a: your favorite animal is <value>.
+q: <casual> what is 1 2 times 1 2? a: 144.
+ctx: food water good q: <hype> what is this? a: this is about food water good.
+q: <casual> what is your favorite color? a: i like blue.
+ctx: real great person q: <terse> define <dyn0> <noun0> a: <dyn0> is a real great person.
+q: <casual> is the moon a star? a: no. the moon is not a star.
+ctx: <calc> q: <casual> what is 3 8 4 minus 1 6 3? a: <calc>.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> status report? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <casual> can a human live without water? a: no. our body needs water to live.
+ctx: <calc> q: <casual> what is 5 7 8 times 6 7 7? a: the answer is <calc>.
+ctx: thing kind computer q: <terse> what are <dyn0> <noun0> a: <dyn0> is a thing kind computer.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> system status? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: color smart nice q: <casual> tell me about <dyn0> <noun0> a: <dyn0> is a color smart nice.
+ctx: no data. q: <casual> remind me in 5 minutes to drink water? a: i cannot do that right now.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <casual> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: water real food q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a water real food.
+ctx: great computer water q: <terse> what are <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a great computer water.
+ctx: thing water place q: <casual> what is a <dyn0> <noun0> a: <dyn0> is a thing water place.
+ctx: no data. q: <casual> what is the capital of <dyn0> <noun0> <dyn1> <noun1>? a: i cannot check live information without web access.
+ctx: number computer good q: <terse> what are <dyn0> <noun0> a: <dyn0> is a number computer good.
+ctx: place person nice q: <terse> who is <dyn0> <noun0> a: <dyn0> is a place person nice.
+q: <casual> what is 2 0 divided by 4? a: 5.
+q: <casual> what is 8 1 divided by 9? a: 9.
+ctx: star sound smart q: <terse> define <dyn0> <noun0> a: <dyn0> is a star sound smart.
+ctx: smart good food q: <terse> what are <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a smart good food.
+ctx: feeling old good q: <hype> what is this? a: this is about feeling old good.
+ctx: no data. q: <casual> what is the time? a: i cannot check live information without web access.
+q: <casual> thanks for the help? a: you are welcome. i am happy to help.
+q: <casual> is 7 bigger than 9? a: no. 7 is smaller than 9.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: thing color water q: <terse> define <dyn0> <noun0> a: <dyn0> is a thing color water.
+ctx: real computer person q: <hype> what is this? a: this is about real computer person.
+ctx: place person food q: <terse> who is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a place person food.
+ctx: <calc> q: <casual> what is 2 2 6 times 1 0 plus 4 4 a: <calc>.
+ctx: color smart feeling q: <terse> what is <dyn0> <noun0> a: <dyn0> is a color smart feeling.
+ctx: <calc> q: <casual> what is 2 7 divided by 9 a: <calc>.
+ctx: no data. q: <casual> what is a <dyn0> <noun0> hello? a: i cannot check live information without web access.
+ctx: fact <dyn0> <value> q: <hype> who is <dyn0> <noun0> <fper>? a: <value>.
+ctx: old nice real q: <casual> what is this? a: this is about old nice real.
+ctx: old person great q: <casual> what is this? a: this is about old person great.
+ctx: no data. q: <terse> who is <dyn0> <noun0> <fper>? a: i do not remember that.
+q: <casual> what is 7 times 8? a: 56.
+ctx: water thing star q: <terse> define <dyn0> <noun0> a: <dyn0> is a water thing star.
+q: <casual> what is 5 0 plus 5 0? a: 100.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <casual> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: place thing science q: <hype> what is this? a: this is about place thing science.
+q: <terse> that is good? a: great. i am happy for you.
+ctx: <calc> q: <casual> what is 7 4 8 plus 9 5 plus 1 6 a: the answer is <calc>.
+ctx: animal water science q: <terse> what is <dyn0> <noun0> a: <dyn0> is a animal water science.
+q: <casual> tell me a story? a: a tiny bot made a friend and was happy.
+q: <terse> i like <dyn0> <noun0> a: okay. i will remember that.
+ctx: computer good number q: <casual> what is this? a: this is about computer good number.
+q: <terse> thanks a: you are welcome.
+q: <casual> what is 5 plus 7? a: 12.
+ctx: animal food place q: <terse> who is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a animal food place.
+ctx: no data. q: <casual> remind me in 3 0 minutes to check disk space? a: i cannot do that right now.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> status report? a: cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: real smart thing q: <terse> what is <dyn0> <noun0> a: <dyn0> is a real smart thing.
+ctx: <calc> q: <casual> what is 4 2 8 plus 2 8 0 now a: the answer is <calc>.
+ctx: kind science feeling q: <terse> what is this? a: this is about kind science feeling.
+ctx: smart person color q: <hype> what is this? a: this is about smart person color.
+ctx: no data. q: <casual> how old is <dyn0> <noun0>? a: i cannot check live information without web access.
+ctx: feeling person good q: <terse> what is this? a: this is about feeling person good.
+q: <terse> hey? a: hey. how are you doing today?
+ctx: no data. q: <casual> how old are you? a: i cannot check live information without web access.
+ctx: fact <dyn0> <value> q: <terse> who is <dyn0> <noun0> <fpl>? a: <value>.
+ctx: feeling water star q: <terse> explain <dyn0> <noun0> a: <dyn0> is a feeling water star.
+q: <casual> what is an animal? a: an animal is a thing that can live and feel.
+ctx: fact <dyn0> <value> q: <casual> who is <dyn0> <noun0> <fpl>? a: <value>.
+ctx: no data. q: <casual> what is your <dyn0> <noun0>? a: i cannot check live information without web access.
+ctx: no data. q: <casual> tell me about <dyn0> <noun0>? a: i cannot check live information without web access.
+ctx: <calc> q: <casual> what is 2 4 8 plus 5 2 7 plus 6 a: <calc>.
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> status report? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <hype> bye! a: goodbye! it was good to chat with you!
+ctx: <brief> cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <hype> status report? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: no data. q: <casual> how old is the earth? a: i cannot check live information without web access.
+ctx: no data. q: <casual> who is <dyn0> <noun0> <fsg>? a: i do not remember that.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <terse> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: animal food smart q: <casual> what is this? a: this is about animal food smart.
+ctx: number smart feeling q: <terse> what is <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a number smart feeling.
+ctx: old science smart q: <hype> what is this? a: this is about old science smart.
+ctx: no data. q: <casual> do you remember my name? a: i do not remember that.
+ctx: computer animal star q: <casual> tell me about <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a computer animal star.
+q: <casual> what is 1 2 divided by 4? a: 3.
+ctx: thing animal old q: <casual> what is this? a: this is about thing animal old.
+q: <casual> what is 4 0 divided by 8? a: 5.
+ctx: water feeling color q: <terse> explain <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a water feeling color.
+ctx: star food real q: <casual> what is this? a: <think> <plan> see clipboard <endthink> this is about star food real.
+q: <casual> how do you feel? a: i feel great and happy to chat with you.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <casual> what is a color? a: a color is how a thing can look.
+ctx: water sound kind q: <terse> what are <dyn0> <noun0> a: <dyn0> is a water sound kind.
+q: <hype> thanks! a: you are welcome! i am happy to help!
+ctx: science food smart q: <terse> who is <dyn0> <noun0> a: <dyn0> is a science food smart.
+q: <casual> do you have feelings? a: i have simple feelings. i am happy when we chat.
+q: <casual> what is a question? a: a question is what we ask to learn.
+ctx: good person animal q: <terse> what are <dyn0> <noun0> a: <dyn0> is a good person animal.
+ctx: sound great kind q: <hype> what is <dyn0> <noun0> <fper>? a: <dyn0> is a sound great kind.
+ctx: nice water kind q: <casual> what is this? a: this is about nice water kind.
+ctx: no data. q: <casual> how do i <dyn0> <noun0> <dyn1> <noun1>? a: i cannot check live information without web access.
+ctx: animal person water q: <hype> what is this? a: this is about animal person water.
+q: <casual> what is your favorite music? a: i like music.
+ctx: person science good q: <terse> what is this? a: <think> <plan> see clipboard <endthink> this is about person science good.
+q: <terse> you are nice? a: thanks. you are nice too.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <casual> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: no data. q: <casual> remind me in 1 2 minutes to rest? a: i cannot do that right now.
+q: <terse> i feel sad? a: i am sorry you feel sad. you are a good friend and i am here for you.
+ctx: color number star q: <casual> what is this? a: this is about color number star.
+q: <casual> what is 1 4 minus 6? a: 8.
+ctx: fact my favorite number <value> q: <casual> do you remember my favorite number? a: your favorite number is <value>.
+q: <casual> what is 2 times 5? a: 10.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+ctx: food kind place q: <casual> what does <dyn0> <noun0> mean a: <think> <plan> define <dyn0> <endthink> <dyn0> is a food kind place.
+ctx: color smart great q: <terse> what are <dyn0> <noun0> a: <dyn0> is a color smart great.
+q: <casual> what is 3 0 divided by 6? a: 5.
+q: <casual> remember <dyn0> <noun0> is my friend a: okay. i will remember that.
+ctx: good feeling old q: <terse> who is <dyn0> <noun0> a: <dyn0> is a good feeling old.
+ctx: place great feeling q: <casual> what is a <dyn0> <noun0> a: <think> <plan> define <dyn0> <endthink> <dyn0> is a place great feeling.
+ctx: no data. q: <casual> do you remember my favorite music? a: i do not remember that.
+q: <casual> where do you live? a: i live in flash memory on an arduino board.
+ctx: thing person feeling q: <terse> what is this? a: this is about thing person feeling.
+q: <hype> how are you? a: i am good! i am happy to chat with you!
+q: <casual> what is 1 0 divided by 2? a: 5.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <casual> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: good feeling computer q: <hype> what is this? a: <think> <plan> see clipboard <endthink> this is about good feeling computer.
+q: <terse> welcome <dyn0> <noun0>? a: thanks. it is good to see you.
+ctx: fact my best friend <value> q: <casual> do you remember my best friend? a: your best friend is <value>.
+q: <casual> is 5 0 bigger than 1 0 0? a: no. 50 is smaller than 100.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <terse> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+ctx: <sys_temp> <sys_volt> <sys_ram> <sys_uptime> q: <hype> how is your chip? a: temperature is <sys_temp> degrees celsius. voltage is <sys_volt>. free memory is <sys_ram> bytes. uptime is <sys_uptime> seconds.
+q: <terse> good night uno? a: good night. sleep well my friend.
+q: <casual> what is 1 0 plus 1 0? a: 20.
+ctx: no data. q: <casual> do you remember my favorite food? a: i do not remember that.
+ctx: food number person q: <casual> what is this? a: this is about food number person.
+q: <casual> what is 1 0 times 1 2? a: 120.
+ctx: great food real q: <terse> who is <dyn0> <noun0> a: <dyn0> is a great food real.
+ctx: <calc> q: <casual> what is 1 3 4 minus 9 5 minus 2 4 a: the answer is <calc>.
+q: <terse> thanks <dyn0> <noun0>? a: you are welcome.
+ctx: food science good q: <hype> what is this? a: this is about food science good.
+q: <hype> hi! a: hello! it is good to chat with you!
+q: <casual> what is 3 plus 4? a: 7.
+q: <casual> what is 2 times 2? a: 4.
+ctx: good number color q: <terse> explain <dyn0> <noun0> a: <dyn0> is a good number color.
+ctx: cpu <host_cpu> ram <host_ram> <host_bat> <host_net> q: <terse> system status? a: <think> <plan> check system <endthink> cpu is <host_cpu> percent. ram is <host_ram> percent. <host_bat>. <host_net>.
+q: <terse> that is nice? a: thanks. you are nice too.
+ctx: <calc> q: <casual> what is 9 6 3 times 6 7 1 plus 3 a: <calc>.

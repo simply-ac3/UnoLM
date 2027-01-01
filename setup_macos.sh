@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-shot macOS dev setup for UnoLM v4.0.
+# One-shot macOS dev setup for UnoLM v5.0.
 # Installs Homebrew system tools, Python deps in .venv, the Arduino AVR core,
 # and does a compile check of the sketch.
 set -euo pipefail
@@ -28,21 +28,25 @@ echo "==> Installing Arduino AVR core"
 "$ARDUINO_CLI" core install arduino:avr
 
 echo "==> Compiling sketch (arduino:avr:uno)"
-"$ARDUINO_CLI" compile --fqbn arduino:avr:uno uno_llm
+./build_firmware.sh
+
+echo "==> Installing 'unolm' launcher into $BREW_PREFIX/bin"
+printf '#!/usr/bin/env bash\nexec "%s/unolm" "$@"\n' "$PWD" > "$BREW_PREFIX/bin/unolm"
+chmod +x "$BREW_PREFIX/bin/unolm"
 
 cat <<'EOF'
 
 macOS setup complete.
 
 Next steps:
-  cp uno_memory.example.json uno_memory.json
+  unolm                                   # start the assistant
+  unolm -showcase                         # narrated live showcase + acceptance test
+  unolm --ask "hello"                     # one-shot question
   .venv/bin/python test_e2e.py            # serial port is auto-detected
-  .venv/bin/python pc_bridge.py           # interactive bridge
 
 Notes:
   * The Uno appears as /dev/cu.usbmodem* or /dev/cu.usbserial* (auto-detected;
     override with --port or UNO_PORT).
-  * Screen vision needs Screen Recording permission for your terminal app.
-  * Window titles and cliclick HID actions need Accessibility/Automation
-    permission (System Settings > Privacy & Security).
+  * The bridge only transports bytes and runs the four whitelisted atomic
+    primitives (?word, !sys, !clip, !act); all intelligence runs on the Uno.
 EOF

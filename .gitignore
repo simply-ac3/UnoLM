@@ -5,3 +5,9 @@ checkpoints/
 .backup_*/
 uno_memory.json
 .DS_Store
+
+# UnoLM host storage files
+memory.tsv
+lexicon.tsv
+todo.tsv
+prefs.tsv

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# unolm -- start the UnoLM v5.0 on-chip assistant over USB serial.
+# The bridge is a raw I/O pipe; all intelligence runs on the Arduino Uno.
+#
+# Usage:
+#   unolm                       interactive chat (auto-detects the Uno)
+#   unolm -showcase             narrated live showcase + acceptance test
+#   unolm --ask "hello"         one-shot question
+#   unolm --port /dev/cu.usbmodem1101
+#   unolm --help
+set -euo pipefail
+DIR="$(cd "$(dirname "$0")" && pwd)"
+case "${1:-}" in
+  -showcase|--showcase)
+    shift
+    exec "$DIR/.venv/bin/python" "$DIR/showcase.py" "$@" ;;
+  *)
+    exec "$DIR/.venv/bin/python" "$DIR/pc_bridge.py" "$@" ;;
+esac

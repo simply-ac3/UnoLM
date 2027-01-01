@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """
-sim_uno.py -- bit-exact integer reference model of the UnoLM v4.0 AVR firmware.
+sim_uno.py -- bit-exact integer reference model of the UnoLM v5.0 AVR firmware.
 
 It parses the generated model_weights.h so that the Python simulation uses the
-exact same packed 3-bit (or 4-bit) weights/embeddings, 2-bit codebook position
-rows, exponents and softmax LUT as the Arduino sketch.  All arithmetic (rounding, clipping, integer square
-root, Q15 softmax, int8 KV cache/activations, per-row power-of-two scaled
-weights and embeddings) mirrors uno_llm.ino.
+exact same packed 3-bit linear weights, packed embeddings (1-bit sign, 2-bit
+codebook, 3-bit or 4-bit), per-row power-of-two scales, exponents and softmax
+LUT as the Arduino sketch.  All arithmetic (rounding, clipping, integer square
+root, Q15 softmax, int8 KV cache/activations, per-row scaled weights and
+embeddings) mirrors uno_llm.ino.
 """
 import re
 import math
@@ -26,7 +27,7 @@ def _load_vocab(path=VOCAB_HEADER):
     body = body.replace("\\0", "\x00")
     raw = [x for x in body.split("\x00") if x != ""]
     cm = re.search(r"#define\s+VOCAB_COUNT\s+(\d+)", txt)
-    expected = int(cm.group(1)) if cm else 320
+    expected = int(cm.group(1)) if cm else 344
     if len(raw) != expected:
         raise ValueError("expected %d vocab entries, got %d" % (expected, len(raw)))
     return raw
@@ -242,6 +243,14 @@ class ModelSpec:
                 byte = arr[base + bi]
                 out.append(nib_signed(byte & 0xF))
                 out.append(nib_signed(byte >> 4))
+            return out
+        if self.qbits == 2:
+            nb = (in_dim * 2 + 7) // 8
+            base = row * nb
+            out = []
+            for i in range(in_dim):
+                c = (arr[base + (i >> 2)] >> (2 * (i & 3))) & 3
+                out.append(c - 4 if c >= 2 else c)
             return out
         if self.qbits == 3:
             nb = self._row_bytes(in_dim)
@@ -460,6 +469,20 @@ class ModelSpec:
         tok_arr = self.arrays["W_TOK"]
         best_id = 0
         best_val = None
+        if self.emb_qbits == 1:
+            sc = self.arrays["TOK_SCALE"]
+            nb = (self.d + 7) // 8
+            for v in range(self.vocab):
+                base = v * nb
+                dot = 0
+                for i in range(self.d):
+                    b = (tok_arr[base + (i >> 3)] >> (i & 7)) & 1
+                    dot += xf[i] * (1 if b else -1)
+                a = rshift_round(dot, self.e_x - sc[v])
+                if best_val is None or a > best_val:
+                    best_val = a
+                    best_id = v
+            return best_id
         if self.emb_qbits in (2, 3, 4):
             sc = self.arrays["TOK_SCALE"]
             for v in range(self.vocab):
@@ -484,6 +507,31 @@ class ModelSpec:
                 best_val = a
                 best_id = v
         return best_id
+
+    def predict_with_margin(self, x):
+        """Return (best_id, margin, alt_id) using the firmware's integer scoring."""
+        xf = self.rmsnorm(x)
+        tok_arr = self.arrays["W_TOK"]
+        sc = self.arrays["TOK_SCALE"]
+        best = second = None
+        bid = aid = 0
+        if self.emb_qbits != 1:
+            bid = self.predict(x)
+            return bid, 9999, bid
+        base_v = 0
+        for v in range(self.vocab):
+            dot = 0
+            base = v * 6
+            for i in range(self.d):
+                b = (tok_arr[base + (i >> 3)] >> (i & 7)) & 1
+                dot += xf[i] * (1 if b else -1)
+            a = rshift_round(dot, self.e_x - sc[v])
+            if best is None or a > best:
+                second, aid = best, bid
+                best, bid = a, v
+            elif second is None or a > second:
+                second, aid = a, v
+        return bid, best - second, aid
 
     def generate_prompt_ids(self, prompt_ids, max_new=64, safety_cb=None):
         """

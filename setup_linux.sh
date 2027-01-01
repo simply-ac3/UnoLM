@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-shot Linux dev setup for UnoLM v4.0 (Debian/Ubuntu, Arch, Fedora, openSUSE).
+# One-shot Linux dev setup for UnoLM v5.0 (Debian/Ubuntu, Arch, Fedora, openSUSE).
 # Creates .venv with Python requirements, installs the Arduino AVR core via
 # arduino-cli when available, compiles the sketch, and prints optional desktop
 # helper install commands for the current distro.
@@ -22,33 +22,40 @@ if command -v arduino-cli >/dev/null 2>&1; then
   arduino-cli core update-index
   arduino-cli core install arduino:avr
   echo "==> Compiling sketch (arduino:avr:uno)"
-  arduino-cli compile --fqbn arduino:avr:uno uno_llm
+  ./build_firmware.sh
 else
   echo "==> arduino-cli not found; install it from https://arduino.github.io/arduino-cli/ then run:"
-  echo "    arduino-cli core install arduino:avr && arduino-cli compile --fqbn arduino:avr:uno uno_llm"
+  echo "    arduino-cli core install arduino:avr && ./build_firmware.sh"
 fi
 
-echo "==> Optional desktop helpers for full tethered features:"
+BIN_DIR="$HOME/.local/bin"
+mkdir -p "$BIN_DIR"
+printf '#!/usr/bin/env bash\nexec "%s/unolm" "$@"\n' "$PWD" > "$BIN_DIR/unolm"
+chmod +x "$BIN_DIR/unolm"
+echo "==> Installed $BIN_DIR/unolm (make sure ~/.local/bin is on your PATH)"
+
+echo "==> Optional desktop helpers for !clip / !act primitives:"
 if command -v apt-get >/dev/null 2>&1; then
-  echo "    sudo apt-get install -y tesseract-ocr xdotool scrot grim libnotify-bin"
+  echo "    sudo apt-get install -y xclip playerctl"
 elif command -v pacman >/dev/null 2>&1; then
-  echo "    sudo pacman -S tesseract xdotool scrot grim libnotify"
+  echo "    sudo pacman -S xclip playerctl"
 elif command -v dnf >/dev/null 2>&1; then
-  echo "    sudo dnf install -y tesseract xdotool scrot grim libnotify"
+  echo "    sudo dnf install -y xclip playerctl"
 elif command -v zypper >/dev/null 2>&1; then
-  echo "    sudo zypper install tesseract-ocr xdotool scrot grim libnotify-tools"
+  echo "    sudo zypper install xclip playerctl"
 fi
-echo "    (Wayland: add grim for screenshots and ydotool for HID; kdotool helps window titles.)"
-echo "    (Add your user to the serial group if needed: sudo usermod -aG dialout \$USER then re-login.)"
+echo "    (Wayland clipboard uses wl-paste; add your user to the serial group if needed:"
+echo "     sudo usermod -aG dialout \$USER then re-login.)"
 
 cat <<'EOT'
 
 Linux setup complete.
 
 Next steps:
-  cp uno_memory.example.json uno_memory.json
+  unolm                                   # start the assistant (~/.local/bin/unolm)
+  unolm -showcase                         # narrated live showcase + acceptance test
+  unolm --ask "hello"                     # one-shot question
   .venv/bin/python test_e2e.py --unit-only
   .venv/bin/python test_flow_offline.py
   .venv/bin/python test_e2e.py            # board on /dev/ttyACM* or /dev/ttyUSB*
-  .venv/bin/python pc_bridge.py           # interactive bridge
 EOT
